@@ -35,6 +35,12 @@ export interface CliffPoint {
   lon: number;
   lat: number;
   name?: string;
+  /**
+   * Coordinates of the cliff mapped as a way, in [lon, lat] pairs (issue #246). Decimated to a
+   * point cap at generation time. Absent for nodes and for relations, which only carry their
+   * center.
+   */
+  geometry?: [number, number][];
 }
 
 /** Content of the cliffs.json file of a region, downloaded by the app at high zoom (issue #55) */

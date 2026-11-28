@@ -7,13 +7,16 @@ import type { CliffPoint, OverpassRequest, RegionCliffs } from "./types.ts";
 /**
  * Cliffs are downloaded on the build only (issue #55): there are more than a million of them
  * worldwide, which is too much for a client query, but per region and on demand (the app
- * downloads the cliffs.json of a region at high zoom) it stays reasonable. `out center` without
- * `meta` keeps the raw cache small: the app fetches full elements from the OSM API when editing.
+ * downloads the cliffs.json of a region at high zoom) it stays reasonable. `out geom center`
+ * without `meta` keeps the raw cache as small as possible while still carrying the geometry of
+ * cliff ways, which the map draws as lines (issue #246): the app fetches full elements from the
+ * OSM API when editing. Relations only get their center: their geometry is multi-member and too
+ * bulky for the client.
  */
 export const WORLD_CLIFFS_QUERY = `
 [out:json][timeout:1800];
 nwr["natural"="cliff"];
-out center;`;
+out geom center;`;
 
 export async function downloadCliffsData(
   outputFilePath: string,
@@ -22,16 +25,40 @@ export async function downloadCliffsData(
   return downloadOverpassData(WORLD_CLIFFS_QUERY, outputFilePath, { force, onRetry, subject: "cliffs data" });
 }
 
+/** Cap on the number of coordinates kept per cliff way, to bound the size of cliffs.json */
+const MAX_GEOMETRY_POINTS = 100;
+
+/** Keeps the first, last, and an even spread of the coordinates in between */
+function decimateGeometry(points: [number, number][]): [number, number][] | undefined {
+  if (points.length < 2) return undefined;
+  if (points.length <= MAX_GEOMETRY_POINTS) return points;
+  const step = (points.length - 1) / (MAX_GEOMETRY_POINTS - 1);
+  const kept: [number, number][] = [];
+  for (let i = 0; i < MAX_GEOMETRY_POINTS; i++) {
+    kept.push(points[Math.round(i * step)]!);
+  }
+  return kept;
+}
+
 function toCliffPoint(el: OverpassRequest["elements"][number]): CliffPoint | undefined {
   // @ts-ignore `center` is added by `out center`
   const coordinates: { lat: number; lon: number } | undefined = el.type === "node" ? el : el.center;
   if (!coordinates) return;
   const tags = el.tags ?? {};
+  // Cliff ways carry their geometry so the map can draw them as lines (issue #246); relations
+  // fall back to the center point
+  // @ts-ignore `geometry` is added by `out geom`
+  const geometry: [number, number][] | undefined =
+    el.type === "way" && Array.isArray(el.geometry)
+      ? // @ts-ignore
+        decimateGeometry(el.geometry.map((p: { lat: number; lon: number }) => [p.lon, p.lat]))
+      : undefined;
   return {
     id: `${el.type[0]}${el.id}`,
     lon: coordinates.lon,
     lat: coordinates.lat,
     name: tags.name || tags.official_name || undefined,
+    geometry,
   };
 }
 

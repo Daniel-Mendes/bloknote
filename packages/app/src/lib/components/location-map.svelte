@@ -154,8 +154,17 @@
 
   function cliffFeatures(): FeatureCollection {
     const features = cliffs.map((point) => {
-      // A dragged cliff overrides its static position
+      // Cliff ways are drawn as lines with their real geometry (issue #246); nodes, relations and
+      // cliffs without geometry stay points at their center. A dragged cliff overrides the
+      // geometry with a single point at the live position.
       const dragging = draggingCliff?.ref === point.id ? draggingCliff : undefined;
+      if (!dragging && point.geometry && point.geometry.length > 1) {
+        return {
+          type: "Feature" as const,
+          geometry: { type: "LineString" as const, coordinates: point.geometry },
+          properties: { ref: point.id, name: point.name ?? "", created: false, pending: cliffIsPending(point.id), elementType: "cliff" },
+        };
+      }
       const position = dragging ?? cliffPosition(point);
       return cliffFeature(point.id, point.name ?? "", false, position.lon, position.lat);
     });
@@ -186,7 +195,11 @@
 
   function updateCliffLayerVisibility() {
     if (!shared?.map || !shared.map.getLayer("cliff-points")) return;
-    shared.map.setLayoutProperty("cliff-points", "visibility", cliffLayerEnabled ? "visible" : "none");
+    for (const layer of ["cliff-points", "cliff-ways", "cliff-way-labels"]) {
+      if (shared.map.getLayer(layer)) {
+        shared.map.setLayoutProperty(layer, "visibility", cliffLayerEnabled ? "visible" : "none");
+      }
+    }
   }
 
   /** Green marker pinned at the center of the view, dragged onto the map to add a cliff */
@@ -864,9 +877,9 @@
           popup.remove();
           return;
         }
-        // Cliff points of the selected crag (issue #55) hover like the other elements
+        // Cliff points and ways of the selected crag (issues #55, #246) hover like the other elements
         const cliffFeature = cliffLayerEnabled
-          ? map.queryRenderedFeatures(e.point, { layers: ["cliff-points"] })[0]
+          ? map.queryRenderedFeatures(e.point, { layers: ["cliff-points", "cliff-ways"] })[0]
           : undefined;
         // Dimmed features (excluded by the active search filters) are non-interactive: no popup (issue #219)
         const features = map.queryRenderedFeatures(e.point, { layers: interactiveLayers });
@@ -921,9 +934,9 @@
         if (map.getLayer("clusters") && map.queryRenderedFeatures(e.point, { layers: ["clusters"] }).length > 0) {
           return;
         }
-        // Clicking a cliff point shows its popup instead of navigating (issue #55)
+        // Clicking a cliff point or way shows its popup instead of navigating (issues #55, #246)
         const cliffHit = cliffLayerEnabled
-          ? map.queryRenderedFeatures(e.point, { layers: ["cliff-points"] })[0]
+          ? map.queryRenderedFeatures(e.point, { layers: ["cliff-points", "cliff-ways"] })[0]
           : undefined;
         if (cliffHit) {
           popup

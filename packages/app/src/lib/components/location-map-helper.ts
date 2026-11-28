@@ -192,7 +192,7 @@ export const ELEMENT_TYPE_LAYERS: Record<string, string[]> = {
   route: ["routes", "route-labels", "clusters", "cluster-count"],
   area: ["areas"],
   gym: ["gyms"],
-  cliff: ["cliffs", "cliff-points", "cliff-labels"],
+  cliff: ["cliffs", "cliff-points", "cliff-ways", "cliff-way-labels", "cliff-labels"],
   sector: ["sectors-contour", "sectors-label"],
 };
 
@@ -372,12 +372,48 @@ export const CLIMBING_LAYERS: LayerSpecification[] = [
     type: "circle",
     source: "cliff-points",
     minzoom: CLIFFS_MIN_ZOOM,
-    filter: ["==", ["get", "elementType"], "cliff"],
+    filter: ["all", ["==", ["get", "elementType"], "cliff"], ["==", ["geometry-type"], "Point"]],
     paint: {
       "circle-radius": ["case", ["get", "created"], 6, 5],
       "circle-color": ["case", ["get", "created"], "#16a34a", "#78350f"],
       "circle-stroke-color": "#ffffff",
       "circle-stroke-width": 1.5,
+    },
+  },
+  {
+    // Cliff ways of the region of the selected crag, drawn as lines with their real geometry
+    // (issue #246). Shares the cliff-points source, whose features are Point or LineString.
+    id: "cliff-ways",
+    type: "line",
+    source: "cliff-points",
+    minzoom: CLIFFS_MIN_ZOOM,
+    filter: ["all", ["==", ["get", "elementType"], "cliff"], ["==", ["geometry-type"], "LineString"]],
+    paint: {
+      "line-color": "#78350f",
+      "line-width": 2.5,
+      "line-opacity": DIMMED_OPACITY,
+    },
+  },
+  {
+    // Names of the cliff ways, placed along the line (issue #246)
+    id: "cliff-way-labels",
+    type: "symbol",
+    source: "cliff-points",
+    minzoom: 15,
+    filter: ["all", ["==", ["get", "elementType"], "cliff"], ["==", ["geometry-type"], "LineString"]],
+    layout: {
+      "symbol-placement": "line",
+      "text-field": ["get", "name"],
+      "text-size": 10,
+      "text-offset": [0, -0.6],
+      "text-optional": true,
+      "text-allow-overlap": false,
+    },
+    paint: {
+      "text-color": "#78350f",
+      "text-halo-color": "#ffffff",
+      "text-halo-width": 1.5,
+      "text-opacity": DIMMED_OPACITY,
     },
   },
   {
