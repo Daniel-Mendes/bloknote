@@ -1,20 +1,78 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
   import BloknoteLogo from "#components/bloknote-logo.svelte";
+  import { Button } from "#components/ui/button/index.js";
   import { pageTitle } from "#lib/page-title.js";
 
-  const regions = [
-    { name: "Africa", slug: "africa" },
-    { name: "Americas", slug: "americas" },
-    { name: "Asia", slug: "asia" },
-    { name: "Europe", slug: "europe" },
-    { name: "Oceania", slug: "oceania" },
+  const features = [
+    {
+      icon: "icon-[lucide--zap]",
+      title: "Fast everywhere",
+      text: "The whole dataset is a static API: pages open instantly, wherever you are.",
+    },
+    {
+      icon: "icon-[lucide--wifi-off]",
+      title: "Works offline",
+      text: "Download a region once, then browse it without any connection.",
+    },
+    {
+      icon: "icon-[lucide--pencil]",
+      title: "Improve it in place",
+      text: "Everything comes from OpenStreetMap: fix errors, mistagging and missing routes directly on the page.",
+    },
+    {
+      icon: "icon-[lucide--share-2]",
+      title: "Open data, shared",
+      text: "The data is linked back to OSM and Wikimedia Commons, so other apps can reuse everything.",
+    },
+    {
+      icon: "icon-[lucide--chart-column]",
+      title: "Graphs for insights",
+      text: "Grade pyramids, sessions, tries and edit history rendered as interactive charts.",
+    },
+    {
+      icon: "icon-[lucide--notebook-pen]",
+      title: "Your ticks stay yours",
+      text: "Log your climbs on your ATProto identity: the data moves with you across apps.",
+    },
+    {
+      icon: "icon-[lucide--stethoscope]",
+      title: "Diagnostics",
+      text: "Detect duplicated routes, wrong parents and other mapping issues, with one-click fixes.",
+    },
+    {
+      icon: "icon-[lucide--image]",
+      title: "Images from Commons",
+      text: "Topos and photos live on Wikimedia Commons under free licenses, linked from the map and the pages.",
+    },
+    {
+      icon: "icon-[lucide--message-square]",
+      title: "Comments and stars",
+      text: "Rate routes and leave comments, stored on your own identity.",
+    },
+    {
+      icon: "icon-[lucide--eye-off]",
+      title: "No tracking",
+      text: "There is no server: nothing to track you with, even if we wanted to.",
+    },
+    {
+      icon: "icon-[lucide--github]",
+      title: "Open source",
+      text: "The whole project is developed in the open on GitHub.",
+    },
+  ];
+
+  const places = [
+    { name: "Fontainebleau · Cul de Chien", slug: "europe/france/ile-de-france/seine-et-marne/cul-de-chien" },
+    { name: "Fontainebleau · Bas Cuvier", slug: "europe/france/ile-de-france/seine-et-marne/bas-cuvier" },
+    { name: "Fontainebleau · Dame Jouanne", slug: "europe/france/ile-de-france/seine-et-marne/dame-jouanne" },
+    { name: "Buoux", slug: "europe/france/provence-alpes-cote-dazur/vaucluse/escalade-buoux" },
   ];
 </script>
 
 <svelte:head>
   <title>{pageTitle("Bloknote")}</title>
-  <meta name="description" content="Explore climbing routes and areas by region." />
+  <meta name="description" content="Explore climbing routes and areas by region. Open data, offline, no tracking." />
 </svelte:head>
 
 <div class="min-h-screen bg-background text-foreground">
@@ -39,20 +97,95 @@
   </header>
 
   <main class="mx-auto w-full max-w-5xl px-5 py-10 sm:px-8 sm:py-14">
-    <section class="mb-8 max-w-2xl">
-      <h1 class="text-3xl font-semibold tracking-tight sm:text-4xl">Explore routes</h1>
-      <p class="mt-2 text-sm text-muted-foreground">Browse climbing areas by region.</p>
+    <section class="mb-12 flex max-w-2xl flex-col items-start gap-4">
+      <h1 class="text-3xl font-semibold tracking-tight sm:text-4xl">The open climbing directory</h1>
+      <p class="text-sm text-muted-foreground sm:text-base">
+        Every crag, sector and route in the world, mapped collaboratively on OpenStreetMap. Explore it, improve it,
+        and keep your logbook on your own identity.
+      </p>
+      <Button size="lg" href={resolve("/world/[...slug]", { slug: "" })}>
+        Start exploring
+        <span aria-hidden="true" class="icon-[lucide--arrow-right] size-4"></span>
+      </Button>
     </section>
 
-    <section aria-label="Regions" class="max-w-2xl">
-      <ul class="divide-y border-y">
-        {#each regions as region (region.slug)}
+    <section aria-label="Features" class="mb-12">
+      <h2 class="text-lg font-semibold tracking-tight">What it does for you</h2>
+      <ul class="mt-4 grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+        {#each features as feature (feature.title)}
+          <li class="flex flex-col gap-1">
+            <span class="flex items-center gap-2 text-sm font-medium">
+              <span aria-hidden="true" class={`${feature.icon} size-4 shrink-0 text-primary`}></span>
+              {feature.title}
+            </span>
+            <p class="text-sm text-muted-foreground">{feature.text}</p>
+          </li>
+        {/each}
+      </ul>
+      <p class="mt-4 text-xs text-muted-foreground">
+        See the
+        <a
+          class="underline underline-offset-2 hover:text-foreground"
+          href="https://github.com/ecstrema/bloknote"
+          target="_blank"
+          rel="noreferrer">source on GitHub</a
+        >.
+      </p>
+    </section>
+
+    <section aria-label="Explore" class="mb-12">
+      <h2 class="text-lg font-semibold tracking-tight">Explore further</h2>
+      <ul class="mt-4 grid gap-3 sm:grid-cols-3">
+        <li>
+          <a
+            href={resolve("/grade-comparison")}
+            class="flex h-full flex-col gap-1 rounded-md border p-4 transition hover:border-foreground/30"
+          >
+            <span class="flex items-center gap-2 text-sm font-medium">
+              <span aria-hidden="true" class="icon-[lucide--ruler] size-4 shrink-0 text-primary"></span>
+              Grade comparison
+            </span>
+            <span class="text-sm text-muted-foreground">Convert and compare every grading system in the world.</span>
+          </a>
+        </li>
+        <li>
+          <a
+            href={resolve("/edit-map")}
+            class="flex h-full flex-col gap-1 rounded-md border p-4 transition hover:border-foreground/30"
+          >
+            <span class="flex items-center gap-2 text-sm font-medium">
+              <span aria-hidden="true" class="icon-[lucide--map] size-4 shrink-0 text-primary"></span>
+              Area separation explorer
+            </span>
+            <span class="text-sm text-muted-foreground">How climbing areas are carved out of the world map.</span>
+          </a>
+        </li>
+        <li>
+          <a
+            href={resolve("/docs")}
+            class="flex h-full flex-col gap-1 rounded-md border p-4 transition hover:border-foreground/30"
+          >
+            <span class="flex items-center gap-2 text-sm font-medium">
+              <span aria-hidden="true" class="icon-[lucide--book-open] size-4 shrink-0 text-primary"></span>
+              Docs
+            </span>
+            <span class="text-sm text-muted-foreground">How the app works and how to contribute.</span>
+          </a>
+        </li>
+      </ul>
+    </section>
+
+    <section aria-label="Well mapped areas">
+      <h2 class="text-lg font-semibold tracking-tight">Well mapped areas</h2>
+      <ul class="mt-4 grid gap-3 sm:grid-cols-2">
+        {#each places as place (place.slug)}
           <li>
             <a
-              href={resolve("/world/[...slug]", { slug: region.slug })}
-              class="flex min-h-12 items-center justify-between py-2 text-sm font-medium hover:text-primary"
+              href={resolve("/world/[...slug]", { slug: place.slug })}
+              class="flex items-center justify-between rounded-md border p-4 text-sm font-medium transition hover:border-foreground/30"
             >
-              {region.name}
+              {place.name}
+              <span aria-hidden="true" class="icon-[lucide--chevron-right] size-4 shrink-0 text-muted-foreground"></span>
             </a>
           </li>
         {/each}
