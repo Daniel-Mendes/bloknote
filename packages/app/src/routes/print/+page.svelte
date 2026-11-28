@@ -10,7 +10,7 @@
     type CommonsImage,
     type RouteOverlayPath,
   } from "#lib/components/topo/topo-helpers.js";
-  import { extractRouteStyle, getGrade, ROUTE_STYLE_LABELS } from "@bloknote/osm-climbing";
+  import { extractRouteStyle, getGrade, ROUTE_STYLE_COLORS, ROUTE_STYLE_LABELS } from "@bloknote/osm-climbing";
   import { featureToType } from "#lib/data/parse/data.js";
   import { getAreaKindLabel } from "#lib/data/parse/diagnostics.js";
   import { getLocalizedName } from "#lib/data/parse/localized-name.js";
@@ -114,6 +114,26 @@
   });
   const maxGradeCount = $derived(Math.max(1, ...gradeCounts.map(([, count]) => count)));
 
+  /**
+   * Routes per style for each grade, rendered as stacked segments with the map color scheme
+   * (issue #198): the type of route (sport, trad, …) is visible on the difficulty graph.
+   */
+  const gradeStyleCounts = $derived.by(() => {
+    const counts = new Map<string, Map<string, number>>();
+    for (const route of routes) {
+      const grade = getGrade(route.feature.tags ?? {})?.v.v;
+      if (!grade) continue;
+      const style = extractRouteStyle(route.feature.tags ?? {}) ?? "other";
+      let perStyle = counts.get(grade);
+      if (!perStyle) counts.set(grade, (perStyle = new Map()));
+      perStyle.set(style, (perStyle.get(style) ?? 0) + 1);
+    }
+    return [...counts.entries()].sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }));
+  });
+
+  /** The styles present in the sector, for the chart legend, in a stable order */
+  const chartStyles = $derived([...new Set(gradeStyleCounts.flatMap(([, perStyle]) => [...perStyle.keys()]))]);
+
   const routeMeta = (routeFeature: OsmFeature): string[] => {
     const tags = routeFeature.tags ?? {};
     const meta: string[] = [];
@@ -164,14 +184,38 @@
       <section class="mb-6">
         <h2 class="mb-2 text-xs font-semibold uppercase text-neutral-500">Difficulties</h2>
         <div class="flex items-end gap-1">
-          {#each gradeCounts as [grade, count] (grade)}
+          {#each gradeStyleCounts as [grade, perStyle] (grade)}
             <div class="flex flex-col items-center gap-0.5">
-              <span class="text-[10px] text-neutral-600">{count}</span>
-              <div class="w-6 bg-neutral-800" style:height={`${(count / maxGradeCount) * 60}px`}></div>
+              <span class="text-[10px] text-neutral-600">{gradeCounts.find(([g]) => g === grade)?.[1]}</span>
+              <!-- Stacked per route style, reusing the map colors (issue #198) -->
+              <div class="flex w-6 flex-col-reverse">
+                {#each chartStyles as style (style)}
+                  {@const count = perStyle.get(style) ?? 0}
+                  {#if count > 0}
+                    <div
+                      style:height={`${(count / maxGradeCount) * 60}px`}
+                      style:background={ROUTE_STYLE_COLORS[style] ?? "#94a3b8"}
+                    ></div>
+                  {/if}
+                {/each}
+              </div>
               <span class="text-[10px]">{grade}</span>
             </div>
           {/each}
         </div>
+        {#if chartStyles.length > 1}
+          <div class="mt-2 flex flex-wrap gap-3 text-[10px] text-neutral-600">
+            {#each chartStyles as style (style)}
+              <span class="flex items-center gap-1">
+                <span
+                  class="inline-block size-2 rounded-sm"
+                  style:background={ROUTE_STYLE_COLORS[style] ?? "#94a3b8"}
+                ></span>
+                {ROUTE_STYLE_LABELS[style] ?? style}
+              </span>
+            {/each}
+          </div>
+        {/if}
       </section>
     {/if}
 
