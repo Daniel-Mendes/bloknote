@@ -880,6 +880,10 @@
         "sectors-contour",
       ];
 
+      // Touch devices have no comfortable double-click: a single tap opens the element page
+      // directly instead of selecting it first (issue #275)
+      const touch = window.matchMedia?.("(pointer: coarse)").matches ?? false;
+
       map.on("mousemove", (e) => {
         if (activePlacementMode) {
           map.getCanvas().style.cursor = "crosshair";
@@ -964,6 +968,13 @@
           return;
         }
 
+        if (touch) {
+          // A single tap opens the overview page right away: selecting first then navigating with
+          // a second tap or a double-click is too awkward on a phone (issue #275)
+          const href = feature.properties?.href;
+          if (href) goto(href);
+          return;
+        }
         if (feature.geometry.type === "Point") {
           const [lon, lat] = feature.geometry.coordinates as [number, number];
           setMarkerPosition({ lon, lat });
