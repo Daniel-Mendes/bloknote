@@ -32,10 +32,14 @@
     <span class="rounded bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">{kindLabel}</span>
     <ClimbingStyles {feature} />
   </div>
-  <Button size="xs" variant="outline" onclick={() => window.print()}>
+  <a
+    href={`/print?slug=${encodeURIComponent(slug)}`}
+    class="inline-flex size-7 items-center justify-center rounded-md border text-muted-foreground transition hover:bg-accent hover:text-foreground"
+    aria-label="Print this sector"
+    title="Print"
+  >
     <span class="icon-[lucide--printer] shrink-0 size-4"></span>
-    Print
-  </Button>
+  </a>
 </div>
 
 <EditableDescription {feature} featureSlug={slug} />
