@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { resolve } from "$app/paths";
+  import { goto } from "$app/navigation";
   import HolyGrade from "#components/grade/holy-grade.svelte";
   import { Button } from "#components/ui/button/index.js";
   import * as Dialog from "#components/ui/dialog/index.js";
@@ -27,6 +29,8 @@
     canRemoveOwnImage = false,
     treeRoutes = [],
     overlayPaths = [],
+    images = [],
+    onaddimage,
   }: {
     image: CommonsImage | undefined;
     imageData: ResolvedImage | undefined;
@@ -36,6 +40,10 @@
     canRemoveOwnImage?: boolean;
     treeRoutes: TreeRouteInfo[];
     overlayPaths: RouteOverlayPath[];
+    /** All the images of the feature, for the prev/next navigation (issue #167) */
+    images?: CommonsImage[];
+    /** Opens the add-image dialog: the last item of the navigation is "Add image" (issue #167) */
+    onaddimage?: () => void;
   } = $props();
 
   const appState = getAppState();
@@ -46,6 +54,14 @@
   let draggingPoint = $state<number>();
   let editError = $state("");
 
+  /** Display settings of the paths (issue #167) */
+  let strokeScale = $state(1);
+  let pathOpacity = $state(1);
+  /** Zoom and pan of the image, like the map (issue #167) */
+  let zoom = $state(1);
+  let pan = $state({ x: 0, y: 0 });
+  let panningFrom = $state<{ x: number; y: number } | undefined>();
+
   const isOpen = $derived(Boolean(image));
   const editingRoute = $derived(treeRoutes.find((r) => r.slug === editingRouteSlug));
 
@@ -55,6 +71,66 @@
     selectedPoint = undefined;
     draggingPoint = undefined;
     editError = "";
+  }
+
+  // The zoom and pan reset when another image is opened (issue #167)
+  $effect(() => {
+    void image?.normalizedTitle;
+    resetView();
+  });
+
+  function resetView() {
+    zoom = 1;
+    pan = { x: 0, y: 0 };
+    panningFrom = undefined;
+  }
+
+  function onWheelZoom(event: WheelEvent) {
+    event.preventDefault();
+    const next = Math.min(8, Math.max(1, zoom * (event.deltaY < 0 ? 1.2 : 1 / 1.2)));
+    zoom = next === 1 ? 1 : next;
+    if (zoom === 1) pan = { x: 0, y: 0 };
+  }
+
+  function startPan(event: PointerEvent) {
+    if (editingRouteSlug || zoom === 1 || event.button !== 0) return;
+    event.preventDefault();
+    panningFrom = { x: event.clientX - pan.x, y: event.clientY - pan.y };
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+  }
+
+  function movePan(event: PointerEvent) {
+    if (!panningFrom) return;
+    // The pan is clamped so the image cannot be dragged out of view
+    const limit = (zoom - 1) * 45;
+    pan = {
+      x: Math.max(-limit, Math.min(limit, event.clientX - panningFrom.x)),
+      y: Math.max(-limit, Math.min(limit, event.clientY - panningFrom.y)),
+    };
+  }
+
+  function endPan() {
+    panningFrom = undefined;
+  }
+
+  function stepImage(delta: number) {
+    if (!image || images.length === 0) return;
+    const index = images.findIndex((img) => img.normalizedTitle === image!.normalizedTitle);
+    const next = index + delta;
+    if (next >= images.length) {
+      // The last item of the navigation is "Add image" (issue #167)
+      onaddimage?.();
+      return;
+    }
+    if (next < 0 || images[next]!.normalizedTitle === image.normalizedTitle) return;
+    image = images[next]!;
+    resetEditing();
+  }
+
+  /** Navigates to the page of a clicked path in the background, keeping the viewer open (issue #167) */
+  function openRoutePage(slug: string) {
+    if (editingRouteSlug || slug === featureSlug) return;
+    void goto(resolve("/world/[...slug]", { slug }));
   }
 
   function startEditingRoute(routeSlug: string, initialPoint?: { x: number; y: number }) {
@@ -189,7 +265,9 @@
 
   const displayedPaths = $derived.by((): RouteOverlayPath[] => {
     if (!ratio) return [];
-    const base = overlayPaths.filter((p) => p.slug !== editingRouteSlug).map((p) => ({ ...p, active: false }));
+    // The other routes keep their active flag: the path of the current route is highlighted
+    // with the map color scheme while the viewer is open (issue #167)
+    const base = overlayPaths.filter((p) => p.slug !== editingRouteSlug);
     if (editingRouteSlug) {
       base.push({
         slug: editingRouteSlug,
@@ -216,7 +294,38 @@
 >
   <Dialog.Content class="flex max-h-[92vh] w-[95vw] max-w-5xl flex-col gap-3 overflow-y-auto p-3 sm:max-w-5xl sm:p-4">
     <Dialog.Header>
-      <Dialog.Title>{featureName || "Image"}</Dialog.Title>
+      <div class="flex items-center justify-between gap-2">
+        <Dialog.Title>{featureName || "Image"}</Dialog.Title>
+        {#if images.length > 0 || onaddimage}
+          <!-- Left/right navigation between the images; the last item opens the add-image
+               dialog (issue #167) -->
+          <div class="flex items-center gap-1">
+            <Button
+              size="icon-sm"
+              variant="outline"
+              title="Previous image"
+              disabled={!image || images.length === 0 || images.findIndex((img) => img.normalizedTitle === image!.normalizedTitle) <= 0}
+              onclick={() => stepImage(-1)}
+            >
+              <span class="icon-[lucide--chevron-left] shrink-0 size-4"></span>
+            </Button>
+            <Button
+              size="icon-sm"
+              variant="outline"
+              title="Next image"
+              disabled={!image || images.length === 0 || images.findIndex((img) => img.normalizedTitle === image!.normalizedTitle) < 0}
+              onclick={() => stepImage(1)}
+            >
+              <span class="icon-[lucide--chevron-right] shrink-0 size-4"></span>
+            </Button>
+            {#if onaddimage}
+              <Button size="icon-sm" variant="outline" title="Add image" onclick={onaddimage}>
+                <span class="icon-[lucide--image-plus] shrink-0 size-4"></span>
+              </Button>
+            {/if}
+          </div>
+        {/if}
+      </div>
     </Dialog.Header>
 
     {#if image && imageData}
@@ -226,13 +335,23 @@
           if (appState.osmUser.loggedIn) e.preventDefault();
         }}
         ondrop={handleImageDrop}
+        onwheel={onWheelZoom}
         role="region"
         aria-label="Expanded image"
       >
         <div
-          class="relative w-full"
+          class="relative w-full transition-[transform] duration-75"
+          class:cursor-grab={!editingRouteSlug && zoom > 1 && !panningFrom}
+          class:cursor-grabbing={!!panningFrom}
           style:aspect-ratio={ratio}
           style:max-width={ratio ? `calc(65vh * ${ratio})` : undefined}
+          style:transform={`translate(${pan.x}%, ${pan.y}%) scale(${zoom})`}
+          role="application"
+          aria-label="Image viewport, scroll to zoom, drag to pan"
+          onpointerdown={startPan}
+          onpointermove={movePan}
+          onpointerup={endPan}
+          onpointercancel={endPan}
         >
           <img
             src={imageData.src}
@@ -244,7 +363,13 @@
             }}
           />
           {#if ratio}
-            <TopoOverlay {ratio} paths={displayedPaths} />
+            <TopoOverlay
+              {ratio}
+              paths={displayedPaths}
+              {strokeScale}
+              {pathOpacity}
+              onpathclick={appState.osmUser.loggedIn ? openRoutePage : undefined}
+            />
           {/if}
           {#if editingRouteSlug && ratio}
             <button
@@ -259,6 +384,23 @@
           {/if}
         </div>
       </div>
+
+      {#if displayedPaths.length > 0}
+        <!-- Thickness and transparency of the drawn paths (issue #167) -->
+        <div class="flex items-center gap-4 text-xs text-muted-foreground">
+          <label class="flex items-center gap-1.5">
+            Thickness
+            <input type="range" min="0.5" max="3" step="0.1" bind:value={strokeScale} class="w-24 accent-primary" />
+          </label>
+          <label class="flex items-center gap-1.5">
+            Opacity
+            <input type="range" min="0.2" max="1" step="0.05" bind:value={pathOpacity} class="w-24 accent-primary" />
+          </label>
+          {#if zoom > 1}
+            <Button size="xs" variant="ghost" onclick={resetView}>Reset zoom</Button>
+          {/if}
+        </div>
+      {/if}
 
       {#if appState.osmUser.loggedIn && editingRouteSlug}
         <div class="flex flex-wrap items-center gap-1.5 rounded-md border bg-muted/30 p-2">
@@ -297,8 +439,7 @@
             aria-label="Point marker"
           >
             <option value="">No marker</option>
-            <option value="B">Bolt / ring</option>
-            <option value="A">Anchor</option>
+            <!-- Bolts (B) and anchors (A) are implied: they are not offered anymore (issue #167) -->
             <option value="P">Piton</option>
             <option value="S">Fixed sling</option>
             <option value="U">Unfinished</option>

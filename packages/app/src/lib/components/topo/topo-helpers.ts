@@ -36,6 +36,8 @@ export type RouteOverlayPath = {
   points: RoutePoint[];
   active: boolean;
   selectedPoint?: number;
+  /** Route color, reusing the map color scheme: grade color, else style color (issue #167) */
+  color?: string;
 };
 
 export function normalizeCommonsTitle(value: string): string {

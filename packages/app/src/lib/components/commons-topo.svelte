@@ -1,5 +1,7 @@
 <script lang="ts">
   import { getAppState } from "#lib/data/app-state.js";
+  import { extractRouteStyle, getGrade, ROUTE_STYLE_COLORS } from "@bloknote/osm-climbing";
+  import { getColorFromGrade } from "#lib/data/network/grade.js";
   import type { OsmFeature } from "osm-api";
   import AddImageDialog from "./topo/add-image-dialog.svelte";
   import {
@@ -73,6 +75,15 @@
     };
   });
 
+  /** Route color reusing the map color scheme: grade color when known, else style color (issue #167) */
+  function routeColor(routeFeature: OsmFeature): string {
+    const routeTags = routeFeature.tags ?? {};
+    const grade = getGrade(routeTags)?.v;
+    if (grade && grade.scale !== "unknown") return getColorFromGrade(grade.v, grade.scale);
+    const style = extractRouteStyle(routeTags);
+    return ROUTE_STYLE_COLORS[style ?? ""] ?? "#2563eb";
+  }
+
   function overlayPathsFor(image: CommonsImage): RouteOverlayPath[] {
     const paths: RouteOverlayPath[] = [];
     const seenSlugs = new Set<string>();
@@ -85,6 +96,7 @@
         label: feature.tags?.name ?? "",
         points: ownPoints,
         active: true,
+        color: routeColor(feature),
       });
     }
 
@@ -100,6 +112,7 @@
         label: route.name,
         points,
         active: route.slug === featureSlug,
+        color: routeColor(route.feature),
       });
     }
 
@@ -179,6 +192,11 @@
   canRemoveOwnImage={expandedImage ? ownImages.some((img) => img.key === expandedImage?.key) : false}
   {treeRoutes}
   overlayPaths={expandedImage ? overlayPathsFor(expandedImage) : []}
+  images={carouselImages}
+  onaddimage={() => {
+    expandedImage = undefined;
+    addOpen = true;
+  }}
 />
 
 <AddImageDialog bind:open={addOpen} {reusableImages} {resolvedCategories} onadd={attachImageToFeature} />

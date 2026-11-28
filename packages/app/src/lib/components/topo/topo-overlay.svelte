@@ -5,10 +5,19 @@
     ratio,
     paths,
     compact = false,
+    strokeScale = 1,
+    pathOpacity = 1,
+    onpathclick,
   }: {
     ratio: number;
     paths: RouteOverlayPath[];
     compact?: boolean;
+    /** Multiplies the stroke widths, set by the thickness slider of the viewer (issue #167) */
+    strokeScale?: number;
+    /** Overall opacity of the paths, set by the transparency slider of the viewer (issue #167) */
+    pathOpacity?: number;
+    /** Navigates to the route page of a clicked path, keeping the viewer open (issue #167) */
+    onpathclick?: (slug: string) => void;
   } = $props();
 
   const h = $derived(1 / ratio);
@@ -16,10 +25,10 @@
 
 {#if paths.length > 0}
   <svg viewBox="0 0 1 {h}" class="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
-    {#each paths as routePath (routePath.slug)}
+    {#each paths as routePath, pathIndex (routePath.slug)}
       {@const points = routePath.points}
-      {@const strokeColor = routePath.active ? "#e5484d" : "#2563eb"}
-      {@const opacity = routePath.active ? 1 : 0.78}
+      {@const strokeColor = routePath.color ?? (routePath.active ? "#e5484d" : "#2563eb")}
+      {@const opacity = pathOpacity * (routePath.active ? 1 : 0.85)}
       {#if points.length > 0}
         <g {opacity}>
           {#each points.slice(1) as point, index (`${index}-${point.x}-${point.y}`)}
@@ -30,7 +39,7 @@
               x2={point.x}
               y2={point.y * h}
               stroke="white"
-              stroke-width={compact ? 0.013 : 0.009}
+              stroke-width={compact ? 0.013 : 0.0065 * strokeScale}
               stroke-dasharray={previous.dottedAfter ? "0.018 0.012" : undefined}
             />
             <line
@@ -39,10 +48,32 @@
               x2={point.x}
               y2={point.y * h}
               stroke={strokeColor}
-              stroke-width={compact ? 0.007 : 0.0045}
+              stroke-width={compact ? 0.007 : 0.0032 * strokeScale}
               stroke-dasharray={previous.dottedAfter ? "0.018 0.012" : undefined}
             />
           {/each}
+
+          {#if onpathclick}
+            <!-- Transparent hit line on top of the path: clicking it navigates to the route
+                 in the background while the image viewer stays open (issue #167) -->
+            {#each points.slice(1) as point, index (`${index}-hit-${point.x}-${point.y}`)}
+              {@const previous = points[index]!}
+              <line
+                x1={previous.x}
+                y1={previous.y * h}
+                x2={point.x}
+                y2={point.y * h}
+                stroke="transparent"
+                stroke-width={0.03}
+                style="pointer-events: stroke; cursor: pointer;"
+                role="button"
+                tabindex="-1"
+                aria-label="Open {routePath.label || "route"}"
+                onkeydown={(e) => (e.key === "Enter" || e.key === " ") && onpathclick(routePath.slug)}
+                onclick={() => onpathclick(routePath.slug)}
+              />
+            {/each}
+          {/if}
 
           {#each points as point, index (`${index}-${point.x}-${point.y}`)}
             <circle
@@ -57,7 +88,9 @@
               stroke="white"
               stroke-width={compact ? 0.005 : 0.004}
             />
-            {#if !compact && point.marker}
+            <!-- Bolts (B) and anchors (A) are implied on every route: their letters are noise
+                 on the image and are not rendered (issue #167) -->
+            {#if !compact && point.marker && point.marker !== "B" && point.marker !== "A"}
               <text
                 x={point.x + 0.015}
                 y={point.y * h - 0.012}
@@ -72,9 +105,14 @@
           {/each}
 
           {#if !compact && routePath.label && points[0]}
+            <!-- The label is clamped inside the image so long route names do not overflow, and
+                 staggered per path so names do not stack on top of each other (issue #167) -->
             <text
-              x={points[0].x}
-              y={Math.min(h - 0.01, points[0].y * h + 0.04)}
+              x={Math.min(0.9, Math.max(0.1, points[0].x))}
+              y={Math.min(
+                h - 0.01,
+                Math.max(0.03, points[0].y * h + 0.04 + pathIndex * 0.045),
+              )}
               text-anchor="middle"
               fill="white"
               stroke="#111827"
