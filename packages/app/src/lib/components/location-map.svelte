@@ -340,15 +340,24 @@
    */
   function applySearchDimming(map: MapLibreMap) {
     const matches = dimMatches;
-    let changed = false;
+    const routes: MapElementFeature[] = [];
+    const others: MapElementFeature[] = [];
+    let routesChanged = false;
+    let othersChanged = false;
     for (const f of cachedCollection.features) {
       const dimmed = matches !== undefined && !matches.has(f.properties.slug);
       if (Boolean(f.properties.dimmed) !== dimmed) {
         f.properties.dimmed = dimmed;
-        changed = true;
+        if (f.properties.elementType === "route") routesChanged = true;
+        else othersChanged = true;
       }
+      (f.properties.elementType === "route" ? routes : others).push(f);
     }
-    if (changed) setElementsSourceData(map, cachedCollection);
+    // Each source is only re-pushed when one of its features changed: pushing the clustered route
+    // source recomputes the clustering of every route, which is far too slow to do for nothing
+    // (issue #279)
+    if (routesChanged) map.getSource<GeoJSONSource>("route-clusters")?.setData({ type: "FeatureCollection", features: routes });
+    if (othersChanged) map.getSource<GeoJSONSource>("climbing-elements")?.setData({ type: "FeatureCollection", features: others });
   }
 
   /** Adds the climbing source and layers to the current style. Safe to call again after a style switch. */
@@ -1382,7 +1391,14 @@
     const result = searchState.result;
     if (!attached || !shared?.map) return;
     dimMatches = active && result ? result.matches : undefined;
-    if (result === undefined || result.status !== "searching") applySearchDimming(shared.map);
+    if (result === undefined || result.status !== "searching") {
+      // Typing restarts this effect on every keystroke while the previous search result is still
+      // set, and applying the dimming recomputes the route clustering: without a debounce, the map
+      // would block once per keystroke (issue #279). Rapid changes coalesce into one application.
+      const map = shared.map;
+      const timer = setTimeout(() => applySearchDimming(map), 250);
+      return () => clearTimeout(timer);
+    }
   });
 
   // Cliffs of the region of the selected crag (issue #55): loaded on demand at high zoom, and
