@@ -47,6 +47,42 @@ export function normalizeCommonsTitle(value: string): string {
     .replaceAll("_", " ");
 }
 
+/** Height of a route label in image units, used by the anti-stacking layout (issue #167) */
+export const LABEL_HEIGHT = 0.045;
+/** Minimum and maximum y position of a label inside the image */
+export const LABEL_MIN_Y = 0.03;
+
+/**
+ * Assigns a non-overlapping y position to every route label (issue #167). Labels keep their
+ * anchor position when possible and are only pushed below a neighbor when both their horizontal
+ * ranges and their default positions collide — instead of blindly staggering every label by its
+ * path index, which moved labels that were never overlapping. Anchors must be already clamped
+ * inside the image.
+ */
+export function layoutLabelYs(
+  anchors: { x: number; y: number }[],
+  height: number,
+  /** Estimated width of each label, to skip labels that do not overlap horizontally */
+  widths: number[] = [],
+): number[] {
+  const order = anchors.map((_, index) => index).sort((a, b) => anchors[a]!.y - anchors[b]!.y);
+  const placed: { x: number; y: number; width: number }[] = [];
+  const ys = new Array<number>(anchors.length);
+  for (const index of order) {
+    const anchor = anchors[index]!;
+    const width = widths[index] ?? 0.1;
+    let y = Math.max(LABEL_MIN_Y, anchor.y + 0.04);
+    for (const other of placed) {
+      const horizontalOverlap = Math.abs(anchor.x - other.x) < (width + other.width) / 2;
+      if (horizontalOverlap && y < other.y + LABEL_HEIGHT) y = other.y + LABEL_HEIGHT;
+    }
+    y = Math.min(y, height - 0.01);
+    placed.push({ x: anchor.x, y, width });
+    ys[index] = y;
+  }
+  return ys;
+}
+
 export function commonsImageKey(value: string): string {
   return normalizeCommonsTitle(value).toLowerCase();
 }

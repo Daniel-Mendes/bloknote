@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { RouteOverlayPath } from "./topo-helpers.js";
+  import { layoutLabelYs, LABEL_MIN_Y, type RouteOverlayPath } from "./topo-helpers.js";
 
   const {
     ratio,
@@ -21,11 +21,24 @@
   } = $props();
 
   const h = $derived(1 / ratio);
+
+  /** Non-stacking y positions of the labels, computed over all the paths of the image (issue #167) */
+  const labelYs = $derived.by(() => {
+    const labeled = paths.filter((p) => !compact && p.label && p.points[0]);
+    const anchors = labeled.map((p) => ({
+      // The x is clamped like the template does, so the layout matches what is rendered; the
+      // points are normalized to the width, the viewBox is 1 x h, hence the y * h
+      x: Math.min(0.9, Math.max(0.1, p.points[0]!.x)),
+      y: Math.min(h - 0.01, Math.max(LABEL_MIN_Y, p.points[0]!.y * h)),
+    }));
+    const widths = labeled.map((p) => 0.03 + p.label!.length * 0.014);
+    return new Map(labeled.map((p, index) => [p.slug, layoutLabelYs(anchors, h, widths)[index]!]));
+  });
 </script>
 
 {#if paths.length > 0}
   <svg viewBox="0 0 1 {h}" class="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
-    {#each paths as routePath, pathIndex (routePath.slug)}
+    {#each paths as routePath (routePath.slug)}
       {@const points = routePath.points}
       {@const strokeColor = routePath.color ?? (routePath.active ? "#e5484d" : "#2563eb")}
       {@const opacity = pathOpacity * (routePath.active ? 1 : 0.85)}
@@ -106,13 +119,10 @@
 
           {#if !compact && routePath.label && points[0]}
             <!-- The label is clamped inside the image so long route names do not overflow, and
-                 staggered per path so names do not stack on top of each other (issue #167) -->
+                 positioned by layoutLabelYs so names do not stack on top of each other (issue #167) -->
             <text
               x={Math.min(0.9, Math.max(0.1, points[0].x))}
-              y={Math.min(
-                h - 0.01,
-                Math.max(0.03, points[0].y * h + 0.04 + pathIndex * 0.045),
-              )}
+              y={labelYs.get(routePath.slug) ?? Math.min(h - 0.01, Math.max(LABEL_MIN_Y, points[0].y * h + 0.04))}
               text-anchor="middle"
               fill="white"
               stroke="#111827"

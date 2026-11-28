@@ -5,6 +5,8 @@ import {
   findNextImageTagKey,
   formatPath,
   getImagesFromTags,
+  LABEL_HEIGHT,
+  layoutLabelYs,
   normalizeCommonsTitle,
   parsePath,
 } from "./topo-helpers.js";
@@ -40,5 +42,40 @@ describe("topo-helpers", () => {
     ]);
     expect(formatPath(parsed)).toBe(raw);
     expect(parsePath("2.0,0.5")).toEqual([]);
+  });
+
+  it("lays out route labels without stacking them (issue #167)", () => {
+    // Labels at different heights keep their anchor position
+    const spread = layoutLabelYs(
+      [
+        { x: 0.5, y: 0.2 },
+        { x: 0.5, y: 0.6 },
+      ],
+      1,
+    );
+    expect(spread[0]).toBeCloseTo(0.24);
+    expect(spread[1]).toBeCloseTo(0.64);
+    // Overlapping labels are pushed below each other
+    const stacked = layoutLabelYs(
+      [
+        { x: 0.3, y: 0.3 },
+        { x: 0.32, y: 0.31 },
+      ],
+      1,
+    );
+    expect(stacked[1]!).toBeGreaterThanOrEqual(stacked[0]! + LABEL_HEIGHT - 1e-9);
+    // Labels far apart horizontally do not push each other down
+    const sideBySide = layoutLabelYs(
+      [
+        { x: 0.1, y: 0.3 },
+        { x: 0.9, y: 0.3 },
+      ],
+      1,
+      [0.1, 0.1],
+    );
+    expect(sideBySide[0]).toBeCloseTo(sideBySide[1]!, 6);
+    // Labels are clamped inside the image
+    const clamped = layoutLabelYs([{ x: 0.5, y: 0.99 }], 1);
+    expect(clamped[0]).toBeLessThanOrEqual(0.99);
   });
 });

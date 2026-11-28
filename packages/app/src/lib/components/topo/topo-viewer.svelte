@@ -1,6 +1,7 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
   import { goto } from "$app/navigation";
+  import { browser } from "$app/env";
   import HolyGrade from "#components/grade/holy-grade.svelte";
   import { Button } from "#components/ui/button/index.js";
   import * as Dialog from "#components/ui/dialog/index.js";
@@ -54,9 +55,19 @@
   let draggingPoint = $state<number>();
   let editError = $state("");
 
-  /** Display settings of the paths (issue #167) */
-  let strokeScale = $state(1);
-  let pathOpacity = $state(1);
+  /**
+   * Display settings of the paths (issue #167), persisted to localStorage so the user does not
+   * have to set them again on every image or session.
+   */
+  const STROKE_SCALE_KEY = "bloknote:topo-stroke-scale";
+  const PATH_OPACITY_KEY = "bloknote:topo-path-opacity";
+  let strokeScale = $state(browser ? Number(localStorage.getItem(STROKE_SCALE_KEY)) || 1 : 1);
+  let pathOpacity = $state(browser ? Number(localStorage.getItem(PATH_OPACITY_KEY)) || 1 : 1);
+  $effect(() => {
+    if (!browser) return;
+    localStorage.setItem(STROKE_SCALE_KEY, String(strokeScale));
+    localStorage.setItem(PATH_OPACITY_KEY, String(pathOpacity));
+  });
   /** Zoom and pan of the image, like the map (issue #167) */
   let zoom = $state(1);
   let pan = $state({ x: 0, y: 0 });
