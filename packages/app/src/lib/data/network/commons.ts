@@ -167,9 +167,85 @@ export async function getCommonsUsername(accessToken: string) {
   const response = await fetch(`${REST_URL}/oauth2/resource/profile`, {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
-  if (!response.ok) throw new Error("Could not verify the Wikimedia account.");
+  // Only an explicit rejection invalidates the session: a network failure (offline) must not log
+  // the user out, the token may still be valid once the connection is back
+  if (response.status === 401) throw new CommonsApiError("Your Wikimedia session expired.", "session", 401);
+  if (!response.ok) throw await parseCommonsResponse(response);
   const profile = (await response.json()) as { username?: string };
   return profile.username;
+}
+
+/** An error returned by the Wikimedia API, with its machine-readable code when known (issue #271) */
+export class CommonsApiError extends Error {
+  constructor(
+    message: string,
+    /** MediaWiki error code (`permissiondenied`…), an HTTP status, or a short tag */
+    readonly code: string,
+    readonly status?: number,
+  ) {
+    super(message);
+  }
+}
+
+/**
+ * Parses a Wikimedia API response into a {@link CommonsApiError}. Some errors are JSON payloads
+ * with an `error.code`/`error.info`, but CORS-relevant rejections are plain text with a non-JSON
+ * status, which used to crash the JSON parsing and show a cryptic message (issue #271).
+ */
+export async function parseCommonsResponse(response: Response): Promise<CommonsApiError> {
+  const text = await response.text().catch(() => "");
+  let code = String(response.status);
+  let message = "";
+  try {
+    const data = JSON.parse(text) as { error?: { code?: string; info?: string }; message?: string };
+    code = data.error?.code ?? code;
+    message = data.error?.info ?? data.message ?? "";
+  } catch {
+    message = text.trim();
+  }
+  if (response.status === 401) return new CommonsApiError(message || "Your Wikimedia session expired.", "session", 401);
+  return new CommonsApiError(message || `The Wikimedia request failed (HTTP ${response.status}).`, code, response.status);
+}
+
+/** Plain-language explanation of an upload or sign-in failure, for the error dialog (issue #271) */
+export function explainCommonsError(error: unknown): { title: string; description: string; details?: string } {
+  const details = error instanceof Error ? error.message : String(error);
+  const code = error instanceof CommonsApiError ? error.code : "";
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    return {
+      title: "You are offline",
+      description:
+        "Uploading to Wikimedia Commons needs a connection. The rest of Bloknote keeps working offline: try again once you are back online.",
+      details,
+    };
+  }
+  if (code === "session" || details.includes("Jwt")) {
+    return {
+      title: "Wikimedia session expired",
+      description: "Sign in to Wikimedia Commons again and retry the upload.",
+      details,
+    };
+  }
+  if (code === "permissiondenied" || details.includes("not allowed to execute")) {
+    return {
+      title: "Wikimedia refused the upload",
+      description:
+        "Your Wikimedia account was accepted, but the Bloknote app does not have the permission to upload files on its behalf. The OAuth consumer of this deployment needs the upload grant on meta.wikimedia.org: update it, then sign in here again.",
+      details,
+    };
+  }
+  if (code === "fileexists-no-change" || code === "duplicate" || details.includes("duplicate")) {
+    return {
+      title: "The file already exists",
+      description: "Wikimedia Commons already holds a file with this content or filename. Pick another filename.",
+      details,
+    };
+  }
+  return {
+    title: "The upload failed",
+    description: "Wikimedia Commons rejected or could not process the upload. Retry, and check the file if it persists.",
+    details,
+  };
 }
 
 export async function uploadCommonsFile(
@@ -184,19 +260,25 @@ export async function uploadCommonsFile(
     meta: "tokens",
     format: "json",
     // `crossorigin=` (empty value) is required for authenticated CORS requests using OAuth bearer
-    // tokens (MediaWiki 1.44+, https://www.mediawiki.org/wiki/API:Cross-site_requests). The
-    // previous `origin=*` forced the request to be treated as anonymous, so the csrf token was
-    // fetched for a logged-out session and every upload failed (issue #271).
+    // tokens (MediaWiki 1.44+, https://www.mediawiki.org/wiki/API:Cross-site_requests). It works
+    // because the bearer token makes the session provider the OAuth2 one, which is CSRF-safe:
+    // Wikimedia central cookie sessions are not, and the previous `origin=*` is worse still —
+    // ApiMain strips all user credentials for anonymous CORS, so no token was ever returned
+    // (issue #271).
     crossorigin: "",
   }).toString();
   const tokenResponse = await fetch(tokenUrl, { headers });
-  const tokenData = (await tokenResponse.json()) as {
+  if (!tokenResponse.ok) throw await parseCommonsResponse(tokenResponse);
+  const tokenData = (await tokenResponse.json().catch(() => undefined)) as {
     query?: { tokens?: { csrftoken?: string } };
-    error?: { info?: string };
+    error?: { code?: string; info?: string };
   };
-  const csrfToken = tokenData.query?.tokens?.csrftoken;
-  if (!tokenResponse.ok || !csrfToken) {
-    throw new Error(tokenData.error?.info ?? "Could not get a Wikimedia upload token.");
+  const csrfToken = tokenData?.query?.tokens?.csrftoken;
+  if (!csrfToken) {
+    throw new CommonsApiError(
+      tokenData?.error?.info ?? "Wikimedia did not return an upload token.",
+      tokenData?.error?.code ?? "notoken",
+    );
   }
 
   const form = new FormData();
@@ -220,14 +302,15 @@ export async function uploadCommonsFile(
   form.set("file", file, metadata.filename);
 
   const response = await fetch(`${API_URL}?crossorigin=`, { method: "POST", headers, body: form });
-  const data = (await response.json()) as {
+  if (!response.ok) throw await parseCommonsResponse(response);
+  const data = (await response.json().catch(() => undefined)) as {
     upload?: { result?: string; filename?: string; warnings?: Record<string, string> };
     error?: { info?: string };
   };
-  if (!response.ok || data.error) throw new Error(data.error?.info ?? "The Wikimedia upload failed.");
-  if (data.upload?.result !== "Success" || !data.upload.filename) {
+  if (data?.error) throw new CommonsApiError(data.error.info ?? "The Wikimedia upload failed.", "upload");
+  if (data?.upload?.result !== "Success" || !data.upload.filename) {
     const warning = Object.values(data.upload?.warnings ?? {})[0];
-    throw new Error(warning ?? "Wikimedia did not confirm the upload.");
+    throw new CommonsApiError(warning ?? "Wikimedia did not confirm the upload.", "upload");
   }
   return `File:${data.upload.filename}`;
 }

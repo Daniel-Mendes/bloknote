@@ -1,16 +1,20 @@
 <script lang="ts">
+  import { online } from "svelte/reactivity/window";
   import { Button } from "#components/ui/button/index.js";
   import * as Dialog from "#components/ui/dialog/index.js";
+  import ErrorDialog from "#components/error-dialog.svelte";
   import { Input } from "#components/ui/input/index.js";
   import { Select } from "#components/ui/select/index.js";
   import { Textarea } from "#components/ui/textarea/index.js";
   import { getAppState } from "#lib/data/app-state.js";
   import {
+    explainCommonsError,
     getCommonsAccessToken,
     getCommonsUsername,
     logoutCommons,
     startCommonsLogin,
     uploadCommonsFile,
+    CommonsApiError,
   } from "#lib/data/network/commons.js";
   import { onMount } from "svelte";
   import { directCommonsImage, type CommonsImage, type ResolvedImage } from "./topo-helpers.js";
@@ -43,26 +47,42 @@
   let uploadRightsConfirmed = $state(false);
   let uploading = $state(false);
   let uploadStatus = $state("");
+  /** Failures are shown in the error dialog, with a plain-language explanation (issue #271) */
+  let errorOpen = $state(false);
+  let errorDialog = $state<{ title: string; description: string; details?: string }>();
+
+  function showError(error: unknown) {
+    errorDialog = explainCommonsError(error);
+    errorOpen = true;
+  }
 
   onMount(() => {
     const accessToken = getCommonsAccessToken();
     commonsLoggedIn = Boolean(accessToken);
-    if (accessToken) {
+    if (accessToken && navigator.onLine) {
       void getCommonsUsername(accessToken)
         .then((username) => (commonsUsername = username ?? "Account"))
-        .catch(() => {
-          logoutCommons();
-          commonsLoggedIn = false;
+        .catch((error: unknown) => {
+          // A network failure must not log the user out: only an explicit session rejection does
+          if (error instanceof CommonsApiError && error.code === "session") {
+            logoutCommons();
+            commonsLoggedIn = false;
+          }
         });
     }
   });
 
   async function loginUpload() {
     uploadStatus = "";
+    // The OAuth round trip goes through Wikimedia domains: pointless (and confusing) offline
+    if (!online.current) {
+      showError(new Error("offline"));
+      return;
+    }
     try {
       await startCommonsLogin();
     } catch (error) {
-      uploadStatus = error instanceof Error ? error.message : String(error);
+      showError(error);
     }
   }
 
@@ -76,8 +96,17 @@
 
   async function submitUpload(event: SubmitEvent) {
     event.preventDefault();
+    void performUpload();
+  }
+
+  async function performUpload() {
     const accessToken = getCommonsAccessToken();
     if (!accessToken || !uploadFile || !uploadFilename.trim() || !uploadDescription.trim()) return;
+    // Uploading needs a connection: explain it instead of letting the request fail (issue #271)
+    if (!online.current) {
+      showError(new Error("offline"));
+      return;
+    }
     uploading = true;
     uploadStatus = "Uploading image…";
     try {
@@ -102,7 +131,7 @@
       onadd(title);
       open = false;
     } catch (error) {
-      uploadStatus = error instanceof Error ? error.message : String(error);
+      showError(error);
     } finally {
       uploading = false;
     }
@@ -154,7 +183,10 @@
 
       {#if !commonsLoggedIn}
         <div class="flex flex-col gap-2 border-t pt-3">
-          <Button size="sm" variant="outline" onclick={loginUpload}>Sign in to upload an image</Button>
+          <Button size="sm" variant="outline" onclick={loginUpload} disabled={!online.current}>
+            <span class="icon-[lucide--log-in] shrink-0 size-4"></span>
+            {online.current ? "Sign in to upload an image" : "Sign in (needs a connection)"}
+          </Button>
         </div>
       {:else}
         <div class="flex flex-col gap-3 border-t pt-3">
@@ -229,10 +261,15 @@
               I have the rights to publish this image under the selected free license.
             </label>
             <div class="sm:col-span-2">
-              <Button size="sm" type="submit" disabled={uploading || !uploadFile || !uploadRightsConfirmed}>
+              <Button size="sm" type="submit" disabled={uploading || !online.current || !uploadFile || !uploadRightsConfirmed}>
                 <span class="icon-[lucide--upload] shrink-0 size-4"></span>
                 {uploading ? "Uploading…" : "Upload image"}
               </Button>
+              {#if !online.current}
+                <p class="mt-1 text-xs text-muted-foreground">
+                  You are offline: uploading to Wikimedia Commons needs a connection.
+                </p>
+              {/if}
             </div>
           </form>
         </div>
@@ -244,3 +281,11 @@
     {/if}
   </Dialog.Content>
 </Dialog.Root>
+
+<ErrorDialog
+  bind:open={errorOpen}
+  title={errorDialog?.title}
+  description={errorDialog?.description}
+  details={errorDialog?.details}
+  onretry={performUpload}
+/>
