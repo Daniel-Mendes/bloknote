@@ -14,7 +14,6 @@ msgid "World"
 msgstr "Mundo"
 
 #: src/lib/data/region-names.svelte.js
-#: src/routes/+page.svelte
 msgid "Africa"
 msgstr "África"
 
@@ -3158,7 +3157,6 @@ msgid "Midlands Province"
 msgstr "Provincia de Midlands"
 
 #: src/lib/data/region-names.svelte.js
-#: src/routes/+page.svelte
 msgid "Americas"
 msgstr "América"
 
@@ -5445,7 +5443,6 @@ msgid "Zulia State"
 msgstr "Estado Zulia"
 
 #: src/lib/data/region-names.svelte.js
-#: src/routes/+page.svelte
 msgid "Asia"
 msgstr "Asia"
 
@@ -8644,7 +8641,6 @@ msgid "Ta'izz Governorate"
 msgstr "Gobernación de Ta'izz"
 
 #: src/lib/data/region-names.svelte.js
-#: src/routes/+page.svelte
 msgid "Europe"
 msgstr "Europa"
 
@@ -14579,7 +14575,6 @@ msgid "Vatican City"
 msgstr "Ciudad del Vaticano"
 
 #: src/lib/data/region-names.svelte.js
-#: src/routes/+page.svelte
 msgid "Oceania"
 msgstr "Oceanía"
 
@@ -14879,9 +14874,12 @@ msgstr "Horario de apertura: {0}"
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
+#: src/lib/components/location-map.svelte
+#: src/lib/components/location-map.svelte
 msgid "FeatureCollection"
 msgstr "FeatureCollection"
 
+#: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
@@ -14906,6 +14904,8 @@ msgstr "Point"
 #: src/lib/components/map-info-box.svelte
 #: src/lib/components/pulse-panel.svelte
 #: src/routes/explore/+page.svelte
+#: src/routes/print/+page.svelte
+#: src/routes/print/+page.svelte
 #: src/routes/settings/logbook/tick-import.svelte
 #: src/routes/settings/logbook/ticks-list.svelte
 #: src/routes/world/[...slug]/route-page.svelte
@@ -15096,6 +15096,7 @@ msgstr "Esta etiqueta ya existe"
 #: src/lib/components/editable/editable-textarea.svelte
 #: src/lib/components/opening-hours.svelte
 #: src/lib/components/shell/sidebar/app-sidebar-node.svelte
+#: src/lib/components/topo/topo-overlay.svelte
 msgid "Enter"
 msgstr "Enter"
 
@@ -15347,6 +15348,7 @@ msgstr "Cargar más resultados"
 #: src/lib/components/map-legend.svelte
 #: src/lib/components/sector-stats.svelte
 #: src/lib/components/shell/sidebar/search-dialog.svelte
+#: src/routes/print/+page.svelte
 msgid "Routes"
 msgstr "Vías"
 
@@ -15488,6 +15490,7 @@ msgstr "Aplicar"
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
+#: src/lib/components/location-map.svelte
 msgid "LineString"
 msgstr "LineString"
 
@@ -15535,25 +15538,21 @@ msgstr "Centroamérica"
 msgid "South America"
 msgstr "Sudamérica"
 
-#: src/routes/+page.svelte
-msgid "Explore climbing routes and areas by region."
-msgstr "Explora vías y zonas de escalada por región."
+#~ msgid "Explore climbing routes and areas by region."
+#~ msgstr "Explora vías y zonas de escalada por región."
 
 #: src/routes/+page.svelte
 msgid "All routes"
 msgstr "Todas las vías"
 
-#: src/routes/+page.svelte
-msgid "Explore routes"
-msgstr "Explorar vías"
+#~ msgid "Explore routes"
+#~ msgstr "Explorar vías"
 
-#: src/routes/+page.svelte
-msgid "Browse climbing areas by region."
-msgstr "Explora zonas de escalada por región."
+#~ msgid "Browse climbing areas by region."
+#~ msgstr "Explora zonas de escalada por región."
 
-#: src/routes/+page.svelte
-msgid "Regions"
-msgstr "Regiones"
+#~ msgid "Regions"
+#~ msgstr "Regiones"
 
 #: src/routes/settings/+page.svelte
 msgid "Compare boulder grades"
@@ -15715,6 +15714,7 @@ msgid "Climbing image"
 msgstr "Imagen de escalada"
 
 #: src/lib/components/commons-topo.svelte
+#: src/routes/print/+page.svelte
 msgid "Loading…"
 msgstr "Cargando…"
 
@@ -15754,13 +15754,11 @@ msgstr "Marcador de punto"
 msgid "No marker"
 msgstr "Sin marcador"
 
-#: src/lib/components/topo/topo-viewer.svelte
-msgid "Bolt / ring"
-msgstr "Parabolte / anilla"
+#~ msgid "Bolt / ring"
+#~ msgstr "Parabolte / anilla"
 
-#: src/lib/components/topo/topo-viewer.svelte
-msgid "Anchor"
-msgstr "Reunión"
+#~ msgid "Anchor"
+#~ msgstr "Reunión"
 
 #: src/lib/components/topo/topo-viewer.svelte
 msgid "Piton"
@@ -15805,6 +15803,7 @@ msgid "Uploading image…"
 msgstr "Subiendo imagen…"
 
 #: src/lib/components/topo/add-image-dialog.svelte
+#: src/lib/components/topo/topo-viewer.svelte
 msgid "Add image"
 msgstr "Añadir imagen"
 
@@ -16872,6 +16871,7 @@ msgstr ""
 msgid "Because your climbing data is spread across open services instead of being locked in one app, you stay in full control: leave Bloknote and your data remains — improve the map and every climber benefits."
 msgstr ""
 
+#: src/routes/+page.svelte
 #: src/routes/docs/+page.svelte
 msgid "Works offline"
 msgstr ""
@@ -17037,9 +17037,8 @@ msgstr ""
 msgid "<0/> Log in with OpenStreetMap"
 msgstr ""
 
-#: src/routes/world/[...slug]/area-page.svelte
-msgid "<0/> Print"
-msgstr ""
+#~ msgid "<0/> Print"
+#~ msgstr ""
 
 #: src/routes/settings/+layout.svelte
 msgid "<0/> Logbook"
@@ -17774,9 +17773,8 @@ msgstr ""
 msgid "Only one version so far: this item has not been edited since its creation."
 msgstr ""
 
-#: src/routes/settings/logbook/user-stats-panel.svelte
-msgid "Tries per grade"
-msgstr ""
+#~ msgid "Tries per grade"
+#~ msgstr ""
 
 #: src/lib/components/pulse-panel.svelte
 msgid "Show fewer changes"
@@ -18288,4 +18286,253 @@ msgstr ""
 
 #: src/lib/components/topo/add-image-dialog.svelte
 msgid "Anyone may reuse and adapt the image, including commercially, as long as they credit you and share the result under the same license. This is the most common license on Wikimedia Commons."
+msgstr ""
+
+#: src/lib/components/topo/topo-viewer.svelte
+msgid "Previous image"
+msgstr ""
+
+#: src/lib/components/topo/topo-viewer.svelte
+msgid "Next image"
+msgstr ""
+
+#: src/lib/components/topo/topo-viewer.svelte
+msgid "Reset zoom"
+msgstr ""
+
+#: src/lib/components/topo/topo-viewer.svelte
+msgid "Thickness <0/>"
+msgstr ""
+
+#: src/lib/components/topo/topo-viewer.svelte
+msgid "Opacity <0/>"
+msgstr ""
+
+#. 0: routePath.label || "route"
+#: src/lib/components/topo/topo-overlay.svelte
+msgid "Open {0}"
+msgstr ""
+
+#: src/lib/components/topo/topo-viewer.svelte
+msgid "Image viewport, scroll to zoom, drag to pan"
+msgstr ""
+
+#. 0: group.label
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "Tries per grade · {0}"
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "Fast everywhere"
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "The whole dataset is a static API: pages open instantly, wherever you are."
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "Download a region once, then browse it without any connection."
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "Improve it in place"
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "Everything comes from OpenStreetMap: fix errors, mistagging and missing routes directly on the page."
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "Open data, shared"
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "The data is linked back to OSM and Wikimedia Commons, so other apps can reuse everything."
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "Graphs for insights"
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "Grade pyramids, sessions, tries and edit history rendered as interactive charts."
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "Your ticks stay yours"
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "Log your climbs on your ATProto identity: the data moves with you across apps."
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "Diagnostics"
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "Detect duplicated routes, wrong parents and other mapping issues, with one-click fixes."
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "Images from Commons"
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "Topos and photos live on Wikimedia Commons under free licenses, linked from the map and the pages."
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "Comments and stars"
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "Rate routes and leave comments, stored on your own identity."
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "No tracking"
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "There is no server: nothing to track you with, even if we wanted to."
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "Open source"
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "The whole project is developed in the open on GitHub."
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "Fontainebleau · Cul de Chien"
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "Fontainebleau · Bas Cuvier"
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "Fontainebleau · Dame Jouanne"
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "Buoux"
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "Explore climbing routes and areas by region. Open data, offline, no tracking."
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "The open climbing directory"
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "Every crag, sector and route in the world, mapped collaboratively on OpenStreetMap. Explore it, improve it, and keep your logbook on your own identity."
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "Start exploring <0/>"
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "Features"
+msgstr ""
+
+#. 0: feature.icon
+#: src/routes/+page.svelte
+msgid "{0} size-4 shrink-0 text-primary"
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "What it does for you"
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "See the <0>source on GitHub</0>."
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "Explore"
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "<0/> Grade comparison"
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "Convert and compare every grading system in the world."
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "<0/> Area separation explorer"
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "How climbing areas are carved out of the world map."
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "<0/> Docs"
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "How the app works and how to contribute."
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "Explore further"
+msgstr ""
+
+#: src/routes/+page.svelte
+#: src/routes/+page.svelte
+msgid "Well mapped areas"
+msgstr ""
+
+#. 0: tags["climbing:length"]
+#: src/routes/print/+page.svelte
+msgid "{0} m"
+msgstr ""
+
+#. 0: tags["climbing:bolts"]
+#: src/routes/print/+page.svelte
+msgid "{0} bolts"
+msgstr ""
+
+#: src/routes/print/+page.svelte
+#: src/routes/world/[...slug]/area-page.svelte
+msgid "Print"
+msgstr ""
+
+#: src/routes/print/+page.svelte
+msgid "← Back"
+msgstr ""
+
+#: src/routes/print/+page.svelte
+msgid "<0/> Print / save as PDF"
+msgstr ""
+
+#: src/routes/print/+page.svelte
+msgid "Nothing to print. Open an area or a sector and click Print there."
+msgstr ""
+
+#. 0: routes.length; 1: routes.length === 1 ? "" \\: "s"
+#: src/routes/print/+page.svelte
+msgid "· {0} route{1}"
+msgstr ""
+
+#. 0: getAreaKindLabel(feature)
+#: src/routes/print/+page.svelte
+msgid "{0} <0/> · Printed from bloknote.org"
+msgstr ""
+
+#: src/routes/print/+page.svelte
+msgid "Difficulties"
+msgstr ""
+
+#: src/routes/world/[...slug]/area-page.svelte
+msgid "Print this sector"
 msgstr ""
