@@ -28,7 +28,7 @@ const FLOW_MAX_AGE_MS = 60 * 60_000;
  */
 const CLIENT_ID =
   import.meta.env.VITE_COMMONS_CLIENT_ID ??
-  (import.meta.env.DEV ? "21c9d46b4143d548fbbe5c770a96fe98" : "cb1b3304f08a90e52e8846257af8b143");
+  (import.meta.env.DEV ? "d711adf7aa90195b93a71f0215542868" : "67effad02802bd5b2e41470a0fdf3e3c");
 
 type CommonsToken = { access_token: string; expires_at: number };
 
