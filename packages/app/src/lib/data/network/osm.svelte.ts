@@ -13,6 +13,7 @@ import { browser } from "$app/env";
 import { SvelteMap } from "svelte/reactivity";
 import type { TypedMap } from "#lib/helpers/types.js";
 import { snapshot } from "#lib/helpers/svelte.svelte.js";
+import { getParentSlug } from "#lib/helpers/slug.js";
 import { localDb } from "#lib/data/db/local-db.svelte.js";
 import { dataClient } from "./data-client.js";
 import { atproto } from "./atproto.svelte.js";
@@ -49,6 +50,9 @@ export function loginOsm(onLogin: () => void) {
     scopes: ["read_prefs", "write_api"],
   }).then(onLogin);
 }
+
+/** localStorage key holding the pending edits of a previous session (issue #177) */
+const PENDING_EDITS_KEY = "bloknote:pending-osm-edits";
 
 export function logoutOsm() {
   if (browser) logout();
@@ -130,6 +134,13 @@ export class OsmUser {
     $effect.root(() => {
       this.loggedIn = isLoggedIn();
 
+      // Pending edits survive page reloads (issue #177): the changes map is restored from
+      // localStorage, and rewritten whenever it changes. The undo stack is not persisted.
+      this.#restorePersistedChanges();
+      if (browser) {
+        $effect(() => this.#persistChanges());
+      }
+
       // // See note on beforeunload on mdn: https://developer.mozilla.org/en-US/docs/Web/API/Window/beforeunload_event#usage_notes
       // // > In Firefox, beforeunload is not compatible with the back/forward cache (bfcache):
       // // > that is, Firefox will not place pages in the bfcache if they have beforeunload listeners, and this is bad for performance.
@@ -144,6 +155,57 @@ export class OsmUser {
       //     window.addEventListener("beforeunload", warnBeforeLeaving);
       //     return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
     });
+  }
+
+  /**
+   * Restores the pending edits saved by a previous session into {@link changes}. Locally created
+   * features (negative temporary ids) are also re-registered in the data client and re-attached to
+   * their locally created parent, so they resolve like dataset elements on every page (children
+   * lists, map, ticks matching) until they are pushed to OSM.
+   */
+  #restorePersistedChanges() {
+    if (!browser) return;
+    let stored: unknown;
+    try {
+      stored = JSON.parse(localStorage.getItem(PENDING_EDITS_KEY) ?? "null");
+    } catch {
+      return;
+    }
+    if (!Array.isArray(stored)) return;
+    const createdNodes = new Map<string, DataTree>();
+    for (const entry of stored) {
+      if (!Array.isArray(entry) || entry.length !== 3 || typeof entry[0] !== "string") continue;
+      const [slug, initial, final] = entry as [string, OsmFeature | undefined, OsmFeature | undefined];
+      if (initial === undefined && final === undefined) continue;
+      if (initial === undefined && final && final.id < 0) {
+        const node = { feature: final } as DataTree;
+        createdNodes.set(slug, node);
+      }
+      this.changes.set(slug, { initial, final });
+    }
+    for (const [slug, node] of createdNodes) {
+      // Re-attach created children to their locally created parent: the dataset does not know
+      // either of them, so the hierarchy must be rebuilt from the slugs
+      const parentSlug = getParentSlug(slug);
+      const parentNode = parentSlug !== undefined ? createdNodes.get(parentSlug) : undefined;
+      if (parentNode) {
+        parentNode.children ??= {};
+        parentNode.children[slug] = node;
+      }
+      dataClient.registerLocalNode(slug, node);
+    }
+  }
+
+  /** Writes the whole changes map to localStorage. The undo stack is not persisted. */
+  #persistChanges() {
+    // Iterating subscribes this effect to the map version: markAsDirty always sets or deletes
+    // entries, so every edit flows through here
+    for (const change of this.changes.values()) void change;
+    try {
+      localStorage.setItem(PENDING_EDITS_KEY, JSON.stringify([...this.changes]));
+    } catch {
+      // Storage full or unavailable: the edits only live in memory
+    }
   }
 
   /**

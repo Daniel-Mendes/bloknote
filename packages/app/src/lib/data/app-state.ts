@@ -22,7 +22,7 @@ import { getParentSlug } from "#lib/helpers/slug.js";
 import { convertGrade, getScale, type ScaleId } from "@bloknote/holy-grade";
 import { getGrade, scaleIdToTag } from "@bloknote/osm-climbing";
 import { OsmUser } from "./network/osm.svelte";
-import type { Coordinates } from "@bloknote/climbing-data-gen";
+import type { Coordinates, DataJSON } from "@bloknote/climbing-data-gen";
 import type { Key, OsmFeature, OsmRelation } from "osm-api";
 import { getStaticIdentifier, type BasicOsmType } from "@bloknote/common";
 import { featureToType } from "./parse/data.js";
@@ -98,6 +98,15 @@ export class AppState {
 
     const childrenData = await dataClient.getChildren(targetSlug);
     if (!childrenData) return;
+
+    // Re-apply the pending edits of the children after a page reload (issue #177): modified
+    // children show their pending version, and locally created children are added back even
+    // though the dataset does not know them yet
+    for (const [childSlug, change] of this.osmUser.changes) {
+      if (getParentSlug(childSlug) === targetSlug && change.final) {
+        childrenData[childSlug] = change.final as DataJSON;
+      }
+    }
 
     node.children ??= {};
     for (const [childSlug, data] of Object.entries(childrenData)) {
