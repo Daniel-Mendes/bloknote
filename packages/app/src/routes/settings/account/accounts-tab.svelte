@@ -4,6 +4,7 @@
   import { Button } from "#components/ui/button/index.js";
   import { loginOsm, logoutOsm } from "#lib/data/network/osm.svelte.js";
   import { atproto } from "#lib/data/network/atproto.svelte.js";
+  import { locales, type Locale } from "#lib/i18n.svelte.js";
   import AtprotoLogin from "#lib/components/atproto-login.svelte";
   import {
     getCommonsAccessToken,
@@ -19,6 +20,26 @@
   let atError = $state<string>();
   /** Avatar of the OSM account, used when the Bluesky profile has none (issue #273) */
   let osmAvatar = $state<string>();
+  let avatarError = $state<string>();
+  let copyingAvatar = $state(false);
+
+  /** Bluesky preferred languages the app does not offer yet (issue #284) */
+  const missingBskyLanguages = $derived(
+    atproto.bskyLanguages
+      .map((code) => code.split("-")[0]!)
+      .filter((code) => !locales.includes(code as Locale))
+      .filter((code, index, all) => all.indexOf(code) === index),
+  );
+
+  const missingLanguageNames = $derived(
+    missingBskyLanguages.map((code) => {
+      try {
+        return new Intl.DisplayNames(["en"], { type: "language" }).of(code) ?? code;
+      } catch {
+        return code;
+      }
+    }),
+  );
 
   onMount(() => {
     osmLoggedIn = isLoggedIn();
@@ -91,6 +112,26 @@
       atError = error instanceof Error ? error.message : String(error);
     }
   }
+
+  /** Uploads the OSM avatar as a blob and sets it on the Bluesky profile (issue #284) */
+  async function copyOsmAvatar() {
+    if (!osmAvatar) return;
+    avatarError = undefined;
+    copyingAvatar = true;
+    try {
+      await atproto.copyAvatar(osmAvatar);
+    } catch (error) {
+      avatarError = error instanceof Error ? error.message : String(error);
+    } finally {
+      copyingAvatar = false;
+    }
+  }
+
+  const translationRequestUrl = $derived(
+    `https://github.com/ecstrema/bloknote/issues/new?title=${encodeURIComponent(
+      `Translation request: ${missingLanguageNames.join(", ")}`,
+    )}`,
+  );
 </script>
 
 <section class="grid gap-4 border-t py-6 sm:grid-cols-[minmax(0,1fr)_minmax(16rem,20rem)] sm:items-center">
@@ -138,6 +179,24 @@
           >
         </span>
       </p>
+      {#if !atproto.avatar && osmAvatar}
+        <p class="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
+          <Button variant="outline" size="sm" onclick={copyOsmAvatar} disabled={copyingAvatar}>
+            {copyingAvatar ? "Copying your avatar..." : "Copy your OSM avatar to Bluesky"}
+          </Button>
+        </p>
+      {/if}
+      {#if avatarError}
+        <p class="mt-2 text-xs text-destructive">{avatarError}</p>
+      {/if}
+      {#if missingLanguageNames.length > 0}
+        <p class="mt-2 text-xs text-muted-foreground">
+          Your Bluesky profile prefers {missingLanguageNames.join(", ")}, which Bloknote does not offer yet.
+          <a class="text-primary hover:underline" href={translationRequestUrl} target="_blank" rel="noopener noreferrer">
+            Request this translation</a
+          >
+        </p>
+      {/if}
     {/if}
     {#if atError}
       <p class="mt-2 text-xs text-destructive">{atError}</p>

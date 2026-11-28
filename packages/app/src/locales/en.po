@@ -15566,6 +15566,7 @@ msgstr "Page not found | Bloknote"
 msgid "This page doesn't exist anymore"
 msgstr "This page doesn't exist anymore"
 
+#: src/lib/components/error-dialog.svelte
 #: src/routes/world/+error.svelte
 msgid "Something went wrong"
 msgstr "Something went wrong"
@@ -17946,6 +17947,7 @@ msgstr "Star on GitHub"
 msgid "Report an issue"
 msgstr "Report an issue"
 
+#: src/lib/components/error-dialog.svelte
 #: src/lib/components/map-info-box.svelte
 #: src/routes/settings/about-dialog.svelte
 msgid "Close"
@@ -18533,3 +18535,40 @@ msgstr "Difficulties"
 #: src/routes/world/[...slug]/area-page.svelte
 msgid "Print this sector"
 msgstr "Print this sector"
+
+#: src/lib/components/error-dialog.svelte
+msgid "Technical details"
+msgstr "Technical details"
+
+#: src/lib/components/error-dialog.svelte
+msgid "Retry"
+msgstr "Retry"
+
+#: src/lib/components/topo/add-image-dialog.svelte
+msgid "Sign in (needs a connection)"
+msgstr "Sign in (needs a connection)"
+
+#~ msgid "You are offline: the image will be uploaded once you are back online."
+#~ msgstr "You are offline: the image will be uploaded once you are back online."
+
+#: src/lib/components/topo/add-image-dialog.svelte
+msgid "You are offline: uploading to Wikimedia Commons needs a connection."
+msgstr "You are offline: uploading to Wikimedia Commons needs a connection."
+
+#. 0: missingLanguageNames.join(", ")
+#: src/routes/settings/account/accounts-tab.svelte
+msgid "Translation request: {0}"
+msgstr "Translation request: {0}"
+
+#: src/routes/settings/account/accounts-tab.svelte
+msgid "Copying your avatar..."
+msgstr "Copying your avatar..."
+
+#: src/routes/settings/account/accounts-tab.svelte
+msgid "Copy your OSM avatar to Bluesky"
+msgstr "Copy your OSM avatar to Bluesky"
+
+#. 0: missingLanguageNames.join(", ")
+#: src/routes/settings/account/accounts-tab.svelte
+msgid "Your Bluesky profile prefers {0}, which Bloknote does not offer yet. <0>Request this translation</0>"
+msgstr "Your Bluesky profile prefers {0}, which Bloknote does not offer yet. <0>Request this translation</0>"

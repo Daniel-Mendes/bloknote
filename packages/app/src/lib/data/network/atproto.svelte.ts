@@ -38,6 +38,11 @@ const RATING_COLLECTION = "org.bloknote.osm.rating";
 const SETTINGS_COLLECTION = "org.bloknote.actor.settings";
 /** All synced preferences live in a single fixed-rkey record per account (issue #187) */
 const SETTINGS_RKEY = "self";
+/** The Bluesky profile record holding the avatar (issue #284) */
+const PROFILE_COLLECTION = "app.bsky.actor.profile";
+const PROFILE_RKEY = "self";
+/** The Bluesky AppView service DID, used to proxy app.bsky.* calls (issue #284) */
+const BSKY_APPVIEW = "did:web:api.bsky.app";
 
 /**
  * The `client_id` of the deployed app: it points to the client metadata hosted
@@ -48,12 +53,13 @@ const PRODUCTION_CLIENT_ID = "https://ecstrema.github.io/bloknote/client-metadat
 /**
  * Minimal granular permissions: only create/delete records in the app's own
  * collections on the user's PDS (ticks, bookmarks, comments, ratings, synced
- * settings). No broad repository access, blobs, account, or identity permissions.
- * Record listing (com.atproto.repo.listRecords) is a public endpoint, so no read
+ * settings), plus the Bluesky profile write and preferences read needed to copy
+ * an avatar and honor the account's language preferences (issue #284). Record
+ * listing (com.atproto.repo.listRecords) is a public endpoint, so no read
  * permission is needed. Must stay in sync with static/client-metadata.json.
  */
 const OAUTH_SCOPE =
-  "atproto repo:org.bloknote.logbook.tick?action=create&action=update&action=delete repo:org.bloknote.osm.bookmark?action=create&action=delete repo:org.bloknote.osm.comment?action=create&action=delete repo:org.bloknote.osm.rating?action=create&action=delete repo:org.bloknote.actor.settings?action=create&action=update";
+  "atproto repo:org.bloknote.logbook.tick?action=create&action=update&action=delete repo:org.bloknote.osm.bookmark?action=create&action=delete repo:org.bloknote.osm.comment?action=create&action=delete repo:org.bloknote.osm.rating?action=create&action=delete repo:org.bloknote.actor.settings?action=create&action=update blob:* repo:app.bsky.actor.profile?action=create&action=update rpc:app.bsky.actor.getPreferences?l=*";
 
 export interface AtProtoSession {
   did: string;
@@ -254,6 +260,11 @@ class AtProtoClient {
   ratings = $state<LocalRatingEntry[]>(readJson<LocalRatingEntry[]>(RATINGS_STORAGE_KEY, []));
   /** Appearance and language synced from the ATProto account, applied by the root layout (issue #187) */
   settings = $state<SettingsRecord | undefined>(undefined);
+  /**
+   * Preferred languages of the connected Bluesky account, from app.bsky.actor.getPreferences
+   * (issue #284): used to prompt for translations of languages the app does not offer yet.
+   */
+  bskyLanguages = $state<string[]>([]);
 
   #client?: BrowserOAuthClient;
   #oauthSession?: OAuthSession;
@@ -360,6 +371,7 @@ class AtProtoClient {
     this.#oauthSession = undefined;
     this.session = undefined;
     this.avatar = undefined;
+    this.bskyLanguages = [];
     if (browser) localStorage.removeItem(SESSION_STORAGE_KEY);
   }
 
@@ -397,6 +409,8 @@ class AtProtoClient {
         this.#listRemote<LocalRatingEntry>(RATING_COLLECTION),
       ]);
       await this.#fetchRemoteSettings();
+      // Preferred languages of the Bluesky account, fetched once per session (issue #284)
+      if (this.bskyLanguages.length === 0) this.bskyLanguages = await this.#fetchBskyLanguages();
       // Keep the cached labels and the local-only entries (never uploaded), then let the PDS win.
       // Local entries carrying a uri that the PDS does not return anymore were deleted upstream
       // (e.g. from pds.ls) and are dropped: the PDS is the source of truth.
@@ -535,6 +549,77 @@ class AtProtoClient {
     }
   }
 
+  /**
+   * Copies an external avatar image (OSM or Wikimedia) into the Bluesky profile (issue #284):
+   * uploads it as a blob and updates the app.bsky.actor.profile record, keeping the other
+   * profile fields (displayName, description, …) untouched. Requires a session authorized with
+   * the `blob:*` and `repo:app.bsky.actor.profile` scopes.
+   */
+  async copyAvatar(imageUrl: string): Promise<void> {
+    const session = this.#oauthSession;
+    if (!session) throw new Error("ATProto is not configured");
+    const image = await fetch(imageUrl, { referrerPolicy: "no-referrer" });
+    if (!image.ok) throw new Error(`Could not download the avatar (HTTP ${image.status})`);
+    const upload = await this.#xrpc("/xrpc/com.atproto.repo.uploadBlob", {
+      method: "POST",
+      headers: { "Content-Type": image.headers.get("Content-Type") ?? "image/jpeg" },
+      body: new Uint8Array(await image.arrayBuffer()),
+    });
+    if (!upload.ok) {
+      this.#markInsufficientScope(upload);
+      throw new Error(`Could not upload the avatar to Bluesky (HTTP ${upload.status})${await xrpcErrorMessage(upload)}`);
+    }
+    const { blob } = (await upload.json()) as { blob: object };
+    const query = new URLSearchParams({ repo: session.did, collection: PROFILE_COLLECTION, rkey: PROFILE_RKEY });
+    const current = await this.#xrpc(`/xrpc/com.atproto.repo.getRecord?${query}`);
+    // A missing profile record (HTTP 400 RecordNotFound) is fine: it is created below
+    const value = current.ok ? ((await current.json()) as { value?: object }).value ?? {} : {};
+    const put = await this.#xrpc("/xrpc/com.atproto.repo.putRecord", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        repo: session.did,
+        collection: PROFILE_COLLECTION,
+        rkey: PROFILE_RKEY,
+        validate: false,
+        record: { ...value, avatar: blob },
+      }),
+    });
+    if (!put.ok) {
+      this.#markInsufficientScope(put);
+      throw new Error(`Could not update the Bluesky profile (HTTP ${put.status})${await xrpcErrorMessage(put)}`);
+    }
+    this.avatar = await this.#fetchBskyAvatar(session.did);
+  }
+
+  /**
+   * Reads the language preferences of the Bluesky account (issue #284), proxied to the Bluesky
+   * AppView through the PDS. The exact preference record types have changed over time, so every
+   * preference carrying a language-code array is honored. Empty on failure: the prompt is a
+   * nice-to-have.
+   */
+  async #fetchBskyLanguages(): Promise<string[]> {
+    try {
+      const res = await this.#xrpc("/xrpc/app.bsky.actor.getPreferences", {
+        headers: { "atproto-proxy": `${BSKY_APPVIEW}#bsky_appview` },
+      });
+      if (!res.ok) return [];
+      const data = (await res.json()) as { preferences?: Record<string, unknown>[] };
+      const languages = new Set<string>();
+      for (const pref of data.preferences ?? []) {
+        for (const [key, value] of Object.entries(pref)) {
+          if (!/lang/i.test(key) || !Array.isArray(value)) continue;
+          for (const code of value) {
+            if (typeof code === "string" && /^[a-z]{2,3}(-[A-Za-z0-9]+)*$/i.test(code)) languages.add(code);
+          }
+        }
+      }
+      return [...languages];
+    } catch {
+      return [];
+    }
+  }
+
   async #listRemote<T extends { uri?: string }>(collection: string): Promise<T[]> {
     const session = this.#oauthSession;
     if (!session) throw new Error("ATProto is not configured");
@@ -573,6 +658,7 @@ class AtProtoClient {
     this.#clearLocalData();
     this.settings = undefined;
     this.avatar = undefined;
+    this.bskyLanguages = [];
     this.#settingsWriteFailed = false;
     this.needsNewPermissions = false;
     if (session) await session.signOut().catch(() => {});
