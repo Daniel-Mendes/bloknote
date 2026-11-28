@@ -1,5 +1,6 @@
 <script lang="ts">
   import { page } from "$app/state";
+  import { resolve } from "$app/paths";
   import { Button } from "#components/ui/button/index.js";
   import TopoOverlay from "#lib/components/topo/topo-overlay.svelte";
   import {
@@ -153,7 +154,9 @@
 
 <div class="mx-auto w-full max-w-3xl bg-white p-6 text-black sm:p-10">
   <div class="no-print mb-6 flex items-center justify-between gap-2">
-    <a href="/" class="text-sm text-neutral-500 underline underline-offset-2">← Back</a>
+    <!-- resolve("/") keeps the link under the base path: a raw "/" breaks prerendering on
+         GitHub Pages, where the site lives under /bloknote -->
+    <a href={resolve("/")} class="text-sm text-neutral-500 underline underline-offset-2">← Back</a>
     <Button size="sm" onclick={() => window.print()}>
       <span class="icon-[lucide--printer] shrink-0 size-4"></span>
       Print / save as PDF

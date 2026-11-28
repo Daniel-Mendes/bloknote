@@ -7,6 +7,7 @@
   import { Button } from "#components/ui/button/index.js";
   import Loader from "#components/ui/loader.svelte";
   import ClimbingProviderLinks from "#lib/components/climbing-provider-links.svelte";
+  import { resolve } from "$app/paths";
   import type { OsmFeature } from "osm-api";
   import type { DataTree } from "#lib/types.js";
   import MapLinks from "#lib/components/map-links.svelte";
@@ -33,7 +34,7 @@
     <ClimbingStyles {feature} />
   </div>
   <a
-    href={`/print?slug=${encodeURIComponent(slug)}`}
+    href={resolve(`/print?slug=${encodeURIComponent(slug)}`)}
     class="inline-flex size-7 items-center justify-center rounded-md border text-muted-foreground transition hover:bg-accent hover:text-foreground"
     aria-label="Print this sector"
     title="Print"
