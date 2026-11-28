@@ -35,15 +35,22 @@ jobs:
 
       - run: bun install --frozen-lockfile
 
+      - name: Compute the cliffs cache key
+        id: cliffs_key
+        # Weekly expiry (issue #246): the cache key changes every ISO week, so the expensive
+        # Overpass query runs at most once a week. The restore-keys prefix reuses the previous
+        # week's cache as a fallback: a stale cache is always better than no cache.
+        run: echo "week=$(date -u +'%G-W%V')" >> "$GITHUB_OUTPUT"
+
       - name: Cache worldwide cliffs data
         uses: actions/cache@v6
         with:
           # Raw Overpass response holding every natural=cliff (~1M elements). Downloading it can
           # take a long time, and a failed download must not break the build (issue #55), so the
-          # raw cache is persisted between runs: a stale cache is always better than no cache.
-          # Bump the key suffix to force a fresh download.
+          # raw cache is persisted between runs and rebuilt every week (issue #246).
           path: packages/climbing-data-gen/src/cliffs.json
-          key: ${{ runner.os }}-world-cliffs
+          key: ${{ runner.os }}-world-cliffs-${{ steps.cliffs_key.outputs.week }}
+          restore-keys: ${{ runner.os }}-world-cliffs-
 
       - run: bun run build:reverse-geocoding-data
       - run: bun run build:climbing-data-gen
