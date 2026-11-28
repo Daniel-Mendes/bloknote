@@ -10,6 +10,7 @@
   import { getGrade } from "@bloknote/osm-climbing";
   import { extractRouteStyle, ROUTE_STYLE_LABELS } from "@bloknote/osm-climbing";
   import {
+    explain27CragsExport,
     parseTickCsv,
     locationSegments,
     type ImportedTick,
@@ -97,8 +98,15 @@
     fileName = file.name;
 
     let parsed: ReturnType<typeof parseTickCsv>;
+    const text = await file.text();
+    // 27 Crags JSON exports are detected before the CSV parsers to explain why they fail (issue #261)
+    const crags27 = explain27CragsExport(text);
+    if (crags27) {
+      parseError = crags27;
+      return;
+    }
     try {
-      parsed = parseTickCsv(await file.text());
+      parsed = parseTickCsv(text);
     } catch (err) {
       parseError = err instanceof Error ? err.message : "Could not read the file.";
       return;
@@ -295,7 +303,7 @@
     {/if}
 
     <div class="flex flex-wrap items-center gap-2">
-      <Input type="file" accept=".csv,text/csv" class="max-w-xs" onchange={onFile} disabled={!atproto.configured} />
+      <Input type="file" accept=".csv,.json,text/csv,application/json" class="max-w-xs" onchange={onFile} disabled={!atproto.configured} />
       {#if fileName}
         <span class="text-xs text-muted-foreground">{fileName}</span>
       {/if}

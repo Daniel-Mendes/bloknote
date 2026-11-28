@@ -1,5 +1,32 @@
 import { describe, expect, it } from "vitest";
-import { parseCsv, parseTickCsv } from "./tick-import.js";
+import { explain27CragsExport, parseCsv, parseTickCsv } from "./tick-import.js";
+
+describe("explain27CragsExport", () => {
+  // Trimmed from the real export attached to issue #261
+  const crags27 = JSON.stringify({
+    climber: {
+      id: 256216,
+      username: "BrowseClimbing",
+      ascents: [
+        { id: 2205937, route_id: 88662, date: "2023-06-01", grade_opinion: "7b", ascent_type: "onsight" },
+        { id: 2205940, route_id: 82099, date: "2023-06-01", grade_opinion: "6b+", ascent_type: "redpoint" },
+      ],
+    },
+  });
+
+  it("explains why a 27 Crags export cannot be imported", () => {
+    expect(explain27CragsExport(crags27)).toMatch(/27 Crags/);
+  });
+
+  it("ignores other JSON documents and CSV", () => {
+    expect(explain27CragsExport("{}")).toBeUndefined();
+    expect(explain27CragsExport('{"climber":{"ascents":[]}}')).toBeUndefined();
+    expect(
+      explain27CragsExport(JSON.stringify({ climber: { ascents: [{ route_id: 1, name: "Some route" }] } })),
+    ).toBeUndefined();
+    expect(explain27CragsExport("Date,Route\n2026-01-01,Some route")).toBeUndefined();
+  });
+});
 
 describe("parseCsv", () => {
   it("handles quotes, escaped quotes, and newlines inside values", () => {

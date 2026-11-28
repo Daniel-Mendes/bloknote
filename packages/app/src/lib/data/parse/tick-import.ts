@@ -26,6 +26,39 @@ export interface ParsedTickCsv {
   errors: string[];
 }
 
+/**
+ * 27 Crags (now theTopo) JSON exports contain `climber.ascents` entries with only a numeric
+ * `route_id`, a grade opinion, an ascent type and a date: no route name, crag or location. The
+ * public API has no route-by-id endpoint and route pages require the URL slug, so the names cannot
+ * be resolved from the export alone (issue #261). Returns an explanation when the text is such an
+ * export, undefined otherwise.
+ */
+export function explain27CragsExport(text: string): string | undefined {
+  if (!text.trimStart().startsWith("{")) return undefined;
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+  const climber = (data as { climber?: { ascents?: unknown } }).climber;
+  const ascents = climber?.ascents;
+  if (!Array.isArray(ascents) || ascents.length === 0) return undefined;
+  const hasRouteIdOnly = ascents.every(
+    (ascent) =>
+      typeof ascent === "object" &&
+      ascent !== null &&
+      "route_id" in ascent &&
+      !("name" in ascent) &&
+      !("route_name" in ascent),
+  );
+  if (!hasRouteIdOnly) return undefined;
+  return (
+    "This is a 27 Crags export. It cannot be imported yet: it only contains numeric route ids, without route" +
+    " names or crags, and they cannot be resolved online. Please ask 27 Crags to include route names in the export."
+  );
+}
+
 /** Minimal RFC 4180 CSV parser: quoted values, escaped quotes, commas and newlines inside quotes */
 export function parseCsv(csv: string): string[][] {
   const rows: string[][] = [];
