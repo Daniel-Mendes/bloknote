@@ -32,11 +32,14 @@
   let commonsLoggedIn = $state(false);
   let commonsUsername = $state("");
   let uploadFile = $state<File>();
+  let uploadPreview = $state("");
   let uploadFilename = $state("");
   let uploadDescription = $state("");
   let uploadSource = $state("");
   let uploadAuthor = $state("");
-  let uploadLicense = $state("");
+  // A permissive default avoids blocking uploads; CC BY-SA 4.0 is the most common license on
+  // Wikimedia Commons (issue #271)
+  let uploadLicense = $state("cc-by-sa-4.0");
   let uploadRightsConfirmed = $state(false);
   let uploading = $state(false);
   let uploadStatus = $state("");
@@ -67,6 +70,8 @@
     uploadFile = (event.currentTarget as HTMLInputElement).files?.[0];
     uploadFilename = uploadFile?.name ?? "";
     uploadStatus = "";
+    if (uploadPreview) URL.revokeObjectURL(uploadPreview);
+    uploadPreview = uploadFile ? URL.createObjectURL(uploadFile) : "";
   }
 
   async function submitUpload(event: SubmitEvent) {
@@ -79,17 +84,20 @@
       const title = await uploadCommonsFile(accessToken, uploadFile, {
         filename: uploadFilename.trim(),
         description: uploadDescription.trim(),
+        // Source and author are optional: they default to own work and the Wikimedia username
+        // (issue #271)
         source: uploadSource.trim(),
-        author: uploadAuthor.trim(),
+        author: uploadAuthor.trim() || commonsUsername,
         license: uploadLicense,
       });
       uploadStatus = "";
       uploadFile = undefined;
+      if (uploadPreview) URL.revokeObjectURL(uploadPreview);
+      uploadPreview = "";
       uploadFilename = "";
       uploadDescription = "";
       uploadSource = "";
       uploadAuthor = "";
-      uploadLicense = "";
       uploadRightsConfirmed = false;
       onadd(title);
       open = false;
@@ -170,6 +178,13 @@
               Image file
               <Input type="file" accept="image/*" required onchange={selectUploadFile} />
             </label>
+            {#if uploadPreview}
+              <img
+                src={uploadPreview}
+                alt=""
+                class="max-h-48 w-fit rounded-md border object-contain sm:col-span-2"
+              />
+            {/if}
             <label class="grid gap-1 text-sm sm:col-span-2">
               Filename
               <Input bind:value={uploadFilename} required />
@@ -180,23 +195,35 @@
             </label>
             <label class="grid gap-1 text-sm">
               Source
-              <Input bind:value={uploadSource} placeholder="Own work" required />
+              <Input bind:value={uploadSource} placeholder="Own work" />
             </label>
             <label class="grid gap-1 text-sm">
               Author
-              <Input bind:value={uploadAuthor} required />
+              <Input bind:value={uploadAuthor} placeholder={commonsUsername || "Your username"} />
             </label>
             <label class="grid gap-1 text-sm sm:col-span-2">
               <!-- The text in a span keeps wuchale from wrapping the label and the select options
                    into a nested translation context with an undefined variable (issue #267) -->
               <span>License</span>
               <Select bind:value={uploadLicense} required>
-                <option value="" disabled>Select a license</option>
                 <option value="cc-by-sa-4.0">CC BY-SA 4.0</option>
                 <option value="cc-by-4.0">CC BY 4.0</option>
                 <option value="cc-zero">CC0</option>
               </Select>
             </label>
+            <p class="text-xs text-muted-foreground sm:col-span-2">
+              {#if uploadLicense === "cc-by-4.0"}
+                Anyone may reuse and adapt the image, including commercially, as long as they credit
+                you. Derivatives may be licensed differently.
+              {:else if uploadLicense === "cc-zero"}
+                You waive all rights: the image enters the public domain. No attribution is required,
+                and this cannot be revoked.
+              {:else}
+                Anyone may reuse and adapt the image, including commercially, as long as they credit
+                you and share the result under the same license. This is the most common license on
+                Wikimedia Commons.
+              {/if}
+            </p>
             <label class="flex items-start gap-2 text-xs text-muted-foreground sm:col-span-2">
               <input class="mt-0.5 size-4 shrink-0" type="checkbox" bind:checked={uploadRightsConfirmed} required />
               I have the rights to publish this image under the selected free license.

@@ -175,7 +175,7 @@ export async function getCommonsUsername(accessToken: string) {
 export async function uploadCommonsFile(
   accessToken: string,
   file: File,
-  metadata: { filename: string; description: string; source: string; author: string; license: string },
+  metadata: { filename: string; description: string; source?: string; author?: string; license: string },
 ) {
   const headers = { Authorization: `Bearer ${accessToken}` };
   const tokenUrl = new URL(API_URL);
@@ -183,7 +183,11 @@ export async function uploadCommonsFile(
     action: "query",
     meta: "tokens",
     format: "json",
-    origin: "*",
+    // `crossorigin=` (empty value) is required for authenticated CORS requests using OAuth bearer
+    // tokens (MediaWiki 1.44+, https://www.mediawiki.org/wiki/API:Cross-site_requests). The
+    // previous `origin=*` forced the request to be treated as anonymous, so the csrf token was
+    // fetched for a logged-out session and every upload failed (issue #271).
+    crossorigin: "",
   }).toString();
   const tokenResponse = await fetch(tokenUrl, { headers });
   const tokenData = (await tokenResponse.json()) as {
@@ -205,8 +209,8 @@ export async function uploadCommonsFile(
     [
       "{{Information",
       `|description=${escapeTemplateValue(metadata.description)}`,
-      `|source=${escapeTemplateValue(metadata.source)}`,
-      `|author=${escapeTemplateValue(metadata.author)}`,
+      `|source=${escapeTemplateValue(metadata.source || "Own work")}`,
+      `|author=${escapeTemplateValue(metadata.author || "Unknown author")}`,
       `|date=${new Date().toISOString().slice(0, 10)}`,
       "}}",
       `{{${metadata.license}}}`,
@@ -215,7 +219,7 @@ export async function uploadCommonsFile(
   form.set("token", csrfToken);
   form.set("file", file, metadata.filename);
 
-  const response = await fetch(`${API_URL}?origin=*`, { method: "POST", headers, body: form });
+  const response = await fetch(`${API_URL}?crossorigin=`, { method: "POST", headers, body: form });
   const data = (await response.json()) as {
     upload?: { result?: string; filename?: string; warnings?: Record<string, string> };
     error?: { info?: string };

@@ -18181,9 +18181,8 @@ msgstr "200 m"
 msgid "500 m"
 msgstr "500 m"
 
-#: src/lib/components/topo/add-image-dialog.svelte
-msgid "Select a license"
-msgstr "Select a license"
+#~ msgid "Select a license"
+#~ msgstr "Select a license"
 
 #: src/lib/components/topo/add-image-dialog.svelte
 msgid "CC BY-SA 4.0"
@@ -18268,3 +18267,22 @@ msgstr "node/{0}"
 #: src/lib/components/way-osm-data.svelte
 msgid "<0/> Way nodes"
 msgstr "<0/> Way nodes"
+
+#~ msgid "Preview of the selected image"
+#~ msgstr "Preview of the selected image"
+
+#: src/lib/components/topo/add-image-dialog.svelte
+msgid "Your username"
+msgstr "Your username"
+
+#: src/lib/components/topo/add-image-dialog.svelte
+msgid "Anyone may reuse and adapt the image, including commercially, as long as they credit you. Derivatives may be licensed differently."
+msgstr "Anyone may reuse and adapt the image, including commercially, as long as they credit you. Derivatives may be licensed differently."
+
+#: src/lib/components/topo/add-image-dialog.svelte
+msgid "You waive all rights: the image enters the public domain. No attribution is required, and this cannot be revoked."
+msgstr "You waive all rights: the image enters the public domain. No attribution is required, and this cannot be revoked."
+
+#: src/lib/components/topo/add-image-dialog.svelte
+msgid "Anyone may reuse and adapt the image, including commercially, as long as they credit you and share the result under the same license. This is the most common license on Wikimedia Commons."
+msgstr "Anyone may reuse and adapt the image, including commercially, as long as they credit you and share the result under the same license. This is the most common license on Wikimedia Commons."
