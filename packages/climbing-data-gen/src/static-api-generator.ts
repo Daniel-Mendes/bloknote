@@ -340,11 +340,17 @@ function isRoute(data: DataJSON | undefined): boolean {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** The newest element timestamp of a changeset group, used to order the posts */
+function maxTimestamp(entries: ChangesetEntry[]): number {
+  return Math.max(...entries.map((entry) => Date.parse(entry.feature.timestamp!)));
+}
+
 /** A recent OSM feature with the slug and display path of the subtree holding it (issue #281) */
 interface RecentFeature {
   feature: OsmFeature;
   slug: string;
-  path: string;
+  /** Display names of every named level from the world root down to the element (issue #286) */
+  path: string[];
 }
 
 /** Gathers every recent OSM feature of the built tree with its full display path */
@@ -360,7 +366,7 @@ function collectRecentFeatures(
     const name = data.type === "geographic" ? data.name : (data as OsmFeature).tags?.name;
     const namePath = name ? [...path, name] : path;
     if (data.type !== "geographic" && isRecentItem(data as OsmFeature)) {
-      entries.push({ feature: data as OsmFeature, slug, path: namePath.join(" > ") });
+      entries.push({ feature: data as OsmFeature, slug, path: namePath });
     }
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
       if (entry.isDirectory()) {
@@ -476,22 +482,21 @@ async function writeStaticApiMetadata(worldDirectory: string, cacheFile?: string
   // One RSS post per OpenStreetMap changeset (issue #281) instead of one per element: the recent
   // elements are grouped by their changeset id, keeping the 100 most recent changesets. The
   // Overpass data carries the changeset id, contributor and timestamps, so nothing has to be
-  // fetched or cached for the grouping itself: the dataset cache already holds everything.
-  const changesetEntries = new Map<number | string, ChangesetEntry[]>();
+  // fetched or cached for the grouping itself: the dataset cache already holds everything. Posts
+  // are rendered per feed (issue #286): each feed shows the tree relative to its own region.
+  const changesetGroups = new Map<number | string, ChangesetEntry[]>();
   for (const { feature, slug, path } of recentFeatures) {
     const key: number | string = feature.changeset ?? `${feature.type}/${feature.id}`;
     const previous = previousVersions.get(`${feature.type}/${feature.id}`);
-    (changesetEntries.get(key) ?? changesetEntries.set(key, []).get(key)!).push({
+    (changesetGroups.get(key) ?? changesetGroups.set(key, []).get(key)!).push({
       feature,
       slug,
       path,
       changes: previous ? describeChanges(previous, feature) : undefined,
     });
   }
-  const posts = [...changesetEntries.entries()]
-    .map(([key, entries]) => changesetItemXml(typeof key === "number" ? key : undefined, entries))
-    .filter((post): post is RecentItem => Boolean(post))
-    .sort((a, b) => b.timestamp - a.timestamp)
+  const groups = [...changesetGroups.entries()]
+    .sort((a, b) => maxTimestamp(b[1]) - maxTimestamp(a[1]))
     .slice(0, RSS_MAX_ITEMS);
   /** Every node of the world, written once at the root for the app to download */
   const download: DataJSONRecord = {};
@@ -528,13 +533,23 @@ async function writeStaticApiMetadata(worldDirectory: string, cacheFile?: string
     }
 
     // RSS feed of the recent changesets touching this subtree (issue #281): a post appears in
-    // the feed of every subtree holding at least one of the changeset's elements
-    const recent = posts.filter((post) => post.slugs.some((s) => s === slug || s.startsWith(`${slug}/`)));
-    if (recent.length > 0) {
+    // the feed of every subtree holding at least one of the changeset's elements. Posts are
+    // rendered per feed with the paths relative to this region (issue #286)
+    if (groups.length > 0) {
       const fallbackTitle = slug.replace(/^world\/?/, "") || "Worldwide climbing";
       const title =
         data?.type === "geographic" ? data.name : ((data as OsmFeature | undefined)?.tags?.name ?? fallbackTitle);
-      writeFileSync(join(directory, "feed.xml"), renderRssFeed({ title, slug, items: recent.slice(0, RSS_MAX_ITEMS) }));
+      const recent = groups
+        .map(([key, entries]) => {
+          const here = entries.filter((entry) => slug === "" || entry.slug === slug || entry.slug.startsWith(`${slug}/`));
+          if (here.length === 0) return undefined;
+          return changesetItemXml(typeof key === "number" ? key : undefined, here, undefined, slug, title);
+        })
+        .filter((post): post is RecentItem => Boolean(post))
+        .sort((a, b) => b.timestamp - a.timestamp);
+      if (recent.length > 0) {
+        writeFileSync(join(directory, "feed.xml"), renderRssFeed({ title, slug, items: recent.slice(0, RSS_MAX_ITEMS) }));
+      }
     }
 
     writeFileSync(join(directory, "children.json"), JSON.stringify(children));

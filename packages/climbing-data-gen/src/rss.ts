@@ -22,8 +22,6 @@ export interface RecentItem {
   timestamp: number;
   /** Pre-rendered RSS <item> XML */
   xml: string;
-  /** Slugs of the subtrees holding the elements of this post, used to place it into the feeds */
-  slugs: string[];
 }
 
 /** Escapes text for inclusion in an XML document */
@@ -133,10 +131,10 @@ function commonsFiles(value: string | undefined): { page: string; image: string 
 /** A recently changed climbing feature grouped into its changeset post (issue #281) */
 export interface ChangesetEntry {
   feature: OsmFeature;
-  /** Slug of the subtree holding the element, used to place the post into the region feeds */
+  /** Slug of the subtree holding the element, relative to the world root */
   slug: string;
-  /** Full display path of the element, e.g. "Québec > Canada > North > Americas" */
-  path: string;
+  /** Display names of every named level from the world root down to the element (issue #286) */
+  path: string[];
   /** Summary of what changed since the previous version, when known (issue #222) */
   changes?: string;
 }
@@ -145,6 +143,11 @@ export interface ChangesetEntry {
 export const RSS_ELEMENTS_PER_POST = 15;
 /** At most this many Commons photos are embedded in one changeset post */
 export const RSS_IMAGES_PER_POST = 4;
+
+/** Color of added elements in the post tree (issue #286) */
+export const RSS_ADDED_COLOR = "#1a7f37";
+/** Color of modified elements in the post tree (issue #286) */
+export const RSS_MODIFIED_COLOR = "#8250df";
 
 /** The kind counts of the created or modified entries, e.g. "2 routes, 1 crag and 3 boulders" */
 function countedKinds(entries: ChangesetEntry[], created: boolean): string | undefined {
@@ -160,55 +163,167 @@ function countedKinds(entries: ChangesetEntry[], created: boolean): string | und
   return `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
 }
 
+/** Formats a timestamp like "December 12th, 2026" (issue #286) */
+export function formatDay(timestamp: number): string {
+  const months = [
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December",
+  ];
+  const date = new Date(timestamp);
+  const day = date.getUTCDate();
+  const suffix =
+    day % 10 === 1 && day !== 11 ? "st" : day % 10 === 2 && day !== 12 ? "nd" : day % 10 === 3 && day !== 13 ? "rd" : "th";
+  return `${months[date.getUTCMonth()]} ${day}${suffix}, ${date.getUTCFullYear()}`;
+}
+
+/** "val-david-2" → "Val David 2", a fallback for area names missing from the paths */
+function prettifySlugSegment(segment: string): string {
+  return segment
+    .split("-")
+    .filter(Boolean)
+    .map((word) => word[0]!.toUpperCase() + word.slice(1))
+    .join(" ");
+}
+
+/** One node of the changeset post tree: an area of the region, optionally a changed element */
+interface PostTreeNode {
+  /** Last slug segment of the node */
+  segment: string;
+  /** Full slug of the node, relative to the world root */
+  slug: string;
+  /** Display name, from the element paths or prettified from the slug */
+  name?: string;
+  /** The changed element at this node, when it is part of the changeset */
+  entry?: ChangesetEntry;
+  children: Map<string, PostTreeNode>;
+}
+
 /**
- * Renders one RSS <item> per OpenStreetMap changeset (issue #281) instead of one per element:
- * the post credits the contributor, tells how many elements were created or modified, lists the
- * changed elements with their kind, grade and full region path, and embeds their Commons photos.
- * The changeset id, contributor and timestamps come from the Overpass data itself (out meta), so
- * nothing has to be fetched or cached here. Entries must already be filtered by isRecentItem.
+ * Builds the tree of changed elements below `feedSlug` (issue #286): the slugs of the entries
+ * define the hierarchy, and the display names of the intermediate (unmodified) areas come from
+ * the element paths — the entries below them carry their names.
+ */
+function buildPostTree(entries: ChangesetEntry[], feedSlug: string): PostTreeNode {
+  const root: PostTreeNode = { segment: "", slug: feedSlug, children: new Map() };
+  const feedDepth = feedSlug ? feedSlug.split("/").length : 0;
+  for (const entry of entries) {
+    const relative =
+      feedSlug === "" ? entry.slug : entry.slug.startsWith(`${feedSlug}/`) ? entry.slug.slice(feedSlug.length + 1) : "";
+    let node = root;
+    relative.split("/").forEach((segment, index) => {
+      let child = node.children.get(segment);
+      if (!child) {
+        child = { segment, slug: node.slug ? `${node.slug}/${segment}` : segment, children: new Map() };
+        node.children.set(segment, child);
+      }
+      child.name ??= entry.path[feedDepth + index] ?? prettifySlugSegment(segment);
+      node = child;
+    });
+    node.entry = entry;
+    node.name = entry.feature.tags?.name ?? node.name;
+  }
+  return root;
+}
+
+/** A clickable link to the Bloknote page of a tree node */
+function nodeLink(node: PostTreeNode): string {
+  return `<a href="${escapeXml(`${SITE_BASE_URL}/world/${node.slug}`)}">${escapeXml(node.name ?? prettifySlugSegment(node.segment))}</a>`;
+}
+/** The collapsed-by-default details of one changed element: kind, grade, and tag changes */
+function entryDetails(entry: ChangesetEntry): string {
+  const tags = entry.feature.tags ?? {};
+  const kind = describeClimbingFeature(entry.feature);
+  const grade = Object.entries(tags).find(([key]) => key.startsWith(GRADE_TAG_PREFIX));
+  const summary =
+    entry.changes ??
+    Object.keys(tags)
+      .filter((key) => key !== "name")
+      .sort()
+      .map((key) => `${key}: ${(tags as Record<string, string | undefined>)[key]}`)
+      .join(", ");
+  const text = [`${kind}${grade ? ` graded ${grade[1]}` : ""}`, summary].filter(Boolean).join(". ");
+  return text ? `<details><summary>Details</summary>${escapeXml(text)}</details>` : "";
+}
+
+/** Renders one changed element: green "+Name" when added, violet "Name" when modified (issue #286) */
+function renderEntry(node: PostTreeNode): string {
+  const entry = node.entry!;
+  const created = (entry.feature.version ?? 1) === 1;
+  const color = created ? RSS_ADDED_COLOR : RSS_MODIFIED_COLOR;
+  const link = `<a href="${escapeXml(`${SITE_BASE_URL}/world/${entry.slug}`)}">${escapeXml(entry.feature.tags?.name ?? "")}</a>`;
+  return `<span style="color:${color}">${created ? "+" : ""}${link}</span> ${entryDetails(entry)}`;
+}
+
+/** Renders one node of the post tree: unmodified areas are compacted on a single line (issue #286) */
+function renderPostNode(node: PostTreeNode): string {
+  const chain: string[] = [];
+  let current = node;
+  while (!current.entry && current.children.size === 1) {
+    chain.push(nodeLink(current));
+    current = [...current.children.values()][0]!;
+  }
+  const label = current.entry ? renderEntry(current) : nodeLink(current);
+  let html = `<li>${[...chain, label].join(" &gt; ")}`;
+  if (current.children.size > 0) {
+    html += `<ul>${[...current.children.values()].map(renderPostNode).join("")}</ul>`;
+  }
+  return `${html}</li>`;
+}
+
+/**
+ * Renders one RSS <item> per OpenStreetMap changeset (issue #281) as a verbose hierarchical tree
+ * (issue #286): the intro credits the contributor with a link to their OSM profile, counts the
+ * created and modified features and links the subscribed region; the tree shows the changed
+ * elements nested under their areas — unmodified areas are compacted on a single line, added
+ * elements are green with a "+", modified ones violet, and every element carries collapsed
+ * details with its kind, grade and tag changes. Deletions cannot be shown: deleted elements are
+ * absent from the dataset the feeds are built from. Only the elements inside `feedSlug` are
+ * listed, and all paths start at the subscribed region. Entries must already be filtered by
+ * isRecentItem.
  */
 export function changesetItemXml(
   changesetId: number | undefined,
   entries: ChangesetEntry[],
   now: number = Date.now(),
+  feedSlug = "",
+  feedName?: string,
 ): RecentItem | undefined {
-  if (entries.length === 0) return undefined;
-  const timestamp = Math.max(...entries.map((entry) => Date.parse(entry.feature.timestamp!)));
+  // Slugs are relative to the world root, but callers may pass "world/"-prefixed ones: normalize.
+  // Only the elements inside the feed region are listed (issue #286)
+  const clean = (slug: string) => slug.replace(/^world\//, "");
+  const feed = clean(feedSlug);
+  const normalized = entries
+    .filter((entry) => feed === "" || clean(entry.slug) === feed || clean(entry.slug).startsWith(`${feed}/`))
+    .map((entry) => ({ ...entry, slug: clean(entry.slug) }));
+  if (normalized.length === 0) return undefined;
+  const timestamp = Math.max(...normalized.map((entry) => Date.parse(entry.feature.timestamp!)));
   if (!Number.isFinite(timestamp) || now - timestamp > RSS_RECENT_DAYS * 24 * 60 * 60 * 1000) return undefined;
-  const user = entries.map((entry) => entry.feature.user).find(Boolean);
+  const user = normalized.map((entry) => entry.feature.user).find(Boolean);
   const author = user ?? "An anonymous editor";
-  const first = entries[0]!.feature;
+  const first = normalized[0]!.feature;
   const guid = changesetId ? `osm-changeset-${changesetId}` : `osm-${first.type}-${first.id}-v${first.version ?? 0}`;
   const link = changesetId ? `${OSM_BASE_URL}/changeset/${changesetId}` : `${OSM_BASE_URL}/${first.type}/${first.id}`;
-  const created = countedKinds(entries, true);
-  const updated = countedKinds(entries, false);
-  const actions = [created && `created ${created}`, updated && `updated ${updated}`].filter(Boolean) as string[];
-  const title = `${author} ${actions.join(" and ")}`;
+  const created = countedKinds(normalized, true);
+  const updated = countedKinds(normalized, false);
+  const actions = [created && `created ${created}`, updated && `modified ${updated}`].filter(Boolean) as string[];
+  const region = feedName ?? (feed ? prettifySlugSegment(feed.split("/").pop()!) : "worldwide climbing");
+  const title = `${author} ${actions.join(" and ")} in ${region}`;
 
+  const shown = normalized.slice(0, RSS_ELEMENTS_PER_POST);
+  const profileLink = user
+    ? `<a href="${escapeXml(`${OSM_BASE_URL}/user/${encodeURIComponent(user)}`)}">${escapeXml(author)}</a>`
+    : escapeXml(author);
   const paragraphs: string[] = [];
-  const createdCount = entries.filter((entry) => (entry.feature.version ?? 1) === 1).length;
   paragraphs.push(
-    `<p>${escapeXml(
-      `${author} changed ${entries.length} climbing element${entries.length === 1 ? "" : "s"} (${createdCount} created, ${entries.length - createdCount} modified) on ${new Date(timestamp).toISOString().slice(0, 10)}`,
-    )}${changesetId ? ` in <a href="${escapeXml(link)}">changeset ${changesetId}</a>` : ""}.</p>`,
+    `<p>${profileLink} ${escapeXml(actions.join(" and "))} in <a href="${escapeXml(`${SITE_BASE_URL}/world/${feed}`)}">${escapeXml(region)}</a> on ${escapeXml(formatDay(timestamp))}.</p>`,
   );
-  const shown = entries.slice(0, RSS_ELEMENTS_PER_POST);
-  paragraphs.push(
-    `<ul>${shown
-      .map((entry) => {
-        const kind = describeClimbingFeature(entry.feature);
-        const gradeEntry = Object.entries(entry.feature.tags ?? {}).find(([key]) => key.startsWith(GRADE_TAG_PREFIX));
-        const bits = [gradeEntry ? `${kind} graded ${gradeEntry[1]}` : kind, entry.path, entry.changes].filter(Boolean);
-        const href = `${SITE_BASE_URL}/world/${entry.slug.replace(/^world\//, "")}`;
-        return `<li><a href="${escapeXml(href)}">${escapeXml(entry.feature.tags?.name ?? "")}</a> — ${escapeXml(bits.join(", "))}</li>`;
-      })
-      .join("")}</ul>`,
-  );
-  if (entries.length > shown.length) {
-    paragraphs.push(`<p>${escapeXml(`and ${entries.length - shown.length} more elements`)}</p>`);
+  const tree = buildPostTree(shown, feed);
+  paragraphs.push(`<ul>${[...tree.children.values()].map(renderPostNode).join("")}</ul>`);
+  if (normalized.length > shown.length) {
+    paragraphs.push(`<p>${escapeXml(`and ${normalized.length - shown.length} more elements`)}</p>`);
   }
   const images = new Map<string, { page: string; image: string; name: string }>();
-  for (const entry of entries) {
+  for (const entry of normalized) {
     for (const file of commonsFiles(entry.feature.tags?.wikimedia_commons)) {
       images.set(file.image, { ...file, name: entry.feature.tags?.name ?? "climbing feature" });
     }
@@ -218,7 +333,9 @@ export function changesetItemXml(
       `<p><a href="${escapeXml(page)}"><img src="${escapeXml(image)}" alt="${escapeXml(`Photo of ${name}`)}" width="480"/></a></p>`,
     );
   }
-  paragraphs.push(`<p><a href="${escapeXml(link)}">Details on OpenStreetMap</a></p>`);
+  paragraphs.push(
+    `<p><a href="${escapeXml(link)}">${changesetId ? "See this changeset on OSM" : "Details on OpenStreetMap"}</a></p>`,
+  );
 
   const xml =
     `    <item>\n` +
@@ -228,7 +345,7 @@ export function changesetItemXml(
     `      <pubDate>${new Date(timestamp).toUTCString()}</pubDate>\n` +
     `      <description>${escapeXml(paragraphs.join(""))}</description>\n` +
     `    </item>`;
-  return { timestamp, xml, slugs: entries.map((entry) => entry.slug.replace(/^world\//, "")) };
+  return { timestamp, xml };
 }
 
 /** Renders a complete RSS 2.0 document for a region feed */

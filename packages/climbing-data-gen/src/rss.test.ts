@@ -8,8 +8,10 @@ import {
   escapeXml,
   isRecentItem,
   renderRssFeed,
+  RSS_ADDED_COLOR,
   RSS_ELEMENTS_PER_POST,
   RSS_MAX_ITEMS,
+  RSS_MODIFIED_COLOR,
   type ChangesetEntry,
 } from "./rss.ts";
 import type { OsmFeature } from "osm-api";
@@ -20,7 +22,11 @@ function feature(overrides: Partial<OsmFeature> & { id: number }): OsmFeature {
   return { type: "node", lat: 48.4, lon: 2.6, ...overrides } as OsmFeature;
 }
 
-function entry(overrides: Partial<OsmFeature> & { id: number }, slug = "world/x", path = "X"): ChangesetEntry {
+function entry(
+  overrides: Partial<OsmFeature> & { id: number },
+  slug = "world/x",
+  path: string[] = ["X"],
+): ChangesetEntry {
   return { feature: feature(overrides), slug, path };
 }
 
@@ -50,7 +56,7 @@ describe("rss", () => {
             tags: { climbing: "route_bottom", name: "La Marie Rose" },
           },
           "world/europe/france/la-marie-rose",
-          "Île-de-France > France > Europe",
+          ["Europe", "France", "La Marie Rose"],
         ),
         entry(
           {
@@ -61,24 +67,93 @@ describe("rss", () => {
             tags: { climbing: "crag", name: "Bas Cuvier" },
           },
           "world/europe/france/bas-cuvier",
-          "Île-de-France > France > Europe",
+          ["Europe", "France", "Bas Cuvier"],
         ),
       ],
       NOW,
+      "world/europe/france",
+      "France",
     )!;
     // One item for the whole changeset, not one per element
-    expect(item.slugs).toEqual(["europe/france/la-marie-rose", "europe/france/bas-cuvier"]);
-    expect(item.xml).toContain("<title>Alice created 1 route and updated 1 crag</title>");
+    expect(item.xml).toContain("<title>Alice created 1 route and modified 1 crag in France</title>");
     expect(item.xml).toContain('isPermaLink="false">osm-changeset-12345<');
     expect(item.xml).toContain("<link>https://www.openstreetmap.org/changeset/12345</link>");
     expect(item.xml).toContain("Fri, 20 Nov 2026 10:05:00 GMT");
-    expect(item.xml).toContain("changed 2 climbing elements (1 created, 1 modified) on 2026-11-20");
-    expect(item.xml).toContain("changeset 12345");
-    // Both elements are listed with their full path
-    expect(item.xml).toContain("La Marie Rose");
-    expect(item.xml).toContain("Bas Cuvier");
-    // The path separator is escaped once for the HTML and once for the XML description
-    expect(item.xml).toContain("Île-de-France &amp;gt; France &amp;gt; Europe");
+    expect(item.xml).toContain("November 20th, 2026");
+    expect(item.xml).toContain("See this changeset on OSM");
+  });
+
+  it("renders the changed elements as a tree relative to the subscribed region (issue #286)", () => {
+    const item = changesetItemXml(
+      12345,
+      [
+        entry(
+          {
+            id: 2,
+            version: 4,
+            timestamp: "2026-11-20T10:05:00Z",
+            user: "Alice",
+            tags: { climbing: "crag", name: "Blocs" },
+          },
+          "world/quebec/laurentides/val-david/blocs",
+          ["Québec", "Laurentides", "Val David", "Blocs"],
+        ),
+        entry(
+          {
+            id: 3,
+            version: 1,
+            timestamp: "2026-11-20T10:05:00Z",
+            user: "Alice",
+            tags: { climbing: "area", name: "Les Hommes" },
+          },
+          "world/quebec/laurentides/val-david/blocs/les-hommes",
+          ["Québec", "Laurentides", "Val David", "Blocs", "Les Hommes"],
+        ),
+      ],
+      NOW,
+      "world/quebec",
+      "Quebec",
+    )!;
+    // The description is XML-escaped HTML: unescape it to assert on the markup
+    const html = item.xml.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+    // The intro links the contributor profile and the subscribed region, not the whole path
+    expect(html).toContain('<a href="https://www.openstreetmap.org/user/Alice">Alice</a>');
+    expect(html).toContain('<a href="https://ecstrema.github.io/bloknote/world/quebec">Quebec</a>');
+    // The unmodified intermediate areas are compacted on one line
+    expect(html).toContain('<a href="https://ecstrema.github.io/bloknote/world/quebec/laurentides">Laurentides</a>');
+    expect(html).toContain('<a href="https://ecstrema.github.io/bloknote/world/quebec/laurentides/val-david">Val David</a>');
+    // The modified crag is a violet link, the created area is green with a "+"
+    expect(html).toContain(`<span style="color:${RSS_MODIFIED_COLOR}">`);
+    expect(html).toContain(`<span style="color:${RSS_ADDED_COLOR}">+`);
+    expect(html).toContain(">Blocs</a>");
+    expect(html).toContain(">Les Hommes</a>");
+    // Details are collapsed by default
+    expect(html).toContain("<details><summary>Details</summary>");
+    // The world-root ancestors above the feed region are not rendered
+    expect(html).not.toContain("Québec");
+  });
+
+  it("only lists the elements inside the feed region (issue #286)", () => {
+    const item = changesetItemXml(
+      12345,
+      [
+        entry(
+          { id: 1, version: 1, timestamp: "2026-11-20T10:00:00Z", user: "Alice", tags: { name: "In Region" } },
+          "world/quebec/in-region",
+          ["Québec", "In Region"],
+        ),
+        entry(
+          { id: 2, version: 1, timestamp: "2026-11-20T10:00:00Z", user: "Alice", tags: { name: "Outside" } },
+          "world/ontario/outside",
+          ["Ontario", "Outside"],
+        ),
+      ],
+      NOW,
+      "world/quebec",
+      "Quebec",
+    )!;
+    expect(item.xml).toContain("In Region");
+    expect(item.xml).not.toContain("Outside");
   });
 
   it("credits the contributor and falls back to the element without a changeset id", () => {
@@ -87,13 +162,13 @@ describe("rss", () => {
       [entry({ id: 1, version: 2, timestamp: "2026-11-20T10:00:00Z", user: "Jérôme", tags: { name: "X" } })],
       NOW,
     )!;
-    expect(item.xml).toContain("<title>Jérôme updated 1 climbing feature</title>");
+    expect(item.xml).toContain("<title>Jérôme modified 1 climbing feature in worldwide climbing</title>");
     const anonymous = changesetItemXml(
       undefined,
       [entry({ id: 1, version: 1, timestamp: "2026-11-20T10:00:00Z", tags: { name: "X" } })],
       NOW,
     )!;
-    expect(anonymous.xml).toContain("<title>An anonymous editor created 1 climbing feature</title>");
+    expect(anonymous.xml).toContain("<title>An anonymous editor created 1 climbing feature in worldwide climbing</title>");
     // Without a changeset id, the post falls back to the element itself
     expect(anonymous.xml).toContain('isPermaLink="false">osm-node-1-v1<');
     expect(anonymous.xml).toContain("<link>https://www.openstreetmap.org/node/1</link>");
@@ -186,7 +261,11 @@ describe("rss", () => {
 
   it("truncates long element lists", () => {
     const entries = Array.from({ length: RSS_ELEMENTS_PER_POST + 3 }, (_, i) =>
-      entry({ id: i, version: 1, timestamp: "2026-11-20T10:00:00Z", tags: { name: `Element ${i}` } }),
+      entry(
+        { id: i, version: 1, timestamp: "2026-11-20T10:00:00Z", tags: { name: `Element ${i}` } },
+        `world/element-${i}`,
+        [`Element ${i}`],
+      ),
     );
     const item = changesetItemXml(1, entries, NOW)!;
     expect(item.xml).toContain(`Element ${RSS_ELEMENTS_PER_POST - 1}`);
