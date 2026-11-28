@@ -15097,6 +15097,11 @@ msgstr "This tag already exists"
 #: src/lib/components/opening-hours.svelte
 #: src/lib/components/shell/sidebar/app-sidebar-node.svelte
 #: src/lib/components/topo/topo-overlay.svelte
+#: src/routes/settings/logbook/user-stats-panel.svelte
+#: src/routes/settings/logbook/user-stats-panel.svelte
+#: src/routes/settings/logbook/user-stats-panel.svelte
+#: src/routes/settings/logbook/user-stats-panel.svelte
+#: src/routes/settings/logbook/user-stats-panel.svelte
 msgid "Enter"
 msgstr "Enter"
 
@@ -16439,7 +16444,7 @@ msgstr "<0/> Post comment"
 
 #. 0: routeTicks.length
 #. 0: routeTicks.length
-#. 0: sortedTicks.length
+#. 0: filteredTicks.length
 #: src/lib/components/route-logbook.svelte
 #: src/lib/components/tick-button.svelte
 #: src/routes/settings/logbook/ticks-list.svelte
@@ -18572,3 +18577,17 @@ msgstr "Copy your OSM avatar to Bluesky"
 #: src/routes/settings/account/accounts-tab.svelte
 msgid "Your Bluesky profile prefers {0}, which Bloknote does not offer yet. <0>Request this translation</0>"
 msgstr "Your Bluesky profile prefers {0}, which Bloknote does not offer yet. <0>Request this translation</0>"
+
+#: src/routes/settings/logbook/ticks-list.svelte
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "Clear tick filters"
+msgstr "Clear tick filters"
+
+#: src/routes/settings/logbook/ticks-list.svelte
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "Clear filters"
+msgstr "Clear filters"
+
+#: src/routes/settings/logbook/ticks-list.svelte
+msgid "No ticks match the active filter."
+msgstr "No ticks match the active filter."

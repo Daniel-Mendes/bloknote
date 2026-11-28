@@ -10,28 +10,35 @@
   import { getGrade, getGradeReference } from "@bloknote/osm-climbing";
   import { extractRouteStyle } from "@bloknote/osm-climbing";
   import { Button } from "#components/ui/button/index.js";
-  import { gradingScales } from "#lib/data/grading-scales.svelte.js";
-  import { convertGrade, getReference, getScale, type ScaleId } from "@bloknote/holy-grade";
+  import { getReference, getScale, type ScaleId } from "@bloknote/holy-grade";
   import type { Grade } from "#lib/types.js";
+  import {
+    bandRefs,
+    clearTickFilter,
+    describeTickFilter,
+    displayGrade,
+    gradeBand,
+    tickFilter,
+    type TickFilter,
+  } from "./tick-filter.svelte.js";
 
   type ResolvedRef = { slug: string; name?: string; grade?: Grade; gradeRef?: number; style?: string };
 
-  /**
-   * Converts a grade to the single display scale of its discipline: the preferred scale, falling
-   * back to the location-based and worldwide defaults (issue #188). Grades of disciplines without
-   * a preference (ice, aid, danger) are kept as written.
-   */
-  function displayGrade(grade: Grade): Grade {
-    if (grade.scale === "unknown") return grade;
-    const scale = getScale(grade.scale);
-    if (!scale || (scale.gradeType !== "route" && scale.gradeType !== "boulder" && scale.gradeType !== "viaFerrata")) {
-      return grade;
-    }
-    const targetId = gradingScales.effective(scale.gradeType);
-    if (targetId === grade.scale) return grade;
-    const target = getScale(targetId);
-    const converted = target ? convertGrade(grade.v, scale, target) : undefined;
-    return converted && target ? { v: converted, scale: target.id } : grade;
+  /** Applies a graph click to the shared tick filter (issue #277) */
+  function filterTicks(filter: TickFilter) {
+    tickFilter.value = filter;
+  }
+
+  /** Clicking a pyramid bar filters the ticks of the whole grade band (e.g. all of 5.12) */
+  function filterPyramidGrade(entries: typeof pyramidEntries, grade: string) {
+    const gradeType = getScale(entries[0]!.scale as ScaleId)?.gradeType;
+    filterTicks({ gradeType, ...bandRefs(entries, grade), gradeLabel: gradeBand(grade) });
+  }
+
+  /** Clicking a tries-per-grade bar filters the band within the scale's grade type (issue #277) */
+  function filterTryGrade(group: (typeof triesPerScale)[number], grade: string) {
+    const gradeType = getScale(group.scaleId as ScaleId)?.gradeType;
+    filterTicks({ gradeType, ...bandRefs(group.entries, grade), gradeLabel: gradeBand(grade) });
   }
 
   /** Ticks and stars resolved against the local database: the route's slug, name, and grade */
@@ -203,11 +210,9 @@
     ),
   );
   const pyramidEntries = $derived(
-    [...pyramidStats.pyramid].sort(
-      (a, b) =>
-        (getReference(a.grade, getScale(a.scale as ScaleId)!) ?? 0) -
-        (getReference(b.grade, getScale(b.scale as ScaleId)!) ?? 0),
-    ),
+    [...pyramidStats.pyramid]
+      .map((entry) => ({ ...entry, ref: getReference(entry.grade, getScale(entry.scale as ScaleId)!) ?? 0 }))
+      .sort((a, b) => a.ref - b.ref),
   );
   const maxPyramidCount = $derived(Math.max(1, ...pyramidEntries.map((e) => e.total)));
   const pyramidHeight = $derived(pyramidEntries.length * 26 + padding.top + padding.bottom);
@@ -233,8 +238,13 @@
     new Date(`${month}-01T00:00:00`).toLocaleDateString(undefined, { month: "short", year: "2-digit" });
 </script>
 
-<!-- Vertical bars shared by the per-grade charts (issue #277) -->
-{#snippet gradeBars(entries: { grade: string; count: number }[], max: number, color: string)}
+<!-- Vertical bars shared by the per-grade charts (issue #277); clicking a bar filters the tick list -->
+{#snippet gradeBars(
+  entries: { grade: string; count: number; ref?: number }[],
+  max: number,
+  color: string,
+  onGradeClick?: (grade: string) => void,
+)}
   <div class="h-[160px] w-full max-w-md">
     <Chart
       data={entries}
@@ -255,15 +265,23 @@
             {@const bw = context.xScale.bandwidth?.() ?? 20}
             {@const yTop = context.yScale(entry.count)}
             {@const yBot = context.yScale(0)}
-            <Rect {x} y={yTop} width={bw} height={Math.max(1, yBot - yTop)} fill={color} rx={2} />
-            <Text
-              x={x + bw / 2}
-              y={yTop - 4}
-              textAnchor="middle"
-              fontSize={10}
-              value={String(entry.count)}
-              class="fill-muted-foreground"
-            />
+            <g
+              role="button"
+              tabindex={onGradeClick ? 0 : undefined}
+              onclick={() => onGradeClick?.(entry.grade)}
+              onkeydown={(e) => onGradeClick && e.key === "Enter" && onGradeClick(entry.grade)}
+              style={onGradeClick ? "cursor:pointer" : undefined}
+            >
+              <Rect {x} y={yTop} width={bw} height={Math.max(1, yBot - yTop)} fill={color} rx={2} />
+              <Text
+                x={x + bw / 2}
+                y={yTop - 4}
+                textAnchor="middle"
+                fontSize={10}
+                value={String(entry.count)}
+                class="fill-muted-foreground"
+              />
+            </g>
           {/each}
         </Layer>
       {/snippet}
@@ -271,7 +289,8 @@
   </div>
 {/snippet}
 
-<!-- Horizontal pyramid bars shared by the per-grading-system pyramids (issue #277) -->
+<!-- Horizontal pyramid bars shared by the per-grading-system pyramids (issue #277); clicking a
+	bar filters the tick list -->
 {#snippet pyramidChart(entries: typeof pyramidEntries, max: number, height: number)}
   <div class="w-full max-w-md" style={`height: ${height}px`}>
     <Chart
@@ -292,17 +311,25 @@
             {@const bh = context.yScale.bandwidth?.() ?? 16}
             {@const wTotal = context.xScale(entry.total) - context.xScale(0)}
             {@const wSends = context.xScale(entry.sends) - context.xScale(0)}
-            <Rect
-              x={context.xScale(0)}
-              {y}
-              width={Math.max(1, wTotal)}
-              height={bh}
-              fill="#f59e0b"
-              rx={2}
-              opacity={0.45}
-            />
-            <Rect x={context.xScale(0)} {y} width={Math.max(1, wSends)} height={bh} fill="#10b981" rx={2} />
-            <Text x={4} y={y + bh / 2} fontSize={10} dominantBaseline="middle" value={entry.grade} />
+            <g
+              role="button"
+              tabindex="0"
+              onclick={() => filterPyramidGrade(entries, entry.grade)}
+              onkeydown={(e) => e.key === "Enter" && filterPyramidGrade(entries, entry.grade)}
+              style="cursor:pointer"
+            >
+              <Rect
+                x={context.xScale(0)}
+                {y}
+                width={Math.max(1, wTotal)}
+                height={bh}
+                fill="#f59e0b"
+                rx={2}
+                opacity={0.45}
+              />
+              <Rect x={context.xScale(0)} {y} width={Math.max(1, wSends)} height={bh} fill="#10b981" rx={2} />
+              <Text x={4} y={y + bh / 2} fontSize={10} dominantBaseline="middle" value={entry.grade} />
+            </g>
           {/each}
         </Layer>
       {/snippet}
@@ -316,13 +343,30 @@
 
 {#if atproto.configured || atproto.ticks.length > 0 || atproto.stars.length > 0 || atproto.comments.length > 0 || atproto.ratings.length > 0}
   <section class="flex flex-col gap-4 border-t py-6">
-    <div>
-      <h2 class="font-medium">Your climbing stats</h2>
-      <p class="mt-1 text-sm text-muted-foreground">
-        {stats.totalTicks} ticks ({stats.totalSends} sends, {stats.totalAttempts} attempts) · {routeCount} routes ·
-        {sessionCount} sessions · {atproto.stars.length} bookmarked · {atproto.comments.length} comments ·
-        {atproto.ratings.length} ratings
-      </p>
+    <div class="flex flex-wrap items-start justify-between gap-2">
+      <div>
+        <h2 class="font-medium">Your climbing stats</h2>
+        <p class="mt-1 text-sm text-muted-foreground">
+          {stats.totalTicks} ticks ({stats.totalSends} sends, {stats.totalAttempts} attempts) · {routeCount} routes ·
+          {sessionCount} sessions · {atproto.stars.length} bookmarked · {atproto.comments.length} comments ·
+          {atproto.ratings.length} ratings
+        </p>
+      </div>
+      <!-- The active tick filter from the graph clicks, dismissible (issue #277) -->
+      {#if tickFilter.value}
+        <span class="flex items-center gap-1 rounded-full border bg-muted px-2.5 py-1 text-xs">
+          {describeTickFilter(tickFilter.value).join(" · ")}
+          <button
+            type="button"
+            aria-label="Clear tick filters"
+            title="Clear filters"
+            class="rounded-full p-0.5 hover:bg-background"
+            onclick={clearTickFilter}
+          >
+            <span aria-hidden="true" class="icon-[lucide--x] size-3.5"></span>
+          </button>
+        </span>
+      {/if}
     </div>
 
     {#if stats.totalTicks > 0}
@@ -346,15 +390,23 @@
                 {@const bw = context.xScale.bandwidth?.() ?? 20}
                 {@const yTop = context.yScale(bar.count)}
                 {@const yBot = context.yScale(0)}
-                <Rect {x} y={yTop} width={bw} height={Math.max(1, yBot - yTop)} fill={bar.color} rx={2} />
-                <Text
-                  x={x + bw / 2}
-                  y={yTop - 4}
-                  textAnchor="middle"
-                  fontSize={10}
-                  value={String(bar.count)}
-                  class="fill-muted-foreground"
-                />
+                <g
+                  role="button"
+                  tabindex="0"
+                  onclick={() => filterTicks({ ascentStyle: bar.label.toLowerCase() })}
+                  onkeydown={(e) => e.key === "Enter" && filterTicks({ ascentStyle: bar.label.toLowerCase() })}
+                  style="cursor:pointer"
+                >
+                  <Rect {x} y={yTop} width={bw} height={Math.max(1, yBot - yTop)} fill={bar.color} rx={2} />
+                  <Text
+                    x={x + bw / 2}
+                    y={yTop - 4}
+                    textAnchor="middle"
+                    fontSize={10}
+                    value={String(bar.count)}
+                    class="fill-muted-foreground"
+                  />
+                </g>
               {/each}
             </Layer>
           {/snippet}
@@ -382,7 +434,14 @@
         <!-- One pyramid per grading system: boulder, route, ice… are not mixed on one axis (issue #277) -->
         {#each pyramidGroups as group (group.gradeType)}
           <div class="flex flex-col gap-2">
-            <h3 class="text-xs font-semibold capitalize text-muted-foreground">{group.gradeType}</h3>
+            <!-- Clicking the grade-system label filters the tick list for that grade type (issue #277) -->
+            <button
+              type="button"
+              class="w-fit text-xs font-semibold capitalize text-muted-foreground hover:underline"
+              onclick={() => filterTicks({ gradeType: group.gradeType })}
+            >
+              {group.gradeType}
+            </button>
             {@render pyramidChart(group.entries, group.max, group.height)}
           </div>
         {/each}
@@ -412,17 +471,25 @@
                   {@const bw = context.xScale.bandwidth?.() ?? 20}
                   {@const yTop = context.yScale(entry.ref)}
                   {@const yBot = context.yScale(0)}
-                  <Rect {x} y={yTop} width={bw} height={Math.max(1, yBot - yTop)} fill="#3b82f6" rx={2} />
-                  {#if entry.grade}
-                    <Text
-                      x={x + bw / 2}
-                      y={yTop - 4}
-                      textAnchor="middle"
-                      fontSize={10}
-                      value={entry.grade.v}
-                      class="fill-muted-foreground"
-                    />
-                  {/if}
+                  <g
+                    role="button"
+                    tabindex="0"
+                    onclick={() => filterTicks({ month: entry.month })}
+                    onkeydown={(e) => e.key === "Enter" && filterTicks({ month: entry.month })}
+                    style="cursor:pointer"
+                  >
+                    <Rect {x} y={yTop} width={bw} height={Math.max(1, yBot - yTop)} fill="#3b82f6" rx={2} />
+                    {#if entry.grade}
+                      <Text
+                        x={x + bw / 2}
+                        y={yTop - 4}
+                        textAnchor="middle"
+                        fontSize={10}
+                        value={entry.grade.v}
+                        class="fill-muted-foreground"
+                      />
+                    {/if}
+                  </g>
                 {/each}
               </Layer>
             {/snippet}
@@ -454,15 +521,23 @@
                   {@const bw = context.xScale.bandwidth?.() ?? 20}
                   {@const yTop = context.yScale(entry.sessions)}
                   {@const yBot = context.yScale(0)}
-                  <Rect {x} y={yTop} width={bw} height={Math.max(1, yBot - yTop)} fill="#10b981" rx={2} />
-                  <Text
-                    x={x + bw / 2}
-                    y={yTop - 4}
-                    textAnchor="middle"
-                    fontSize={10}
-                    value={String(entry.sessions)}
-                    class="fill-muted-foreground"
-                  />
+                  <g
+                    role="button"
+                    tabindex="0"
+                    onclick={() => filterTicks({ month: entry.month })}
+                    onkeydown={(e) => e.key === "Enter" && filterTicks({ month: entry.month })}
+                    style="cursor:pointer"
+                  >
+                    <Rect {x} y={yTop} width={bw} height={Math.max(1, yBot - yTop)} fill="#10b981" rx={2} />
+                    <Text
+                      x={x + bw / 2}
+                      y={yTop - 4}
+                      textAnchor="middle"
+                      fontSize={10}
+                      value={String(entry.sessions)}
+                      class="fill-muted-foreground"
+                    />
+                  </g>
                 {/each}
               </Layer>
             {/snippet}
@@ -474,8 +549,15 @@
     {#if stats.totalAttempts > 0 && triesPerScale.length > 0}
       {#each triesPerScale as group (group.scaleId)}
         <div class="flex flex-col gap-2">
-          <h3 class="text-xs font-semibold uppercase text-muted-foreground">Tries per grade · {group.label}</h3>
-          {@render gradeBars(group.entries, group.max, "#8b5cf6")}
+          <!-- Clicking the grading-system label filters the tick list for its grade type (issue #277) -->
+          <button
+            type="button"
+            class="w-fit text-xs font-semibold uppercase text-muted-foreground hover:underline"
+            onclick={() => filterTicks({ gradeType: getScale(group.scaleId as ScaleId)?.gradeType })}
+          >
+            Tries per grade · {group.label}
+          </button>
+          {@render gradeBars(group.entries, group.max, "#8b5cf6", (grade) => filterTryGrade(group, grade))}
         </div>
       {/each}
     {/if}
