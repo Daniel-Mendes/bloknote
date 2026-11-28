@@ -107,17 +107,42 @@
       const days = months.get(day.slice(0, 7)) ?? months.set(day.slice(0, 7), new Set()).get(day.slice(0, 7))!;
       days.add(day);
     }
-    return [...months.entries()]
-      .map(([month, days]) => ({ month, sessions: days.size }))
-      .sort((a, b) => a.month.localeCompare(b.month));
+    return fillMonthGaps(
+      [...months.entries()]
+        .map(([month, days]) => ({ month, sessions: days.size }))
+        .sort((a, b) => a.month.localeCompare(b.month)),
+      (month) => ({ month, sessions: 0 }),
+    );
   });
+
+  /** All months between the first and last entry, so months without ticks show as zeros on a
+   * continuous timeline instead of vanishing (issue #277) */
+  function fillMonthGaps<T extends { month: string }>(entries: T[], make: (month: string) => T): T[] {
+    if (entries.length === 0) return [];
+    const known = new Map(entries.map((entry) => [entry.month, entry]));
+    const out: T[] = [];
+    const parse = (month: string) => month.split("-").map(Number) as [number, number];
+    let [year, month] = parse(entries[0]!.month);
+    const [lastYear, lastMonth] = parse(entries.at(-1)!.month);
+    while (year < lastYear || (year === lastYear && month <= lastMonth)) {
+      const key = `${year}-${String(month).padStart(2, "0")}`;
+      out.push(known.get(key) ?? make(key));
+      month++;
+      if (month > 12) {
+        month = 1;
+        year++;
+      }
+    }
+    return out;
+  }
+
   const sessionCount = $derived(sessionMonths.reduce((total, m) => total + m.sessions, 0));
   const routeCount = $derived(new Set(osmTicks.map((t) => refKey(t.subject!))).size);
   const maxSessions = $derived(Math.max(1, ...sessionMonths.map((m) => m.sessions)));
 
   /** Best clean send grade for each month, as a reference number for comparison */
   const maxGradePerMonth = $derived.by(() => {
-    const months = new Map<string, { ref: number; grade: Grade }>();
+    const months = new Map<string, { ref: number; grade?: Grade }>();
     for (const tick of atproto.ticks) {
       if (tick.outcome === "attempt" || !tick.climbedAt || !tick.subject) continue;
       const info = resolvedRefs[refKey(tick.subject)];
@@ -127,13 +152,19 @@
       if (!current || info.gradeRef > current.ref)
         months.set(month, { ref: info.gradeRef, grade: displayGrade(info.grade) });
     }
-    return [...months.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([month, entry]) => ({ month, ...entry }));
+    return fillMonthGaps(
+      [...months.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([month, entry]) => ({ month, ...entry })),
+      (month) => ({ month, ref: 0, grade: undefined }),
+    );
   });
   const maxGradeRef = $derived(Math.max(1, ...maxGradePerMonth.map((m) => m.ref)));
 
-  /** Tries (attempts) per grade in the display scale: only meaningful when attempts are logged (issue #199) */
-  const triesPerGrade = $derived.by(() => {
-    const counts = new Map<string, { grade: string; count: number; ref: number }>();
+  /**
+   * Tries (attempts) per grade, grouped per grading system: boulder, route, ice… each get their
+   * own graph instead of mixing scales on one axis (issue #277)
+   */
+  const triesPerScale = $derived.by(() => {
+    const groups = new Map<string, { grade: string; count: number; ref: number }[]>();
     for (const tick of osmTicks) {
       if (tick.outcome !== "attempt") continue;
       const info = resolvedRefs[refKey(tick.subject!)];
@@ -141,13 +172,19 @@
       const displayed = displayGrade(info.grade);
       if (displayed.scale === "unknown") continue;
       const ref = getReference(displayed.v, getScale(displayed.scale as ScaleId)!) ?? 0;
-      const entry = counts.get(displayed.v) ?? { grade: displayed.v, count: 0, ref };
+      const list = groups.get(displayed.scale) ?? [];
+      const entry = list.find((e) => e.grade === displayed.v) ?? { grade: displayed.v, count: 0, ref };
       entry.count += 1;
-      counts.set(displayed.v, entry);
+      if (!list.includes(entry)) list.push(entry);
+      groups.set(displayed.scale, list);
     }
-    return [...counts.values()].sort((a, b) => a.ref - b.ref);
+    return [...groups.entries()].map(([scaleId, entries]) => ({
+      scaleId,
+      label: getScale(scaleId as ScaleId)?.name ?? scaleId,
+      entries: entries.sort((a, b) => a.ref - b.ref),
+      max: Math.max(1, ...entries.map((e) => e.count)),
+    }));
   });
-  const maxTries = $derived(Math.max(1, ...triesPerGrade.map((g) => g.count)));
 
   /** Grade pyramid, filterable by route style */
   let pyramidType = $state("all");
@@ -175,9 +212,107 @@
   const maxPyramidCount = $derived(Math.max(1, ...pyramidEntries.map((e) => e.total)));
   const pyramidHeight = $derived(pyramidEntries.length * 26 + padding.top + padding.bottom);
 
+  /** The pyramid split per grading system: boulder, route, ice… each on their own graph (issue #277) */
+  const pyramidGroups = $derived.by(() => {
+    const groups = new Map<string, typeof pyramidEntries>();
+    for (const entry of pyramidEntries) {
+      const gradeType = getScale(entry.scale as ScaleId)?.gradeType ?? "route";
+      const list = groups.get(gradeType) ?? [];
+      list.push(entry);
+      groups.set(gradeType, list);
+    }
+    return [...groups.entries()].map(([gradeType, entries]) => ({
+      gradeType,
+      entries,
+      max: Math.max(1, ...entries.map((e) => e.total)),
+      height: entries.length * 26 + padding.top + padding.bottom,
+    }));
+  });
+
   const monthLabel = (month: string) =>
     new Date(`${month}-01T00:00:00`).toLocaleDateString(undefined, { month: "short", year: "2-digit" });
 </script>
+
+<!-- Vertical bars shared by the per-grade charts (issue #277) -->
+{#snippet gradeBars(entries: { grade: string; count: number }[], max: number, color: string)}
+  <div class="h-[160px] w-full max-w-md">
+    <Chart
+      data={entries}
+      height={160}
+      x="grade"
+      y="count"
+      xScale={scaleBand().padding(0.28)}
+      yScale={scaleLinear()}
+      yDomain={[0, max]}
+      {padding}
+    >
+      {#snippet children({ context })}
+        <Layer>
+          <Axis placement="left" ticks={Math.min(4, max)} grid rule />
+          <Axis placement="bottom" rule />
+          {#each entries as entry (entry.grade)}
+            {@const x = context.xScale(entry.grade) ?? 0}
+            {@const bw = context.xScale.bandwidth?.() ?? 20}
+            {@const yTop = context.yScale(entry.count)}
+            {@const yBot = context.yScale(0)}
+            <Rect {x} y={yTop} width={bw} height={Math.max(1, yBot - yTop)} fill={color} rx={2} />
+            <Text
+              x={x + bw / 2}
+              y={yTop - 4}
+              textAnchor="middle"
+              fontSize={10}
+              value={String(entry.count)}
+              class="fill-muted-foreground"
+            />
+          {/each}
+        </Layer>
+      {/snippet}
+    </Chart>
+  </div>
+{/snippet}
+
+<!-- Horizontal pyramid bars shared by the per-grading-system pyramids (issue #277) -->
+{#snippet pyramidChart(entries: typeof pyramidEntries, max: number, height: number)}
+  <div class="w-full max-w-md" style={`height: ${height}px`}>
+    <Chart
+      data={entries}
+      height={height}
+      x="total"
+      y="grade"
+      xScale={scaleLinear()}
+      yScale={scaleBand().padding(0.2)}
+      xDomain={[0, max]}
+      {padding}
+    >
+      {#snippet children({ context })}
+        <Layer>
+          <Axis placement="bottom" ticks={Math.min(4, max)} grid rule />
+          {#each entries as entry (entry.grade)}
+            {@const y = context.yScale(entry.grade) ?? 0}
+            {@const bh = context.yScale.bandwidth?.() ?? 16}
+            {@const wTotal = context.xScale(entry.total) - context.xScale(0)}
+            {@const wSends = context.xScale(entry.sends) - context.xScale(0)}
+            <Rect
+              x={context.xScale(0)}
+              {y}
+              width={Math.max(1, wTotal)}
+              height={bh}
+              fill="#f59e0b"
+              rx={2}
+              opacity={0.45}
+            />
+            <Rect x={context.xScale(0)} {y} width={Math.max(1, wSends)} height={bh} fill="#10b981" rx={2} />
+            <Text x={4} y={y + bh / 2} fontSize={10} dominantBaseline="middle" value={entry.grade} />
+          {/each}
+        </Layer>
+      {/snippet}
+    </Chart>
+    <p class="mt-1 text-xs text-muted-foreground">
+      <span class="inline-block size-2 rounded-sm bg-[#10b981] align-middle"></span> sends ·
+      <span class="inline-block size-2 rounded-sm bg-[#f59e0b]/45 align-middle"></span> attempts
+    </p>
+  </div>
+{/snippet}
 
 {#if atproto.configured || atproto.ticks.length > 0 || atproto.stars.length > 0 || atproto.comments.length > 0 || atproto.ratings.length > 0}
   <section class="flex flex-col gap-4 border-t py-6">
@@ -244,45 +379,13 @@
             {/each}
           </div>
         </div>
-        <div class="w-full max-w-md" style={`height: ${pyramidHeight}px`}>
-          <Chart
-            data={pyramidEntries}
-            height={pyramidHeight}
-            x="total"
-            y="grade"
-            xScale={scaleLinear()}
-            yScale={scaleBand().padding(0.2)}
-            xDomain={[0, maxPyramidCount]}
-            {padding}
-          >
-            {#snippet children({ context })}
-              <Layer>
-                <Axis placement="bottom" ticks={Math.min(4, maxPyramidCount)} grid rule />
-                {#each pyramidEntries as entry (entry.grade)}
-                  {@const y = context.yScale(entry.grade) ?? 0}
-                  {@const bh = context.yScale.bandwidth?.() ?? 16}
-                  {@const wTotal = context.xScale(entry.total) - context.xScale(0)}
-                  {@const wSends = context.xScale(entry.sends) - context.xScale(0)}
-                  <Rect
-                    x={context.xScale(0)}
-                    {y}
-                    width={Math.max(1, wTotal)}
-                    height={bh}
-                    fill="#f59e0b"
-                    rx={2}
-                    opacity={0.45}
-                  />
-                  <Rect x={context.xScale(0)} {y} width={Math.max(1, wSends)} height={bh} fill="#10b981" rx={2} />
-                  <Text x={4} y={y + bh / 2} fontSize={10} dominantBaseline="middle" value={entry.grade} />
-                {/each}
-              </Layer>
-            {/snippet}
-          </Chart>
-          <p class="mt-1 text-xs text-muted-foreground">
-            <span class="inline-block size-2 rounded-sm bg-[#10b981] align-middle"></span> sends ·
-            <span class="inline-block size-2 rounded-sm bg-[#f59e0b]/45 align-middle"></span> attempts
-          </p>
-        </div>
+        <!-- One pyramid per grading system: boulder, route, ice… are not mixed on one axis (issue #277) -->
+        {#each pyramidGroups as group (group.gradeType)}
+          <div class="flex flex-col gap-2">
+            <h3 class="text-xs font-semibold capitalize text-muted-foreground">{group.gradeType}</h3>
+            {@render pyramidChart(group.entries, group.max, group.height)}
+          </div>
+        {/each}
       </div>
     {/if}
 
@@ -310,14 +413,16 @@
                   {@const yTop = context.yScale(entry.ref)}
                   {@const yBot = context.yScale(0)}
                   <Rect {x} y={yTop} width={bw} height={Math.max(1, yBot - yTop)} fill="#3b82f6" rx={2} />
-                  <Text
-                    x={x + bw / 2}
-                    y={yTop - 4}
-                    textAnchor="middle"
-                    fontSize={10}
-                    value={entry.grade.v}
-                    class="fill-muted-foreground"
-                  />
+                  {#if entry.grade}
+                    <Text
+                      x={x + bw / 2}
+                      y={yTop - 4}
+                      textAnchor="middle"
+                      fontSize={10}
+                      value={entry.grade.v}
+                      class="fill-muted-foreground"
+                    />
+                  {/if}
                 {/each}
               </Layer>
             {/snippet}
@@ -366,44 +471,13 @@
       </div>
     {/if}
 
-    {#if stats.totalAttempts > 0 && triesPerGrade.length > 0}
-      <div class="flex flex-col gap-2">
-        <h3 class="text-xs font-semibold uppercase text-muted-foreground">Tries per grade</h3>
-        <div class="h-[160px] w-full max-w-md">
-          <Chart
-            data={triesPerGrade}
-            height={160}
-            x="grade"
-            y="count"
-            xScale={scaleBand().padding(0.28)}
-            yScale={scaleLinear()}
-            yDomain={[0, maxTries]}
-            {padding}
-          >
-            {#snippet children({ context })}
-              <Layer>
-                <Axis placement="left" ticks={Math.min(4, maxTries)} grid rule />
-                <Axis placement="bottom" rule />
-                {#each triesPerGrade as entry (entry.grade)}
-                  {@const x = context.xScale(entry.grade) ?? 0}
-                  {@const bw = context.xScale.bandwidth?.() ?? 20}
-                  {@const yTop = context.yScale(entry.count)}
-                  {@const yBot = context.yScale(0)}
-                  <Rect {x} y={yTop} width={bw} height={Math.max(1, yBot - yTop)} fill="#8b5cf6" rx={2} />
-                  <Text
-                    x={x + bw / 2}
-                    y={yTop - 4}
-                    textAnchor="middle"
-                    fontSize={10}
-                    value={String(entry.count)}
-                    class="fill-muted-foreground"
-                  />
-                {/each}
-              </Layer>
-            {/snippet}
-          </Chart>
+    {#if stats.totalAttempts > 0 && triesPerScale.length > 0}
+      {#each triesPerScale as group (group.scaleId)}
+        <div class="flex flex-col gap-2">
+          <h3 class="text-xs font-semibold uppercase text-muted-foreground">Tries per grade · {group.label}</h3>
+          {@render gradeBars(group.entries, group.max, "#8b5cf6")}
         </div>
-      </div>
+      {/each}
     {/if}
 
     {#if atproto.stars.length > 0}
