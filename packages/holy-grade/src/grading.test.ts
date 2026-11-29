@@ -24,14 +24,17 @@ import {
 } from "./index";
 
 describe("Ice grades with +/- suffixes (issue #297)", () => {
-  it("normalizes suffixed ice grades onto the base grade", () => {
-    expect(wi.normalize("WI5+")).toBe("WI5");
-    expect(wi.normalize("wi5-")).toBe("WI5");
-    expect(mixed.normalize("M5+")).toBe("M5");
-    expect(dryTooling.normalize("D7+")).toBe("D7");
-    // Unsuffixed grades are unchanged, and slash grades keep their suffix-free form
+  it("keeps suffixed ice grades as first-class grades", () => {
+    expect(wi.normalize("WI5+")).toBe("WI5+");
+    expect(wi.normalize("wi5-")).toBe("WI5-");
+    expect(mixed.normalize("M5+")).toBe("M5+");
+    expect(dryTooling.normalize("D7+")).toBe("D7+");
+    // Unsuffixed grades are unchanged
     expect(wi.normalize("WI5")).toBe("WI5");
-    expect(mixed.normalize("M5/6")).toBe("M5/6");
+    // Slash grades canonicalize onto the lower + variant, and convert across the ice scales
+    expect(mixed.normalize("M5/6")).toBe("M5+");
+    expect(convertGrade("WI5+", wi, mixed)).toBe("M5+");
+    expect(convertGrade("M5+", mixed, dryTooling)).toBe("D5+");
   });
 });
 
