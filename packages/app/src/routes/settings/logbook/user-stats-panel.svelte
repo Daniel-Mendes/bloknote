@@ -236,6 +236,77 @@
 
   const monthLabel = (month: string) =>
     new Date(`${month}-01T00:00:00`).toLocaleDateString(undefined, { month: "short", year: "2-digit" });
+
+  // -------------------------------------------------------------------------------------------
+  // GitHub-style heat map of the ticks per day (issue #300)
+  // -------------------------------------------------------------------------------------------
+
+  const toDayKey = (date: Date) =>
+    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+
+  const CELL_SIZE = 11;
+  const CELL_GAP = 2;
+
+  /** Ticks per day, keyed "YYYY-MM-DD" */
+  const ticksPerDay = $derived.by(() => {
+    const days = new Map<string, number>();
+    for (const tick of atproto.ticks) {
+      if (!tick.climbedAt) continue;
+      const day = tick.climbedAt.slice(0, 10);
+      days.set(day, (days.get(day) ?? 0) + 1);
+    }
+    return days;
+  });
+
+  /** Width of the heat map: the number of weeks adapts to it instead of scrolling (issue #299) */
+  let heatmapWidth = $state(0);
+
+  const heatmapWeeks = $derived.by(() => {
+    if (ticksPerDay.size === 0) return [];
+    const weeks = Math.max(
+      8,
+      Math.min(53, Math.floor((heatmapWidth - CELL_SIZE) / (CELL_SIZE + CELL_GAP))),
+    );
+    const today = new Date();
+    const todayKey = toDayKey(today);
+    // Align the first column to a Monday, ending with the current week
+    const start = new Date(today);
+    start.setDate(start.getDate() - (weeks - 1) * 7);
+    start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
+
+    const result: { key: string; label?: string; days: { day: string; count: number; future: boolean }[] }[] = [];
+    let lastMonth = "";
+    for (let w = 0; w < weeks; w++) {
+      const days: { day: string; count: number; future: boolean }[] = [];
+      let firstMonth = "";
+      for (let d = 0; d < 7; d++) {
+        const date = new Date(start);
+        date.setDate(start.getDate() + w * 7 + d);
+        const key = toDayKey(date);
+        if (d === 0) firstMonth = key.slice(0, 7);
+        days.push({ day: key, count: ticksPerDay.get(key) ?? 0, future: key > todayKey });
+      }
+      // Label the column when its first day enters a new month
+      const label = firstMonth !== lastMonth ? monthShortLabel(firstMonth) : undefined;
+      if (label) lastMonth = firstMonth;
+      result.push({ key: days[0]!.day, label, days });
+    }
+    return result;
+  });
+
+  const monthShortLabel = (month: string) =>
+    new Date(`${month}-01T00:00:00`).toLocaleDateString(undefined, { month: "short" });
+
+  const heatClass = (count: number) => {
+    if (count === 0) return "bg-muted";
+    if (count === 1) return "bg-emerald-200 dark:bg-emerald-800";
+    if (count === 2) return "bg-emerald-400 dark:bg-emerald-700";
+    if (count === 3) return "bg-emerald-500 dark:bg-emerald-600";
+    return "bg-emerald-600 dark:bg-emerald-500";
+  };
+
+  const heatTitle = (day: string, count: number) =>
+    `${count} tick${count === 1 ? "" : "s"} on ${new Date(`${day}T00:00:00`).toLocaleDateString()}`;
 </script>
 
 <!-- Vertical bars shared by the per-grade charts (issue #277); clicking a bar filters the tick list -->
@@ -542,6 +613,54 @@
               </Layer>
             {/snippet}
           </Chart>
+        </div>
+      </div>
+    {/if}
+
+    {#if heatmapWeeks.length > 0}
+      <div class="flex flex-col gap-2">
+        <h3 class="text-xs font-semibold uppercase text-muted-foreground">Tick heat map</h3>
+        <!-- Week count adapts to the available width instead of scrolling (issue #299) -->
+        <div class="w-full" bind:clientWidth={heatmapWidth}>
+          <div class="flex flex-col gap-0.5">
+            <!-- Month labels, aligned with the week columns -->
+            <div class="flex" style:gap="{CELL_GAP}px">
+              {#each heatmapWeeks as week (week.key)}
+                <span class="w-[11px] shrink-0 overflow-visible whitespace-nowrap text-[9px] leading-none">
+                  {week.label ?? ""}
+                </span>
+              {/each}
+            </div>
+            <div class="flex" style:gap="{CELL_GAP}px">
+              {#each heatmapWeeks as week (week.key)}
+                <div class="flex flex-col" style:gap="{CELL_GAP}px">
+                  {#each week.days as cell (cell.day)}
+                    {#if cell.future}
+                      <span class="size-[11px] rounded-xs" aria-hidden="true"></span>
+                    {:else if cell.count > 0}
+                      <button
+                        type="button"
+                        class="size-[11px] cursor-pointer rounded-xs {heatClass(cell.count)}"
+                        title={heatTitle(cell.day, cell.count)}
+                        aria-label={heatTitle(cell.day, cell.count)}
+                        onclick={() => filterTicks({ day: cell.day })}
+                      ></button>
+                    {:else}
+                      <span class="size-[11px] rounded-xs {heatClass(cell.count)}" title={heatTitle(cell.day, 0)}>
+                      </span>
+                    {/if}
+                  {/each}
+                </div>
+              {/each}
+            </div>
+          </div>
+          <p class="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+            Less
+            {#each [0, 1, 2, 3, 4] as level (level)}
+              <span class="size-[11px] rounded-xs {heatClass(level)}"></span>
+            {/each}
+            More · click a day to filter the tick list
+          </p>
         </div>
       </div>
     {/if}

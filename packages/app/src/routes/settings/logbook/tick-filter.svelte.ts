@@ -19,6 +19,8 @@ export interface TickFilter {
   ascentStyle?: string;
   /** Climbing month, "YYYY-MM" */
   month?: string;
+  /** Climbing day, "YYYY-MM-DD" (heat map clicks, issue #300) */
+  day?: string;
   /** Grade type of the scale (route, boulder, ice…) */
   gradeType?: string;
   /** Grade reference band [minRef, maxRef) of the clicked grade (e.g. all of 5.12) */
@@ -41,6 +43,7 @@ export function describeTickFilter(filter: TickFilter | undefined): string[] {
   if (filter.style) parts.push(filter.style);
   if (filter.gradeType) parts.push(filter.gradeType);
   if (filter.gradeLabel) parts.push(filter.gradeLabel);
+  if (filter.day) parts.push(filter.day);
   if (filter.month) parts.push(filter.month);
   return parts;
 }
@@ -108,6 +111,7 @@ export function matchesTickFilter(
   if (filter.ascentStyle && (tick.sendStyle ?? tick.attemptStyle) !== filter.ascentStyle) return false;
   if (filter.outcome && (tick.outcome ?? "send") !== filter.outcome) return false;
   if (filter.month && !tick.climbedAt?.startsWith(filter.month)) return false;
+  if (filter.day && tick.climbedAt?.slice(0, 10) !== filter.day) return false;
   if (filter.style && info?.style !== filter.style) return false;
   if (filter.gradeType !== undefined || filter.minRef !== undefined) {
     const displayed = displayedGradeRef(info?.grade);
