@@ -92,7 +92,9 @@ export interface DifficultyRange {
 export const DIFFICULTY_RANGE: Record<GradeType, DifficultyRange> = {
   route: { beginner: 40, intermediate: 60, advanced: 80, pro: 100, max: 120 },
   boulder: { beginner: 37, intermediate: 61, advanced: 73, pro: 85, max: 101 },
-  ice: { beginner: 1, intermediate: 5, advanced: 11, pro: 17, max: 26 },
+  // Anchored on the ice scales' grades (issue #297): WI1, WI3, WI6, WI9 and the top WI13+ —
+  // the same grades as before the +/- variants were added, at their new rank numbers
+  ice: { beginner: 5, intermediate: 11, advanced: 20, pro: 29, max: 42 },
   aid: { beginner: 0, intermediate: 2, advanced: 6, pro: 9, max: 13 },
   danger: { beginner: 3, intermediate: 12, advanced: 21, pro: 30, max: 37 },
   viaFerrata: { beginner: 1, intermediate: 2, advanced: 4, pro: 5, max: 6 },
