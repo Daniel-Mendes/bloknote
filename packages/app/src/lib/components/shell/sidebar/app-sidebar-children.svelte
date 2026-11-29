@@ -68,7 +68,8 @@
 {/each}
 
 {#if appState.osmUser.loggedIn && itemType === "area" && isActivePath}
-  <div class="flex items-center gap-1 px-7 py-1">
+  <!-- Aligned with the sibling rows, not indented like a child of the last item (issue #301) -->
+  <div class="flex items-center gap-1 px-1.5 py-1">
     <button
       type="button"
       class="inline-flex h-6 cursor-pointer items-center gap-1 rounded-md border border-dashed border-border px-2 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
