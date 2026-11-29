@@ -18,7 +18,22 @@ import {
   allScales,
   parseGrade,
   parseGradeWithDanger,
+  wi,
+  mixed,
+  dryTooling,
 } from "./index";
+
+describe("Ice grades with +/- suffixes (issue #297)", () => {
+  it("normalizes suffixed ice grades onto the base grade", () => {
+    expect(wi.normalize("WI5+")).toBe("WI5");
+    expect(wi.normalize("wi5-")).toBe("WI5");
+    expect(mixed.normalize("M5+")).toBe("M5");
+    expect(dryTooling.normalize("D7+")).toBe("D7");
+    // Unsuffixed grades are unchanged, and slash grades keep their suffix-free form
+    expect(wi.normalize("WI5")).toBe("WI5");
+    expect(mixed.normalize("M5/6")).toBe("M5/6");
+  });
+});
 
 describe("French <-> YDS", () => {
   // Ground truth equivalences across the difficulty spectrum.

@@ -14,6 +14,9 @@ for (let n = 1; n < 13; n++) {
 
 const normalizer = normalizeFromGradeMappings(gradeMapping, alternateNames);
 
+/** Common practice appends a +/- qualifier (D5+, D5-): normalize onto the base grade (issue #297) */
+const stripSuffix = (grade: string) => grade.replace(/[+-]$/, "");
+
 export const dryTooling: Scale<"DryTooling"> = {
   id: "DryTooling",
   name: "Dry Tooling",
@@ -23,7 +26,7 @@ export const dryTooling: Scale<"DryTooling"> = {
   gradeMapping,
   numberToGradeTable: buildReverseTable(gradeMapping),
   alternateNames,
-  normalize: (grade) => normalizer(grade.trim().toUpperCase()),
+  normalize: (grade) => normalizer(stripSuffix(grade.trim().toUpperCase())),
   usedIn: "Alpine ice/mixed climbing regions (Alps, Rockies, etc.)",
   flags: "🇨🇦🇫🇷",
   // Guessed OSM tag naming convention — no established climbing:grade:* key exists for this

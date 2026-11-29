@@ -14,6 +14,9 @@ for (let n = 1; n < 13; n++) {
 
 const normalizer = normalizeFromGradeMappings(gradeMapping, alternateNames);
 
+/** Common practice appends a +/- qualifier (WI5+, WI5-): normalize onto the base grade (issue #297) */
+const stripSuffix = (grade: string) => grade.replace(/[+-]$/, "");
+
 export const wi: Scale<"WI"> = {
   id: "WI",
   name: "World Ice",
@@ -22,7 +25,7 @@ export const wi: Scale<"WI"> = {
   gradeMapping,
   numberToGradeTable: buildReverseTable(gradeMapping),
   alternateNames,
-  normalize: (grade) => normalizer(grade.trim().toUpperCase()),
+  normalize: (grade) => normalizer(stripSuffix(grade.trim().toUpperCase())),
   flags: "🇨🇦",
   osmTagName: "wi",
   usageCount: 0,
