@@ -25,7 +25,7 @@
   /** The tick currently expanded into the edit form: exactly one at a time (issue #282) */
   let expandedId = $state<string>();
   /** Edit fields of the expanded tick, reset whenever the expansion changes */
-  let style = $state<TickStyle | undefined>(undefined);
+  let style = $state<TickStyle | "">("");
   let comment = $state("");
 
   const ref = $derived({ type: feature.type, id: feature.id });
@@ -40,14 +40,15 @@
     if (!entry) return;
     error = undefined;
     comment = entry.comment ?? "";
-    style = entry.sendStyle ?? (entry.attemptStyle as TickStyle | undefined);
+    // Empty string shows the "Style..." placeholder instead of an empty dropdown (issue #293)
+    style = entry.sendStyle ?? (entry.attemptStyle as TickStyle | undefined) ?? "";
   });
 
   function expand(entry: LocalTickEntry) {
     expandedId = entry.localId;
     error = undefined;
     comment = entry.comment ?? "";
-    style = entry.sendStyle ?? (entry.attemptStyle as TickStyle | undefined);
+    style = entry.sendStyle ?? (entry.attemptStyle as TickStyle | undefined) ?? "";
   }
 
   async function onTriggerClick() {
