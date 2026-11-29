@@ -53,7 +53,7 @@
     <span class="flex items-baseline gap-1 text-muted-foreground" title={isBoulder ? "Boulder height" : "Route length"}>
       <EditableTextarea
         singleLine
-        class={cn(invalid && "text-destructive")}
+        class={cn("cursor-pointer px-1 -mx-1 focus:cursor-text", invalid && "text-destructive")}
         value={inputValue}
         placeholder={isBoulder ? "Height" : "Length"}
         oninput={(event) => {

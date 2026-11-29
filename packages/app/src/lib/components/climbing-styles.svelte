@@ -78,7 +78,7 @@
   <Popover.Root>
     <Popover.Trigger
       class={cn(
-        "cursor-pointer rounded-sm text-sm hover:bg-accent focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-ring",
+        "cursor-pointer rounded-sm bg-muted px-1.5 py-0.5 text-sm hover:bg-accent focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-ring",
         styles.length === 0 && "text-muted-foreground",
       )}
       aria-label="Climbing style"
