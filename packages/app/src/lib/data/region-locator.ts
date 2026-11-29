@@ -139,6 +139,8 @@ export async function collectRegionParentOptions(appState: AppState, regionSlug:
     );
     for (const [childSlug, child] of entries) {
       if (visited.has(childSlug)) continue;
+      // Ways are not possible parents: areas should normally be nodes or relations (issue #287)
+      if (child.feature.type === "way") continue;
       if (featureToType(child.feature) !== "area") continue;
       visited.add(childSlug);
       options.push({
