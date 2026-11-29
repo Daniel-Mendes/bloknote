@@ -85,38 +85,6 @@
   /** Set by the LocationMap instance, which has access to the sidebar selection context */
   let clearSidebarSelection: (() => void) | undefined;
 
-  // -------------------------------------------------------------------------------------------
-  // Bottom-left info box of the selected element (issue #196)
-  // -------------------------------------------------------------------------------------------
-
-  let infoBoxSlug = $state("");
-  let infoBoxProps = $state<MapElementFeature["properties"] | undefined>();
-  /** Full OSM feature of the selected element, for the description and the tick button */
-  let infoBoxOsmFeature = $state<OsmFeature | undefined>();
-  /** Slug selected by a map click, highlighted with the selection rings like the sidebar selection */
-  let mapSelectedSlug = "";
-
-  function showInfoBox(props: MapElementFeature["properties"]) {
-    infoBoxProps = { ...props };
-    infoBoxSlug = props.slug;
-    const cleanSlug = props.slug.replace(/^world\//, "");
-    mapSelectedSlug = cleanSlug;
-    if (shared?.map) applyHighlightFilters(shared.map, activeHighlightSlug);
-    // Fetch the full feature for the description and the tick button
-    void dataClient.getNode(cleanSlug).then((data) => {
-      if (infoBoxSlug !== props.slug || !data || data.type === "geographic") return;
-      infoBoxOsmFeature = data as OsmFeature;
-    });
-  }
-
-  function hideInfoBox() {
-    infoBoxProps = undefined;
-    infoBoxOsmFeature = undefined;
-    infoBoxSlug = "";
-    mapSelectedSlug = "";
-    if (shared?.map) applyHighlightFilters(shared.map, activeHighlightSlug);
-  }
-
   function setSharedColorMode(mode: "grade" | "type" | "both") {
     sharedColorMode = mode;
     if (shared?.map) applyColorMode(shared.map, mode);
@@ -510,7 +478,6 @@
     const companion = companionLookup[cleanSlug] ?? companionLookup[slug] ?? "";
     const slugLiterals = [slug, cleanSlug, `world/${cleanSlug}`];
     if (companion) slugLiterals.push(companion);
-    if (mapSelectedSlug) slugLiterals.push(mapSelectedSlug);
     const selectionLiterals = activeSelectionSlugs.flatMap((s) => {
       const parts = [s, companionLookup[s]];
       return parts.filter((p): p is string => !!p);
@@ -880,10 +847,6 @@
         "sectors-contour",
       ];
 
-      // Touch devices have no comfortable double-click: a single tap opens the element page
-      // directly instead of selecting it first (issue #275)
-      const touch = window.matchMedia?.("(pointer: coarse)").matches ?? false;
-
       map.on("mousemove", (e) => {
         if (activePlacementMode) {
           map.getCanvas().style.cursor = "crosshair";
@@ -962,36 +925,9 @@
         if (activeSelectionSlugs.length > 0) clearSidebarSelection?.();
         const features = map.queryRenderedFeatures(e.point, { layers: interactiveLayers });
         const feature = features.find((f) => !f.properties?.dimmed);
-        if (!feature) {
-          // Clicking empty map also closes the bottom-left info box (issue #196)
-          hideInfoBox();
-          return;
-        }
-
-        if (touch) {
-          // A single tap opens the overview page right away: selecting first then navigating with
-          // a second tap or a double-click is too awkward on a phone (issue #275)
-          const href = feature.properties?.href;
-          if (href) goto(href);
-          return;
-        }
-        if (feature.geometry.type === "Point") {
-          const [lon, lat] = feature.geometry.coordinates as [number, number];
-          setMarkerPosition({ lon, lat });
-        }
-
-        // A plain click selects the element: it is highlighted and shown in the bottom-left info
-        // box. Double-clicking opens the overview page instead (issue #196).
-        showInfoBox(feature.properties as MapElementFeature["properties"]);
-      });
-
-      // Double-clicking an element opens its overview page without zooming the map (issue #196)
-      map.on("dblclick", (e) => {
-        if (activePlacementMode || suppressNextClick) return;
-        const features = map.queryRenderedFeatures(e.point, { layers: interactiveLayers });
-        const feature = features.find((f) => !f.properties?.dimmed);
         if (!feature) return;
-        e.preventDefault();
+
+        // A single click on an element opens its overview page right away (issue #291)
         const href = feature.properties?.href;
         if (href) goto(href);
       });
@@ -1029,10 +965,9 @@
 </script>
 
 <script lang="ts">
-  import { onMount, untrack } from "svelte";
+  import { onMount } from "svelte";
   import type { GeographicFolderElement } from "@bloknote/climbing-data-gen";
   import { getSidebarSelection } from "./shell/sidebar/selection.svelte";
-  import MapInfoBox from "./map-info-box.svelte";
 
   let {
     currentSlug = "",
@@ -1085,9 +1020,6 @@
       localDb.status === "downloading" ||
       (localDb.status === "ready" && !allElementsLoaded),
   );
-
-  /** Height of the map host, to decide whether the info box has room to show (issue #196) */
-  let hostHeight = $state(0);
 
   const selection = getSidebarSelection();
 
@@ -1244,7 +1176,6 @@
     const ro = new ResizeObserver(() => {
       if (attached && host.clientWidth > 0 && host.clientHeight > 0) {
         map.resize();
-        hostHeight = host.clientHeight;
       }
     });
     ro.observe(host);
@@ -1268,17 +1199,6 @@
   $effect(() => {
     if (currentSlug && currentFeature && currentFeature.type !== "geographic" && shared?.map) {
       updateOrAddElement(shared.map, currentSlug, currentFeature as OsmFeature, fallbackCoordinates);
-    }
-  });
-
-  // The currently open page is also a selection: mirror it in the bottom-left info box (issue #196)
-  $effect(() => {
-    untrack(() => fallbackCoordinates);
-    if (currentSlug && currentFeature && currentFeature.type !== "geographic") {
-      const element = featureToMapElement(currentSlug, currentFeature as OsmFeature);
-      if (element) showInfoBox(element.properties);
-    } else if (!currentSlug) {
-      hideInfoBox();
     }
   });
 
@@ -1456,16 +1376,6 @@
           <span class="text-xs text-muted-foreground">Loading climbing data...</span>
         {/if}
       </div>
-    {/if}
-
-    {#if infoBoxProps && hostHeight >= 380}
-      <!-- Bottom-left info box of the selected element (issue #196) -->
-      <MapInfoBox
-        properties={infoBoxProps}
-        feature={infoBoxOsmFeature}
-        onclose={hideInfoBox}
-        class="absolute bottom-10 left-2 z-10 max-h-[45%] max-w-[calc(100%-1rem)]"
-      />
     {/if}
   </div>
 </div>

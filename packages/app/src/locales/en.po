@@ -14895,13 +14895,11 @@ msgstr "Feature"
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
-#: src/lib/components/location-map.svelte
 msgid "Point"
 msgstr "Point"
 
 #: src/lib/components/diagnostics-panel.svelte
 #: src/lib/components/location-map.svelte
-#: src/lib/components/map-info-box.svelte
 #: src/lib/components/pulse-panel.svelte
 #: src/routes/explore/+page.svelte
 #: src/routes/print/+page.svelte
@@ -14912,7 +14910,6 @@ msgstr "Point"
 msgid "Unnamed"
 msgstr "Unnamed"
 
-#: src/lib/components/map-info-box.svelte
 #: src/routes/grade-comparison/+layout.svelte
 msgid "Route"
 msgstr "Route"
@@ -15620,7 +15617,6 @@ msgstr "Drag the marker on the map to move the route."
 msgid "Both"
 msgstr "Both"
 
-#: src/lib/components/map-info-box.svelte
 #: src/lib/components/map-legend.svelte
 #: src/lib/components/map-legend.svelte
 #: src/routes/settings/logbook/ticks-list.svelte
@@ -15644,7 +15640,6 @@ msgstr "Grade (fill)"
 msgid "Type (stroke)"
 msgstr "Type (stroke)"
 
-#: src/lib/components/map-info-box.svelte
 #: src/lib/components/map-legend.svelte
 msgid "Gym"
 msgstr "Gym"
@@ -16697,12 +16692,10 @@ msgid "Length"
 msgstr "Length"
 
 #: src/lib/components/editable/editable-description.svelte
-#: src/lib/components/map-info-box.svelte
 msgid "Description"
 msgstr "Description"
 
 #: src/lib/components/editable/editable-name.svelte
-#: src/lib/components/map-info-box.svelte
 #: src/routes/settings/logbook/ticks-list.svelte
 msgid "Name"
 msgstr "Name"
@@ -17953,7 +17946,6 @@ msgid "Report an issue"
 msgstr "Report an issue"
 
 #: src/lib/components/error-dialog.svelte
-#: src/lib/components/map-info-box.svelte
 #: src/routes/settings/about-dialog.svelte
 msgid "Close"
 msgstr "Close"
@@ -18133,42 +18125,32 @@ msgstr "Log in to keep your ticks, bookmarks, and comments in your own ATProto r
 msgid "<0/> Add tick"
 msgstr "<0/> Add tick"
 
-#: src/lib/components/map-info-box.svelte
-msgid "Tick button"
-msgstr "Tick button"
+#~ msgid "Tick button"
+#~ msgstr "Tick button"
 
-#. 0: ROUTE_STYLE_LABELS[properties.routeStyle ?? "unknown"] ?? "Route"
-#: src/lib/components/map-info-box.svelte
-msgid "{0} route"
-msgstr "{0} route"
+#~ msgid "{0} route"
+#~ msgstr "{0} route"
 
-#: src/lib/components/map-info-box.svelte
-msgid "Cliff"
-msgstr "Cliff"
+#~ msgid "Cliff"
+#~ msgstr "Cliff"
 
-#: src/lib/components/map-info-box.svelte
-msgid "Sector"
-msgstr "Sector"
+#~ msgid "Sector"
+#~ msgstr "Sector"
 
-#: src/lib/components/map-info-box.svelte
-msgid "Area / Crag"
-msgstr "Area / Crag"
+#~ msgid "Area / Crag"
+#~ msgstr "Area / Crag"
 
-#: src/lib/components/map-info-box.svelte
-msgid "Selected element information"
-msgstr "Selected element information"
+#~ msgid "Selected element information"
+#~ msgstr "Selected element information"
 
-#: src/lib/components/map-info-box.svelte
-msgid "Choose what the box shows"
-msgstr "Choose what the box shows"
+#~ msgid "Choose what the box shows"
+#~ msgstr "Choose what the box shows"
 
-#: src/lib/components/map-info-box.svelte
-msgid "Edit the box contents"
-msgstr "Edit the box contents"
+#~ msgid "Edit the box contents"
+#~ msgstr "Edit the box contents"
 
-#: src/lib/components/map-info-box.svelte
-msgid "Close the information box"
-msgstr "Close the information box"
+#~ msgid "Close the information box"
+#~ msgstr "Close the information box"
 
 #: src/lib/components/shell/sidebar/sidebar-bulk-dialogs.svelte
 msgid "50 m"
