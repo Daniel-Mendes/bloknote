@@ -99,4 +99,4 @@
 
 <CommonsTopo {feature} featureSlug={slug} />
 
-<RouteLogbook {feature} allowTicks />
+<RouteLogbook {feature} />
