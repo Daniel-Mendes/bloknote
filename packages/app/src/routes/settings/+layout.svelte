@@ -9,7 +9,6 @@
   import * as Tabs from "#components/ui/tabs/index.js";
   import SettingsProvider from "#lib/components/shell/providers/settings-provider.svelte";
   import OsmChanges from "#lib/components/shell/osm-changes.svelte";
-  import UndoControls from "#lib/components/shell/undo-controls.svelte";
   import { AppDataTree } from "#lib/data/app-data-tree.svelte.js";
   import { AppState, setAppState } from "#lib/data/app-state.js";
   import { pageTitle } from "#lib/page-title.js";
@@ -101,7 +100,6 @@
           <a href={resolve("/docs")} class="text-sm text-muted-foreground transition-colors hover:text-foreground">
             Docs
           </a>
-          <UndoControls />
           {#if hasPreviousPage}
             <Button variant="ghost" onclick={goBack}>
               <span class="icon-[lucide--arrow-left] shrink-0 size-4"></span>
