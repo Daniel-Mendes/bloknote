@@ -16167,13 +16167,11 @@ msgstr "Begehungen hinzufügen"
 msgid "Log a tick for {0} selected items."
 msgstr "Eine Begehung für {0} ausgewählte Elemente loggen."
 
-#: src/lib/components/route-logbook.svelte
 #: src/lib/components/shell/sidebar/sidebar-bulk-dialogs.svelte
 #: src/lib/components/tick-button.svelte
 msgid "Ascent style"
 msgstr "Begehungsstil"
 
-#: src/lib/components/route-logbook.svelte
 #: src/lib/components/shell/sidebar/sidebar-bulk-dialogs.svelte
 #: src/lib/components/tick-button.svelte
 #: src/routes/settings/logbook/ticks-list.svelte
@@ -16181,7 +16179,6 @@ msgstr "Begehungsstil"
 msgid "Onsight"
 msgstr "Onsight"
 
-#: src/lib/components/route-logbook.svelte
 #: src/lib/components/shell/sidebar/sidebar-bulk-dialogs.svelte
 #: src/lib/components/tick-button.svelte
 #: src/routes/settings/logbook/ticks-list.svelte
@@ -16189,7 +16186,6 @@ msgstr "Onsight"
 msgid "Flash"
 msgstr "Flash"
 
-#: src/lib/components/route-logbook.svelte
 #: src/lib/components/shell/sidebar/sidebar-bulk-dialogs.svelte
 #: src/lib/components/tick-button.svelte
 #: src/routes/settings/logbook/ticks-list.svelte
@@ -16197,7 +16193,6 @@ msgstr "Flash"
 msgid "Redpoint"
 msgstr "Redpoint"
 
-#: src/lib/components/route-logbook.svelte
 #: src/lib/components/shell/sidebar/sidebar-bulk-dialogs.svelte
 #: src/lib/components/tick-button.svelte
 #: src/routes/settings/logbook/ticks-list.svelte
@@ -16392,7 +16387,6 @@ msgstr "Lokale Bewertungsskalen: <0/> (Routen) · <1/> (Boulder)"
 msgid "Bloknote home"
 msgstr "Bloknote-Startseite"
 
-#: src/lib/components/route-logbook.svelte
 #: src/lib/components/tick-button.svelte
 #: src/lib/components/tick-button.svelte
 msgid "Could not log tick"
@@ -16402,26 +16396,21 @@ msgstr "Begehung konnte nicht geloggt werden"
 msgid "Could not post comment"
 msgstr "Kommentar konnte nicht gesendet werden"
 
-#: src/lib/components/route-logbook.svelte
-msgid "Logbook and comments"
-msgstr "Logbuch und Kommentare"
+#~ msgid "Logbook and comments"
+#~ msgstr "Logbuch und Kommentare"
 
-#: src/lib/components/route-logbook.svelte
-msgid "Connect Atmosphere to log ticks & comments"
-msgstr "Verbinde Atmosphere, um Begehungen & Kommentare zu loggen"
+#~ msgid "Connect Atmosphere to log ticks & comments"
+#~ msgstr "Verbinde Atmosphere, um Begehungen & Kommentare zu loggen"
 
-#: src/lib/components/route-logbook.svelte
-msgid "Activity & Comments"
-msgstr "Aktivität & Kommentare"
+#~ msgid "Activity & Comments"
+#~ msgstr "Aktivität & Kommentare"
 
-#: src/lib/components/route-logbook.svelte
 #: src/lib/components/tick-button.svelte
 msgid "Ascent note (optional)"
 msgstr "Notiz zur Begehung (optional)"
 
-#: src/lib/components/route-logbook.svelte
-msgid "<0/> Log tick"
-msgstr "<0/> Begehung loggen"
+#~ msgid "<0/> Log tick"
+#~ msgstr "<0/> Begehung loggen"
 
 #: src/lib/components/route-logbook.svelte
 msgid "Rating:"
@@ -16436,9 +16425,7 @@ msgid "<0/> Post comment"
 msgstr "<0/> Kommentar senden"
 
 #. 0: routeTicks.length
-#. 0: routeTicks.length
 #. 0: filteredTicks.length
-#: src/lib/components/route-logbook.svelte
 #: src/lib/components/tick-button.svelte
 #: src/routes/settings/logbook/ticks-list.svelte
 msgid "Your ticks ({0})"
@@ -16814,9 +16801,8 @@ msgstr ""
 #~ msgid "Bookmark"
 #~ msgstr ""
 
-#: src/lib/components/route-logbook.svelte
-msgid "Ticks, comments and bookmarks are currently private: only you can see them. Follow <0>issue #172</0> for shared, live comments across apps."
-msgstr ""
+#~ msgid "Ticks, comments and bookmarks are currently private: only you can see them. Follow <0>issue #172</0> for shared, live comments across apps."
+#~ msgstr ""
 
 #~ msgid "Remove bookmark"
 #~ msgstr ""
@@ -17103,7 +17089,6 @@ msgstr ""
 msgid "<0/> Navigate..."
 msgstr ""
 
-#: src/lib/components/route-logbook.svelte
 #: src/lib/components/tick-button.svelte
 #: src/lib/components/tick-button.svelte
 msgid "Could not delete tick"
@@ -17122,8 +17107,6 @@ msgstr "Bewertung konnte nicht gelöscht werden"
 msgid "Remove your rating"
 msgstr "Bewertung entfernen"
 
-#: src/lib/components/route-logbook.svelte
-#: src/lib/components/route-logbook.svelte
 #: src/lib/components/tick-button.svelte
 #: src/lib/components/tick-button.svelte
 #: src/routes/settings/logbook/ticks-list.svelte
@@ -17578,14 +17561,12 @@ msgstr ""
 msgid "Clear the active search"
 msgstr ""
 
-#: src/lib/components/route-logbook.svelte
 #: src/lib/components/shell/sidebar/sidebar-bulk-dialogs.svelte
 #: src/lib/components/tick-button.svelte
 #: src/routes/settings/logbook/ticks-list.svelte
 msgid "Send"
 msgstr ""
 
-#: src/lib/components/route-logbook.svelte
 #: src/lib/components/shell/sidebar/sidebar-bulk-dialogs.svelte
 #: src/lib/components/tick-button.svelte
 #: src/routes/settings/logbook/ticks-list.svelte
@@ -17593,7 +17574,6 @@ msgstr ""
 msgid "Pinkpoint"
 msgstr ""
 
-#: src/lib/components/route-logbook.svelte
 #: src/lib/components/shell/sidebar/sidebar-bulk-dialogs.svelte
 #: src/lib/components/tick-button.svelte
 #: src/routes/settings/logbook/ticks-list.svelte
@@ -17601,7 +17581,6 @@ msgstr ""
 msgid "Hangdog"
 msgstr ""
 
-#: src/lib/components/route-logbook.svelte
 #: src/lib/components/shell/sidebar/sidebar-bulk-dialogs.svelte
 #: src/lib/components/tick-button.svelte
 #: src/routes/settings/logbook/ticks-list.svelte
@@ -17609,9 +17588,8 @@ msgstr ""
 msgid "Bailed"
 msgstr ""
 
-#: src/lib/components/route-logbook.svelte
-msgid "Number of hangs"
-msgstr ""
+#~ msgid "Number of hangs"
+#~ msgstr ""
 
 #: src/routes/docs/+page.svelte
 msgid "<0/> — Personal ascent or attempt record (send: <1/>, <2/>, <3/>, <4/>; attempt: <5/> with hang count or <6/>; optional qualifiers, timestamp, and notes)."
@@ -18582,6 +18560,22 @@ msgstr ""
 
 #: src/lib/components/sector-stats.svelte
 msgid "One plot per style"
+msgstr ""
+
+#: src/lib/components/route-logbook.svelte
+msgid "Comments and rating"
+msgstr ""
+
+#: src/lib/components/route-logbook.svelte
+msgid "Connect Atmosphere to comment & rate"
+msgstr ""
+
+#: src/lib/components/route-logbook.svelte
+msgid "Comments & Rating"
+msgstr ""
+
+#: src/lib/components/route-logbook.svelte
+msgid "Comments and bookmarks are currently private: only you can see them. Follow <0>issue #172</0> for shared, live comments across apps."
 msgstr ""
 
 #: src/routes/+page.svelte
