@@ -18,6 +18,7 @@
         "@bloknote/holy-grade": "workspace:*",
         "@bloknote/osm-climbing": "workspace:*",
         "@friendofsvelte/state": "catalog:",
+        "@maptoolkit/maplibre-logo-control": "^1.1.2",
         "@sqlite.org/sqlite-wasm": "catalog:",
         "d3-scale": "catalog:",
         "layerchart": "catalog:",
@@ -348,6 +349,8 @@
     "@maplibre/mlt": ["@maplibre/mlt@1.3.0", "", { "dependencies": { "@mapbox/point-geometry": "^1.1.0" } }, "sha512-7M2O7ABM80Oi8XPkfkrjKB8mOBIxGoVgkA52Mu4RMWoBvvMdagQ522+WxVYujZsMpqIr3BpzrTbXrm4k8lCzCQ=="],
 
     "@maplibre/vt-pbf": ["@maplibre/vt-pbf@4.3.3", "", { "dependencies": { "@mapbox/point-geometry": "^1.1.0", "@types/geojson": "^7946.0.16", "pbf": "^5.1.2" } }, "sha512-dEe5XUd64RQbxNxy2OzIkJnwNDWjVmSXjCd0A7zLirm7QJ/WWbmtDFIkfsiM4yt1cplqzG6oSivRYeWx1SM1yg=="],
+
+    "@maptoolkit/maplibre-logo-control": ["@maptoolkit/maplibre-logo-control@1.1.2", "", { "peerDependencies": { "maplibre-gl": ">=6.0.0" } }, "sha512-CbF+v3+xen5LMGfJzi8OJAtbU2PZjguWmWpGENaVAFObOixXUGSCuativLI13r4pV4Ly6cX6nRbz160RlJoc1w=="],
 
     "@modelcontextprotocol/client": ["@modelcontextprotocol/client@2.4.0", "", { "dependencies": { "@modelcontextprotocol/core": "2.4.0", "cross-spawn": "^7.0.5", "eventsource": "^3.0.2", "eventsource-parser": "^3.0.8", "jose": "^6.1.3", "pkce-challenge": "^5.0.0", "zod": "^4.2.0" } }, "sha512-LgrD2OphHuG12vfKFKz6SOnq7bKHQmhGJIAYdD+MZBn2npHEyry6uD8zvktodtl5CQM85MO0anUyD9JwmUmxww=="],
 

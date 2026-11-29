@@ -22,6 +22,7 @@
     "@bloknote/holy-grade": "workspace:*",
     "@bloknote/osm-climbing": "workspace:*",
     "@friendofsvelte/state": "catalog:",
+    "@maptoolkit/maplibre-logo-control": "^1.1.2",
     "@sqlite.org/sqlite-wasm": "catalog:",
     "d3-scale": "catalog:",
     "layerchart": "catalog:",

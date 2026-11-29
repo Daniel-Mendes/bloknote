@@ -9,7 +9,12 @@ import type { Map as MapLibreMap } from "maplibre-gl";
 
 import { getParentSlug } from "#lib/helpers/slug.js";
 
-export const VECTOR_STYLE = "https://tiles.openfreemap.org/styles/liberty";
+/**
+ * Default basemap: the Maptoolkit hiking style (issue #290), which highlights trails, terrain
+ * and relief useful around climbing areas. Maptoolkit's terms require its credit to stay fully
+ * visible (attribution control not compact) and its logo on every map (LogoControl below).
+ */
+export const VECTOR_STYLE = "https://styles.maptoolkit.org/hiking.json";
 
 /**
  * Cliffs (issue #55) are only downloaded and drawn when the user zooms deep into the region of
