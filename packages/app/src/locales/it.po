@@ -14760,6 +14760,7 @@ msgstr "Wallis e Futuna"
 
 #: src/routes/+page.svelte
 #: src/routes/+page.svelte
+#: src/routes/+page.svelte
 #: src/routes/docs/+page.svelte
 #: src/routes/settings/+layout.svelte
 msgid "Bloknote"
@@ -15418,6 +15419,7 @@ msgstr "Grado max."
 #~ msgid "French"
 #~ msgstr "Francese"
 
+#: src/routes/+page.svelte
 #: src/routes/settings/+page.svelte
 #: src/routes/settings/+page.svelte
 msgid "Language"
@@ -18332,6 +18334,7 @@ msgid "Everything comes from OpenStreetMap: fix errors, mistagging and missing r
 msgstr ""
 
 #: src/routes/+page.svelte
+#: src/routes/+page.svelte
 msgid "Open data, shared"
 msgstr ""
 
@@ -18395,21 +18398,17 @@ msgstr ""
 msgid "The whole project is developed in the open on GitHub."
 msgstr ""
 
-#: src/routes/+page.svelte
-msgid "Fontainebleau · Cul de Chien"
-msgstr ""
+#~ msgid "Fontainebleau · Cul de Chien"
+#~ msgstr ""
 
-#: src/routes/+page.svelte
-msgid "Fontainebleau · Bas Cuvier"
-msgstr ""
+#~ msgid "Fontainebleau · Bas Cuvier"
+#~ msgstr ""
 
-#: src/routes/+page.svelte
-msgid "Fontainebleau · Dame Jouanne"
-msgstr ""
+#~ msgid "Fontainebleau · Dame Jouanne"
+#~ msgstr ""
 
-#: src/routes/+page.svelte
-msgid "Buoux"
-msgstr ""
+#~ msgid "Buoux"
+#~ msgstr ""
 
 #: src/routes/+page.svelte
 msgid "Explore climbing routes and areas by region. Open data, offline, no tracking."
@@ -18575,4 +18574,36 @@ msgstr ""
 
 #: src/routes/settings/logbook/ticks-list.svelte
 msgid "No ticks match the active filter."
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "El Chorro · Málaga"
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "Sokoliki · Rudawy Janowickie"
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "Ulassai · Sardinia"
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "Geyikbayırı · Antalya"
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "Rumney · New Hampshire"
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "Wadi Gnai · Egypt"
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "The data is linked back to OSM and Wikimedia Commons, so <0>other</0> <1>apps</1> can reuse everything."
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "GitHub"
 msgstr ""

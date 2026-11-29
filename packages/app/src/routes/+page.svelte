@@ -2,9 +2,13 @@
   import { resolve } from "$app/paths";
   import BloknoteLogo from "#components/bloknote-logo.svelte";
   import { Button } from "#components/ui/button/index.js";
+  import { Select } from "#components/ui/select/index.js";
+  import { i18n, locales, localeNames, setLocale } from "#lib/i18n.svelte.js";
   import { pageTitle } from "#lib/page-title.js";
 
-  const features = [
+  const GITHUB = "https://github.com/ecstrema/bloknote";
+
+  const features: { icon: string; title: string; text: string; href?: string }[] = [
     {
       icon: "icon-[lucide--zap]",
       title: "Fast everywhere",
@@ -59,14 +63,18 @@
       icon: "icon-[lucide--github]",
       title: "Open source",
       text: "The whole project is developed in the open on GitHub.",
+      href: GITHUB,
     },
   ];
 
+  /** Well mapped areas: many graded routes and images, spread over the continents (issue #289) */
   const places = [
-    { name: "Fontainebleau · Cul de Chien", slug: "europe/france/ile-de-france/seine-et-marne/cul-de-chien" },
-    { name: "Fontainebleau · Bas Cuvier", slug: "europe/france/ile-de-france/seine-et-marne/bas-cuvier" },
-    { name: "Fontainebleau · Dame Jouanne", slug: "europe/france/ile-de-france/seine-et-marne/dame-jouanne" },
-    { name: "Buoux", slug: "europe/france/provence-alpes-cote-dazur/vaucluse/escalade-buoux" },
+    { name: "El Chorro · Málaga", slug: "europe/spain/andalucia/malaga/el-chorro" },
+    { name: "Sokoliki · Rudawy Janowickie", slug: "europe/poland/dolnoslaskie/sokoliki" },
+    { name: "Ulassai · Sardinia", slug: "europe/italy/sardegna/ogliastra/ulassai" },
+    { name: "Geyikbayırı · Antalya", slug: "asia/turkey/antalya/geyikbayr" },
+    { name: "Rumney · New Hampshire", slug: "americas/north/united-states/new-hampshire/rumney" },
+    { name: "Wadi Gnai · Egypt", slug: "africa/egypt/south-sinai/wadi-gnai" },
   ];
 </script>
 
@@ -116,9 +124,34 @@
           <li class="flex flex-col gap-1">
             <span class="flex items-center gap-2 text-sm font-medium">
               <span aria-hidden="true" class={`${feature.icon} size-4 shrink-0 text-primary`}></span>
-              {feature.title}
+              {#if feature.href}
+                <a href={feature.href} target="_blank" rel="noreferrer" class="underline-offset-2 hover:underline">
+                  {feature.title}
+                </a>
+              {:else}
+                {feature.title}
+              {/if}
             </span>
-            <p class="text-sm text-muted-foreground">{feature.text}</p>
+            {#if feature.title === "Open data, shared"}
+              <p class="text-sm text-muted-foreground">
+                The data is linked back to OSM and Wikimedia Commons, so
+                <a
+                  href="https://openclimbing.org"
+                  target="_blank"
+                  rel="noreferrer"
+                  class="underline underline-offset-2 hover:text-foreground">other</a
+                >
+                <a
+                  href="https://github.com/xyz-relativity/ClimbTheWorld-Android"
+                  target="_blank"
+                  rel="noreferrer"
+                  class="underline underline-offset-2 hover:text-foreground">apps</a
+                >
+                can reuse everything.
+              </p>
+            {:else}
+              <p class="text-sm text-muted-foreground">{feature.text}</p>
+            {/if}
           </li>
         {/each}
       </ul>
@@ -191,5 +224,23 @@
         {/each}
       </ul>
     </section>
+
+    <footer class="mt-14 flex flex-wrap items-center justify-between gap-3 border-t pt-6 text-sm text-muted-foreground">
+      <div class="flex items-center gap-2">
+        <span>Bloknote</span>
+        <span aria-hidden="true">·</span>
+        <a href={GITHUB} target="_blank" rel="noreferrer" class="underline underline-offset-2 hover:text-foreground">
+          GitHub
+        </a>
+      </div>
+      <Select
+        aria-label="Language"
+        bind:value={() => i18n.locale, (locale) => void setLocale(locale)}
+      >
+        {#each locales as locale (locale)}
+          <option value={locale}>{localeNames[locale]}</option>
+        {/each}
+      </Select>
+    </footer>
   </main>
 </div>

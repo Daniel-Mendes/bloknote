@@ -14760,6 +14760,7 @@ msgstr "Wallis & Futuna"
 
 #: src/routes/+page.svelte
 #: src/routes/+page.svelte
+#: src/routes/+page.svelte
 #: src/routes/docs/+page.svelte
 #: src/routes/settings/+layout.svelte
 msgid "Bloknote"
@@ -15418,6 +15419,7 @@ msgstr "Max grade"
 #~ msgid "French"
 #~ msgstr "French"
 
+#: src/routes/+page.svelte
 #: src/routes/settings/+page.svelte
 #: src/routes/settings/+page.svelte
 msgid "Language"
@@ -18329,6 +18331,7 @@ msgid "Everything comes from OpenStreetMap: fix errors, mistagging and missing r
 msgstr "Everything comes from OpenStreetMap: fix errors, mistagging and missing routes directly on the page."
 
 #: src/routes/+page.svelte
+#: src/routes/+page.svelte
 msgid "Open data, shared"
 msgstr "Open data, shared"
 
@@ -18392,21 +18395,17 @@ msgstr "Open source"
 msgid "The whole project is developed in the open on GitHub."
 msgstr "The whole project is developed in the open on GitHub."
 
-#: src/routes/+page.svelte
-msgid "Fontainebleau · Cul de Chien"
-msgstr "Fontainebleau · Cul de Chien"
+#~ msgid "Fontainebleau · Cul de Chien"
+#~ msgstr "Fontainebleau · Cul de Chien"
 
-#: src/routes/+page.svelte
-msgid "Fontainebleau · Bas Cuvier"
-msgstr "Fontainebleau · Bas Cuvier"
+#~ msgid "Fontainebleau · Bas Cuvier"
+#~ msgstr "Fontainebleau · Bas Cuvier"
 
-#: src/routes/+page.svelte
-msgid "Fontainebleau · Dame Jouanne"
-msgstr "Fontainebleau · Dame Jouanne"
+#~ msgid "Fontainebleau · Dame Jouanne"
+#~ msgstr "Fontainebleau · Dame Jouanne"
 
-#: src/routes/+page.svelte
-msgid "Buoux"
-msgstr "Buoux"
+#~ msgid "Buoux"
+#~ msgstr "Buoux"
 
 #: src/routes/+page.svelte
 msgid "Explore climbing routes and areas by region. Open data, offline, no tracking."
@@ -18573,3 +18572,35 @@ msgstr "Clear filters"
 #: src/routes/settings/logbook/ticks-list.svelte
 msgid "No ticks match the active filter."
 msgstr "No ticks match the active filter."
+
+#: src/routes/+page.svelte
+msgid "El Chorro · Málaga"
+msgstr "El Chorro · Málaga"
+
+#: src/routes/+page.svelte
+msgid "Sokoliki · Rudawy Janowickie"
+msgstr "Sokoliki · Rudawy Janowickie"
+
+#: src/routes/+page.svelte
+msgid "Ulassai · Sardinia"
+msgstr "Ulassai · Sardinia"
+
+#: src/routes/+page.svelte
+msgid "Geyikbayırı · Antalya"
+msgstr "Geyikbayırı · Antalya"
+
+#: src/routes/+page.svelte
+msgid "Rumney · New Hampshire"
+msgstr "Rumney · New Hampshire"
+
+#: src/routes/+page.svelte
+msgid "Wadi Gnai · Egypt"
+msgstr "Wadi Gnai · Egypt"
+
+#: src/routes/+page.svelte
+msgid "The data is linked back to OSM and Wikimedia Commons, so <0>other</0> <1>apps</1> can reuse everything."
+msgstr "The data is linked back to OSM and Wikimedia Commons, so <0>other</0> <1>apps</1> can reuse everything."
+
+#: src/routes/+page.svelte
+msgid "GitHub"
+msgstr "GitHub"
