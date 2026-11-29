@@ -14,6 +14,7 @@ export type StatStyleKey =
   | "sport"
   | "viaferrata"
   | "trad"
+  | "mixed"
   | "unknown"
   | "boulder"
   | "ice"
@@ -25,7 +26,8 @@ export type StatStyleKey =
 export const STAT_STYLE_LABELS: Record<StatStyleKey, string> = {
   sport: ROUTE_STYLE_LABELS.sport!,
   viaferrata: ROUTE_STYLE_LABELS.viaferrata!,
-  trad: "Trad / Mixed",
+  trad: "Trad",
+  mixed: ROUTE_STYLE_LABELS.mixed!,
   unknown: "Unknown style",
   boulder: ROUTE_STYLE_LABELS.boulder!,
   ice: ROUTE_STYLE_LABELS.ice!,
@@ -39,6 +41,7 @@ export const STAT_STYLE_COLORS: Record<StatStyleKey, string> = {
   sport: ROUTE_STYLE_COLORS.sport!,
   viaferrata: ROUTE_STYLE_COLORS.viaferrata!,
   trad: ROUTE_STYLE_COLORS.trad!,
+  mixed: ROUTE_STYLE_COLORS.mixed!,
   unknown: ROUTE_STYLE_COLORS.other!,
   boulder: ROUTE_STYLE_COLORS.boulder!,
   ice: ROUTE_STYLE_COLORS.ice!,
@@ -52,6 +55,7 @@ export const STAT_STYLE_ORDER: StatStyleKey[] = [
   "sport",
   "viaferrata",
   "trad",
+  "mixed",
   "unknown",
   "boulder",
   "ice",
@@ -63,6 +67,9 @@ export const STAT_STYLE_ORDER: StatStyleKey[] = [
 
 export function classifyClimbStyle(tags: Record<string, string> | undefined): StatStyleKey {
   if (!tags) return "unknown";
+  // Mixed (ice) routes are M-graded climbs on rock and ice: a different thing from trad rock
+  // routes, so they get their own style and are plotted with the ice ones (issue #288)
+  if (tags["climbing:mixed"] === "yes" || tags["climbing:grade:mixed"]) return "mixed";
   if (isTradRoute(tags)) return "trad";
   const extracted = extractRouteStyle(tags);
   if (extracted === "viaferrata") return "viaferrata";
@@ -141,7 +148,7 @@ function accumulateRawSectorStats(raw: RawSectorStats, feature: OsmFeature) {
   raw.styles[style] = (raw.styles[style] ?? 0) + 1;
 
   if (style === "boulder") raw.categories.boulder++;
-  else if (style === "ice") raw.categories.ice++;
+  else if (style === "ice" || style === "mixed") raw.categories.ice++;
   else if (style === "aid" || style === "dry") raw.categories.other++;
   else raw.categories.route++;
 

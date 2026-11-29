@@ -14925,7 +14925,6 @@ msgstr "Boulder"
 
 #: src/lib/components/climbing-styles.svelte
 #: src/lib/components/map-legend.svelte
-#: src/lib/components/sector-stats.svelte
 #: src/lib/components/shell/sidebar/search-dialog.svelte
 #: src/routes/grade-comparison/+layout.svelte
 msgid "Ice"
@@ -15349,7 +15348,6 @@ msgid "Load more results"
 msgstr "Load more results"
 
 #: src/lib/components/map-legend.svelte
-#: src/lib/components/sector-stats.svelte
 #: src/lib/components/shell/sidebar/search-dialog.svelte
 #: src/routes/print/+page.svelte
 msgid "Routes"
@@ -16314,13 +16312,11 @@ msgstr "{0} ungraded"
 msgid "{0} climbs"
 msgstr "{0} climbs"
 
-#: src/lib/components/sector-stats.svelte
-msgid "Single stacked distribution chart"
-msgstr "Single stacked distribution chart"
+#~ msgid "Single stacked distribution chart"
+#~ msgstr "Single stacked distribution chart"
 
-#: src/lib/components/sector-stats.svelte
-msgid "Separate grade and type charts"
-msgstr "Separate grade and type charts"
+#~ msgid "Separate grade and type charts"
+#~ msgstr "Separate grade and type charts"
 
 #: src/lib/components/sector-stats.svelte
 msgid "<0/> Stacked"
@@ -16728,9 +16724,8 @@ msgstr "Downloading"
 msgid "{0} climbing data {1}%"
 msgstr "{0} climbing data {1}%"
 
-#: src/lib/components/sector-stats.svelte
-msgid "Dry"
-msgstr "Dry"
+#~ msgid "Dry"
+#~ msgstr "Dry"
 
 #: src/routes/settings/account/accounts-tab.svelte
 msgid "Connected as <0/> · records are stored in your ATProto repository (PDS) · <1>browse your data on pds.ls</1>"
@@ -18572,6 +18567,22 @@ msgstr "Clear filters"
 #: src/routes/settings/logbook/ticks-list.svelte
 msgid "No ticks match the active filter."
 msgstr "No ticks match the active filter."
+
+#: src/lib/components/sector-stats.svelte
+msgid "Rope climbing"
+msgstr "Rope climbing"
+
+#: src/lib/components/sector-stats.svelte
+msgid "Ice & Mixed"
+msgstr "Ice & Mixed"
+
+#: src/lib/components/sector-stats.svelte
+msgid "One plot per family: rope climbing, ice and mixed, boulder, aid"
+msgstr "One plot per family: rope climbing, ice and mixed, boulder, aid"
+
+#: src/lib/components/sector-stats.svelte
+msgid "One plot per style"
+msgstr "One plot per style"
 
 #: src/routes/+page.svelte
 msgid "El Chorro · Málaga"

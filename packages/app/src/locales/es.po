@@ -14925,7 +14925,6 @@ msgstr "Bloque"
 
 #: src/lib/components/climbing-styles.svelte
 #: src/lib/components/map-legend.svelte
-#: src/lib/components/sector-stats.svelte
 #: src/lib/components/shell/sidebar/search-dialog.svelte
 #: src/routes/grade-comparison/+layout.svelte
 msgid "Ice"
@@ -15349,7 +15348,6 @@ msgid "Load more results"
 msgstr "Cargar más resultados"
 
 #: src/lib/components/map-legend.svelte
-#: src/lib/components/sector-stats.svelte
 #: src/lib/components/shell/sidebar/search-dialog.svelte
 #: src/routes/print/+page.svelte
 msgid "Routes"
@@ -16314,13 +16312,11 @@ msgstr "{0} sin grado"
 msgid "{0} climbs"
 msgstr "{0} escaladas"
 
-#: src/lib/components/sector-stats.svelte
-msgid "Single stacked distribution chart"
-msgstr "Un solo gráfico de distribución apilado"
+#~ msgid "Single stacked distribution chart"
+#~ msgstr "Un solo gráfico de distribución apilado"
 
-#: src/lib/components/sector-stats.svelte
-msgid "Separate grade and type charts"
-msgstr "Gráficos separados de grado y tipo"
+#~ msgid "Separate grade and type charts"
+#~ msgstr "Gráficos separados de grado y tipo"
 
 #: src/lib/components/sector-stats.svelte
 msgid "<0/> Stacked"
@@ -16729,9 +16725,8 @@ msgstr ""
 msgid "{0} climbing data {1}%"
 msgstr ""
 
-#: src/lib/components/sector-stats.svelte
-msgid "Dry"
-msgstr ""
+#~ msgid "Dry"
+#~ msgstr ""
 
 #: src/routes/settings/account/accounts-tab.svelte
 msgid "Connected as <0/> · records are stored in your ATProto repository (PDS) · <1>browse your data on pds.ls</1>"
@@ -18574,6 +18569,22 @@ msgstr ""
 
 #: src/routes/settings/logbook/ticks-list.svelte
 msgid "No ticks match the active filter."
+msgstr ""
+
+#: src/lib/components/sector-stats.svelte
+msgid "Rope climbing"
+msgstr ""
+
+#: src/lib/components/sector-stats.svelte
+msgid "Ice & Mixed"
+msgstr ""
+
+#: src/lib/components/sector-stats.svelte
+msgid "One plot per family: rope climbing, ice and mixed, boulder, aid"
+msgstr ""
+
+#: src/lib/components/sector-stats.svelte
+msgid "One plot per style"
 msgstr ""
 
 #: src/routes/+page.svelte

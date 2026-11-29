@@ -28,10 +28,11 @@ describe("computeSectorStats", () => {
     const stats = computeSectorStats(features);
     expect(stats.total).toBe(7);
     expect(stats.ungraded).toBe(1);
-    expect(stats.categories).toEqual({ route: 5, boulder: 1, ice: 1, other: 0 });
+    expect(stats.categories).toEqual({ route: 4, boulder: 1, ice: 2, other: 0 });
     expect(stats.typeDistribution.map((t) => [t.style, t.count])).toEqual([
       ["sport", 1],
-      ["trad", 2],
+      ["trad", 1],
+      ["mixed", 1],
       ["unknown", 2],
       ["boulder", 1],
       ["ice", 1],
@@ -39,8 +40,19 @@ describe("computeSectorStats", () => {
 
     const g6a = stats.gradeDistribution.find((b) => b.grade === "6a")!;
     expect(g6a.total).toBe(3);
-    expect(g6a.byStyle).toEqual({ trad: 2, unknown: 1 });
+    expect(g6a.byStyle).toEqual({ trad: 1, mixed: 1, unknown: 1 });
     expect(stats.gradeDistribution.map((b) => b.grade)).toEqual(["WI4", "6a", "6A", "7a"]);
+  });
+
+  it("classifies mixed (M-graded) routes as the mixed style, plotted with ice (issue #288)", () => {
+    const features: OsmFeature[] = [
+      route(1, { sport: "climbing", climbing: "route_bottom", "climbing:mixed": "yes", "climbing:grade:mixed": "M2" }),
+      route(2, { sport: "climbing", climbing: "route_bottom", "climbing:trad": "yes", "climbing:mixed": "yes", "climbing:grade:french": "6a" }),
+    ];
+    const stats = computeSectorStats(features);
+    expect(stats.categories.ice).toBe(2);
+    expect(stats.typeDistribution.map((t) => [t.style, t.count])).toEqual([["mixed", 2]]);
+    expect(stats.gradeDistribution.map((b) => b.grade)).toEqual(["M2", "6a"]);
   });
 
   it("converts grades to the provided single display scales", () => {

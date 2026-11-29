@@ -16,8 +16,6 @@
     featureRawSectorStats,
     STAT_STYLE_COLORS,
     STAT_STYLE_LABELS,
-    STAT_STYLE_ORDER,
-    type GradeDistributionBucket,
     type StatStyleKey,
   } from "@bloknote/osm-climbing";
   import { gradingScales } from "#lib/data/grading-scales.svelte.js";
@@ -31,7 +29,6 @@
   const appState = getAppState();
 
   let layout = $state<"stacked" | "double">("stacked");
-  let hoveredGrade = $state<GradeDistributionBucket>();
   let dbElements = $state.raw<Record<string, DataJSON>>({});
 
   $effect(() => {
@@ -99,17 +96,28 @@
     return expandRawSectorStats(raw, scaleOptions);
   });
 
-  const maxGradeCount = $derived(Math.max(1, ...stats.gradeDistribution.map((b) => b.total)));
+  /**
+   * Families used by the stacked layout: stacking only happens inside a single style family,
+   * since grades of different families are not comparable (issue #288). Mixed and dry tooling
+   * routes plot with ice.
+   */
+  const STYLE_FAMILIES: { key: string; label: string; styles: StatStyleKey[] }[] = [
+    { key: "rope", label: "Rope climbing", styles: ["sport", "viaferrata", "trad", "unknown", "toprope", "deepwater"] },
+    { key: "ice", label: "Ice & Mixed", styles: ["ice", "mixed", "dry"] },
+    { key: "boulder", label: "Boulder", styles: ["boulder"] },
+    { key: "aid", label: "Aid", styles: ["aid"] },
+  ];
 
-  /** Grade distribution of each climbing type, for the per-type charts. Only types with climbs are kept. */
+  /** Stacked layout: one plot per family. Double layout: one plot per style (issue #288). */
   const typeGradeCharts = $derived.by(() => {
-    const groups: { key: string; label: string; styles: StatStyleKey[] }[] = [
-      { key: "routes", label: "Routes", styles: ["sport", "trad", "unknown", "toprope", "deepwater"] },
-      { key: "boulder", label: "Boulder", styles: ["boulder"] },
-      { key: "ice", label: "Ice", styles: ["ice"] },
-      { key: "dry", label: "Dry", styles: ["dry"] },
-      { key: "aid", label: "Aid", styles: ["aid"] },
-    ];
+    const groups =
+      layout === "stacked"
+        ? STYLE_FAMILIES
+        : stats.typeDistribution.map((entry) => ({
+            key: entry.style,
+            label: STAT_STYLE_LABELS[entry.style],
+            styles: [entry.style],
+          }));
     return groups
       .map((group) => {
         const buckets = stats.gradeDistribution
@@ -134,21 +142,6 @@
       .filter((chart) => chart.count > 0);
   });
 
-  const stackedSegments = $derived.by(() =>
-    stats.gradeDistribution.map((bucket) => {
-      let y0 = 0;
-      const segments = STAT_STYLE_ORDER.flatMap((style) => {
-        const count = bucket.byStyle[style] ?? 0;
-        if (count === 0) return [];
-        const seg = { style, count, y0, y1: y0 + count, color: STAT_STYLE_COLORS[style] };
-        y0 += count;
-        return [seg];
-      });
-      return { ...bucket, segments };
-    }),
-  );
-
-  const chartHeight = 190;
   const padding = { top: 14, right: 10, bottom: 28, left: 30 };
 </script>
 
@@ -176,7 +169,7 @@
           size="xs"
           variant={layout === "stacked" ? "secondary" : "ghost"}
           onclick={() => setLayout("stacked")}
-          title="Single stacked distribution chart"
+          title="One plot per family: rope climbing, ice and mixed, boulder, aid"
         >
           <span class="icon-[lucide--layers] shrink-0 size-4"></span>
           Stacked
@@ -185,7 +178,7 @@
           size="xs"
           variant={layout === "double" ? "secondary" : "ghost"}
           onclick={() => setLayout("double")}
-          title="Separate grade and type charts"
+          title="One plot per style"
         >
           <span class="icon-[lucide--columns-2] shrink-0 size-4"></span>
           Double
@@ -203,23 +196,11 @@
       {/each}
     </div>
 
-    {#if layout === "stacked"}
-      {@render gradeChart(true)}
-      {#if hoveredGrade}
-        <p class="text-xs text-muted-foreground">
-          <span class="font-medium text-foreground">{hoveredGrade.grade}</span> ({hoveredGrade.total}):
-          {STAT_STYLE_ORDER.filter((s) => (hoveredGrade?.byStyle[s] ?? 0) > 0)
-            .map((s) => `${STAT_STYLE_LABELS[s]} ${hoveredGrade?.byStyle[s]}`)
-            .join(", ")}
-        </p>
-      {/if}
-    {:else}
-      <div class="grid gap-4 lg:grid-cols-2">
-        {#each typeGradeCharts as chart (chart.key)}
-          {@render typeGradeChart(chart)}
-        {/each}
-      </div>
-    {/if}
+    <div class="grid gap-4 lg:grid-cols-2">
+      {#each typeGradeCharts as chart (chart.key)}
+        {@render typeGradeChart(chart)}
+      {/each}
+    </div>
   </section>
 {/if}
 
@@ -227,7 +208,9 @@
   {@const maxCount = Math.max(1, ...chart.buckets.map((b) => b.total))}
   <div class="flex flex-col gap-1">
     <p class="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-      <span class="size-2.5 rounded-xs" style:background-color={STAT_STYLE_COLORS[chart.styles[0]!]}> </span>
+      {#if chart.styles.length === 1}
+        <span class="size-2.5 rounded-xs" style:background-color={STAT_STYLE_COLORS[chart.styles[0]!]}></span>
+      {/if}
       {chart.label}
       <span class="font-normal">({chart.count})</span>
     </p>
@@ -272,59 +255,3 @@
   </div>
 {/snippet}
 
-{#snippet gradeChart(stacked: boolean)}
-  {#if stats.gradeDistribution.length > 0}
-    <div class="h-[190px] w-full overflow-x-auto">
-      <div class="h-full" style:min-width="{Math.max(260, stats.gradeDistribution.length * 28)}px">
-        <Chart
-          data={stackedSegments}
-          height={chartHeight}
-          x="grade"
-          y="total"
-          xScale={scaleBand().padding(0.22)}
-          yScale={scaleLinear()}
-          yDomain={[0, maxGradeCount]}
-          {padding}
-        >
-          {#snippet children({ context })}
-            <Layer>
-              <Axis placement="left" ticks={Math.min(4, maxGradeCount)} grid rule />
-              <Axis placement="bottom" rule />
-              {#each stackedSegments as bucket (bucket.grade)}
-                {@const x = context.xScale(bucket.grade) ?? 0}
-                {@const bw = context.xScale.bandwidth?.() ?? 16}
-                <!-- svelte-ignore a11y_no_static_element_interactions -->
-                <g
-                  onpointerenter={() => (hoveredGrade = bucket)}
-                  onpointerleave={() => {
-                    if (hoveredGrade?.grade === bucket.grade) hoveredGrade = undefined;
-                  }}
-                >
-                  {#if stacked}
-                    {#each bucket.segments as seg (seg.style)}
-                      {@const yTop = context.yScale(seg.y1)}
-                      {@const yBot = context.yScale(seg.y0)}
-                      <Rect {x} y={yTop} width={bw} height={Math.max(1, yBot - yTop)} fill={seg.color} rx={1} />
-                    {/each}
-                  {:else}
-                    {@const yTop = context.yScale(bucket.total)}
-                    {@const yBot = context.yScale(0)}
-                    <Rect {x} y={yTop} width={bw} height={Math.max(1, yBot - yTop)} fill="var(--primary)" rx={2} />
-                  {/if}
-                  <Text
-                    x={x + bw / 2}
-                    y={context.yScale(bucket.total) - 4}
-                    textAnchor="middle"
-                    fontSize={10}
-                    value={String(bucket.total)}
-                    class="fill-muted-foreground"
-                  />
-                </g>
-              {/each}
-            </Layer>
-          {/snippet}
-        </Chart>
-      </div>
-    </div>
-  {/if}
-{/snippet}
