@@ -4,7 +4,6 @@
   import { Textarea } from "#components/ui/textarea/index.js";
   import { atproto, sameElementRef } from "#lib/data/network/atproto.svelte.js";
   import PendingSyncBadge from "#lib/components/pending-sync-badge.svelte";
-  import { normalizedRatingToStars, starsToNormalizedRating } from "@bloknote/common";
   import type { OsmFeature } from "osm-api";
 
   let { feature }: { feature: OsmFeature } = $props();
@@ -15,7 +14,6 @@
 
   const ref = $derived({ type: feature.type, id: feature.id });
   const routeComments = $derived(atproto.comments.filter((c) => sameElementRef(c.subject, ref)));
-  const routeRatings = $derived(atproto.ratings.filter((r) => sameElementRef(r.subject, ref)));
 
   async function onAddComment(event: SubmitEvent) {
     event.preventDefault();
@@ -26,18 +24,6 @@
       commentText = "";
     } catch (e) {
       error = e instanceof Error ? e.message : "Could not post comment";
-    } finally {
-      busy = false;
-    }
-  }
-
-  async function onSetRating(stars: number) {
-    error = undefined;
-    busy = true;
-    try {
-      await atproto.addRating(feature, starsToNormalizedRating(stars, 5));
-    } catch (e) {
-      error = e instanceof Error ? e.message : "Could not save rating";
     } finally {
       busy = false;
     }
@@ -54,23 +40,11 @@
       busy = false;
     }
   }
-
-  async function onDeleteRating(rating: (typeof routeRatings)[number]) {
-    error = undefined;
-    busy = true;
-    try {
-      await atproto.deleteRating(rating);
-    } catch (e) {
-      error = e instanceof Error ? e.message : "Could not delete rating";
-    } finally {
-      busy = false;
-    }
-  }
 </script>
 
-<section class="flex flex-col gap-3 rounded-md border p-3.5" aria-label="Comments and rating">
+<section class="flex flex-col gap-3 rounded-md border p-3.5" aria-label="Comments">
   <div class="flex flex-wrap items-center justify-between gap-2">
-    <h2 class="text-sm font-semibold">Comments &amp; Rating</h2>
+    <h2 class="text-sm font-semibold">Comments</h2>
     {#if !atproto.configured}
       <a href={resolve("/settings/account")} class="text-xs text-primary hover:underline">
         Connect Atmosphere to comment &amp; rate
@@ -95,42 +69,6 @@
 
   {#if atproto.configured}
     <div class="flex flex-col gap-2 border-t pt-3">
-      <div class="flex items-center gap-1 text-xs text-muted-foreground" role="group" aria-label="Star rating">
-        <span>Rating:</span>
-        {#each [1, 2, 3, 4, 5] as star (star)}
-          <button
-            type="button"
-            class="p-0.5 hover:scale-110 disabled:opacity-50"
-            aria-label="Rate {star} star{star === 1 ? '' : 's'}"
-            disabled={busy || !atproto.configured}
-            onclick={() => onSetRating(star)}
-          >
-            <span
-              class="icon-[lucide--star] shrink-0 size-4"
-              class:text-amber-500={star <= (routeRatings[0] ? normalizedRatingToStars(routeRatings[0].rating, 5) : 0)}
-              class:text-muted-foreground={star >
-                (routeRatings[0] ? normalizedRatingToStars(routeRatings[0].rating, 5) : 0)}
-            ></span>
-          </button>
-        {/each}
-        {#if routeRatings[0]}
-          {#if routeRatings[0].createdAt}
-            <span class="ml-1">{new Date(routeRatings[0].createdAt).toLocaleDateString()}</span>
-          {/if}
-          {#if atproto.configured}
-            <button
-              type="button"
-              class="ml-1 text-muted-foreground hover:text-destructive"
-              title="Remove your rating"
-              aria-label="Remove your rating"
-              disabled={busy}
-              onclick={() => onDeleteRating(routeRatings[0]!)}
-            >
-              <span aria-hidden="true" class="icon-[lucide--trash-2] shrink-0 size-3.5"></span>
-            </button>
-          {/if}
-        {/if}
-      </div>
       <form class="flex flex-col gap-2" onsubmit={onAddComment}>
         <Textarea rows={2} bind:value={commentText} placeholder="Write a comment or route beta..." />
         <Button size="sm" type="submit" variant="outline" class="self-start" disabled={busy || !commentText.trim()}>

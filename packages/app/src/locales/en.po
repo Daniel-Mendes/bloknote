@@ -16412,9 +16412,8 @@ msgstr "Ascent note (optional)"
 #~ msgid "<0/> Log tick"
 #~ msgstr "<0/> Log tick"
 
-#: src/lib/components/route-logbook.svelte
-msgid "Rating:"
-msgstr "Rating:"
+#~ msgid "Rating:"
+#~ msgstr "Rating:"
 
 #: src/lib/components/route-logbook.svelte
 msgid "Write a comment or route beta..."
@@ -17034,16 +17033,17 @@ msgstr "Logbook"
 msgid "Via ferrata"
 msgstr "Via ferrata"
 
-#: src/lib/components/route-logbook.svelte
+#: src/lib/components/route-rating.svelte
 msgid "Could not save rating"
 msgstr "Could not save rating"
 
-#: src/lib/components/route-logbook.svelte
-msgid "Star rating"
-msgstr "Star rating"
+#~ msgid "Star rating"
+#~ msgstr "Star rating"
 
-#. 0: star; 1: star === 1 ? '' \\: 's'
-#: src/lib/components/route-logbook.svelte
+#. 0: star; 1: star === 1 ? "" \\: "s"
+#. 0: star; 1: star === 1 ? "" \\: "s"
+#: src/lib/components/route-rating.svelte
+#: src/lib/components/route-rating.svelte
 msgid "Rate {0} star{1}"
 msgstr "Rate {0} star{1}"
 
@@ -17098,12 +17098,12 @@ msgstr "Could not delete tick"
 msgid "Could not delete comment"
 msgstr "Could not delete comment"
 
-#: src/lib/components/route-logbook.svelte
+#: src/lib/components/route-rating.svelte
 msgid "Could not delete rating"
 msgstr "Could not delete rating"
 
-#: src/lib/components/route-logbook.svelte
-#: src/lib/components/route-logbook.svelte
+#: src/lib/components/route-rating.svelte
+#: src/lib/components/route-rating.svelte
 msgid "Remove your rating"
 msgstr "Remove your rating"
 
@@ -18562,21 +18562,32 @@ msgstr "One plot per family: rope climbing, ice and mixed, boulder, aid"
 msgid "One plot per style"
 msgstr "One plot per style"
 
-#: src/lib/components/route-logbook.svelte
-msgid "Comments and rating"
-msgstr "Comments and rating"
+#~ msgid "Comments and rating"
+#~ msgstr "Comments and rating"
 
 #: src/lib/components/route-logbook.svelte
 msgid "Connect Atmosphere to comment & rate"
 msgstr "Connect Atmosphere to comment & rate"
 
-#: src/lib/components/route-logbook.svelte
-msgid "Comments & Rating"
-msgstr "Comments & Rating"
+#~ msgid "Comments & Rating"
+#~ msgstr "Comments & Rating"
 
 #: src/lib/components/route-logbook.svelte
 msgid "Comments and bookmarks are currently private: only you can see them. Follow <0>issue #172</0> for shared, live comments across apps."
 msgstr "Comments and bookmarks are currently private: only you can see them. Follow <0>issue #172</0> for shared, live comments across apps."
+
+#: src/lib/components/route-logbook.svelte
+#: src/lib/components/route-logbook.svelte
+msgid "Comments"
+msgstr "Comments"
+
+#: src/lib/components/route-rating.svelte
+msgid "Your rating"
+msgstr "Your rating"
+
+#: src/lib/components/route-rating.svelte
+msgid "Connect Atmosphere to rate"
+msgstr "Connect Atmosphere to rate"
 
 #: src/routes/+page.svelte
 msgid "El Chorro · Málaga"

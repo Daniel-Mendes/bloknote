@@ -16412,9 +16412,8 @@ msgstr "Nota di salita (facoltativa)"
 #~ msgid "<0/> Log tick"
 #~ msgstr "<0/> Registra salita"
 
-#: src/lib/components/route-logbook.svelte
-msgid "Rating:"
-msgstr "Valutazione:"
+#~ msgid "Rating:"
+#~ msgstr "Valutazione:"
 
 #: src/lib/components/route-logbook.svelte
 msgid "Write a comment or route beta..."
@@ -17037,16 +17036,17 @@ msgstr ""
 msgid "Via ferrata"
 msgstr ""
 
-#: src/lib/components/route-logbook.svelte
+#: src/lib/components/route-rating.svelte
 msgid "Could not save rating"
 msgstr ""
 
-#: src/lib/components/route-logbook.svelte
-msgid "Star rating"
-msgstr ""
+#~ msgid "Star rating"
+#~ msgstr ""
 
-#. 0: star; 1: star === 1 ? '' \\: 's'
-#: src/lib/components/route-logbook.svelte
+#. 0: star; 1: star === 1 ? "" \\: "s"
+#. 0: star; 1: star === 1 ? "" \\: "s"
+#: src/lib/components/route-rating.svelte
+#: src/lib/components/route-rating.svelte
 msgid "Rate {0} star{1}"
 msgstr ""
 
@@ -17101,12 +17101,12 @@ msgstr "Impossibile eliminare il tick"
 msgid "Could not delete comment"
 msgstr "Impossibile eliminare il commento"
 
-#: src/lib/components/route-logbook.svelte
+#: src/lib/components/route-rating.svelte
 msgid "Could not delete rating"
 msgstr "Impossibile eliminare la valutazione"
 
-#: src/lib/components/route-logbook.svelte
-#: src/lib/components/route-logbook.svelte
+#: src/lib/components/route-rating.svelte
+#: src/lib/components/route-rating.svelte
 msgid "Remove your rating"
 msgstr "Rimuovi la tua valutazione"
 
@@ -18565,20 +18565,31 @@ msgstr ""
 msgid "One plot per style"
 msgstr ""
 
-#: src/lib/components/route-logbook.svelte
-msgid "Comments and rating"
-msgstr ""
+#~ msgid "Comments and rating"
+#~ msgstr ""
 
 #: src/lib/components/route-logbook.svelte
 msgid "Connect Atmosphere to comment & rate"
 msgstr ""
 
-#: src/lib/components/route-logbook.svelte
-msgid "Comments & Rating"
-msgstr ""
+#~ msgid "Comments & Rating"
+#~ msgstr ""
 
 #: src/lib/components/route-logbook.svelte
 msgid "Comments and bookmarks are currently private: only you can see them. Follow <0>issue #172</0> for shared, live comments across apps."
+msgstr ""
+
+#: src/lib/components/route-logbook.svelte
+#: src/lib/components/route-logbook.svelte
+msgid "Comments"
+msgstr ""
+
+#: src/lib/components/route-rating.svelte
+msgid "Your rating"
+msgstr ""
+
+#: src/lib/components/route-rating.svelte
+msgid "Connect Atmosphere to rate"
 msgstr ""
 
 #: src/routes/+page.svelte

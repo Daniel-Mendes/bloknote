@@ -33,6 +33,7 @@
   import { isIceRoute, isTradRoute } from "@bloknote/osm-climbing";
   import TradCamIcon from "#components/trad-cam-icon.svelte";
   import ClimbingStyles from "#components/climbing-styles.svelte";
+  import RouteRating from "#lib/components/route-rating.svelte";
   import EditableGrade from "#components/editable/editable-grade.svelte";
   import EditableLength from "#components/editable/editable-length.svelte";
   import EditablePitches from "#components/editable/editable-pitches.svelte";
@@ -369,6 +370,8 @@
       <EditableLength feature={item.feature} featureSlug={itemSlug} />
       <EditablePitches feature={item.feature} featureSlug={itemSlug} />
       <ClimbingStyles feature={item.feature} featureSlug={itemSlug} editable />
+      <!-- Route rating next to the style (issue #298) -->
+      <RouteRating feature={item.feature} />
     {/if}
     {#if itemType === "route"}
       <!-- Quick tick button (issue #253), just to the left of the to-do list button -->
