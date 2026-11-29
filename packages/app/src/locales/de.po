@@ -16313,13 +16313,11 @@ msgstr "{0} Touren"
 #~ msgid "Separate grade and type charts"
 #~ msgstr "Getrennte Diagramme für Grade und Typ"
 
-#: src/lib/components/sector-stats.svelte
-msgid "<0/> Stacked"
-msgstr "<0/> Gestapelt"
+#~ msgid "<0/> Stacked"
+#~ msgstr "<0/> Gestapelt"
 
-#: src/lib/components/sector-stats.svelte
-msgid "<0/> Double"
-msgstr "<0/> Doppelt"
+#~ msgid "<0/> Double"
+#~ msgstr "<0/> Doppelt"
 
 #. 0: name || 'folder'
 #: src/lib/components/shell/app-top-navigation.svelte
@@ -18550,17 +18548,14 @@ msgstr ""
 msgid "Rope climbing"
 msgstr ""
 
-#: src/lib/components/sector-stats.svelte
-msgid "Ice & Mixed"
-msgstr ""
+#~ msgid "Ice & Mixed"
+#~ msgstr ""
 
-#: src/lib/components/sector-stats.svelte
-msgid "One plot per family: rope climbing, ice and mixed, boulder, aid"
-msgstr ""
+#~ msgid "One plot per family: rope climbing, ice and mixed, boulder, aid"
+#~ msgstr ""
 
-#: src/lib/components/sector-stats.svelte
-msgid "One plot per style"
-msgstr ""
+#~ msgid "One plot per style"
+#~ msgstr ""
 
 #~ msgid "Comments and rating"
 #~ msgstr ""
@@ -18619,4 +18614,8 @@ msgstr ""
 
 #: src/routes/+page.svelte
 msgid "GitHub"
+msgstr ""
+
+#: src/lib/components/sector-stats.svelte
+msgid "Ice, Mixed & Dry-tooling"
 msgstr ""

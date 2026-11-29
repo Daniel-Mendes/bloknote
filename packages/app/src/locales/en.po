@@ -16313,13 +16313,11 @@ msgstr "{0} climbs"
 #~ msgid "Separate grade and type charts"
 #~ msgstr "Separate grade and type charts"
 
-#: src/lib/components/sector-stats.svelte
-msgid "<0/> Stacked"
-msgstr "<0/> Stacked"
+#~ msgid "<0/> Stacked"
+#~ msgstr "<0/> Stacked"
 
-#: src/lib/components/sector-stats.svelte
-msgid "<0/> Double"
-msgstr "<0/> Double"
+#~ msgid "<0/> Double"
+#~ msgstr "<0/> Double"
 
 #. 0: name || 'folder'
 #: src/lib/components/shell/app-top-navigation.svelte
@@ -18550,17 +18548,14 @@ msgstr "No ticks match the active filter."
 msgid "Rope climbing"
 msgstr "Rope climbing"
 
-#: src/lib/components/sector-stats.svelte
-msgid "Ice & Mixed"
-msgstr "Ice & Mixed"
+#~ msgid "Ice & Mixed"
+#~ msgstr "Ice & Mixed"
 
-#: src/lib/components/sector-stats.svelte
-msgid "One plot per family: rope climbing, ice and mixed, boulder, aid"
-msgstr "One plot per family: rope climbing, ice and mixed, boulder, aid"
+#~ msgid "One plot per family: rope climbing, ice and mixed, boulder, aid"
+#~ msgstr "One plot per family: rope climbing, ice and mixed, boulder, aid"
 
-#: src/lib/components/sector-stats.svelte
-msgid "One plot per style"
-msgstr "One plot per style"
+#~ msgid "One plot per style"
+#~ msgstr "One plot per style"
 
 #~ msgid "Comments and rating"
 #~ msgstr "Comments and rating"
@@ -18620,3 +18615,7 @@ msgstr "The data is linked back to OSM and Wikimedia Commons, so <0>other</0> <1
 #: src/routes/+page.svelte
 msgid "GitHub"
 msgstr "GitHub"
+
+#: src/lib/components/sector-stats.svelte
+msgid "Ice, Mixed & Dry-tooling"
+msgstr "Ice, Mixed & Dry-tooling"

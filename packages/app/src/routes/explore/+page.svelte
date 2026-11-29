@@ -8,7 +8,7 @@
   import { localDb } from "#lib/data/db/local-db.svelte.js";
   import { searchState } from "#lib/components/shell/sidebar/search-state.svelte.js";
   import { getItemUrl } from "#components/shell/sidebar/utils.js";
-  import { computeSectorStats, STAT_STYLE_COLORS, STAT_STYLE_ORDER } from "@bloknote/osm-climbing";
+  import { computeSectorStats, bucketizeGradeDistribution, STAT_STYLE_COLORS, STAT_STYLE_ORDER } from "@bloknote/osm-climbing";
   import { gradingScales } from "#lib/data/grading-scales.svelte.js";
   import { getLocalizedName } from "#lib/data/parse/localized-name.js";
   import { featureToType } from "#lib/data/parse/data.js";
@@ -131,6 +131,33 @@
   );
   const simplePlot = $derived(selectedPlot === "styles" ? stylePlot : lengthPlot);
   const chartPadding = { top: 14, right: 10, bottom: 28, left: 30 };
+
+  /** Width of the difficulty chart: the grade buckets adapt to it instead of scrolling (issue #299) */
+  let difficultyWidth = $state(0);
+  const difficultyGroups = $derived.by(() =>
+    bucketizeGradeDistribution(
+      stats.gradeDistribution,
+      Math.max(3, Math.floor((difficultyWidth - chartPadding.left - chartPadding.right) / 32)),
+    ).map((group) => {
+      const counts = new Map<string, number>();
+      for (const member of group.members) {
+        for (const style of STAT_STYLE_ORDER) {
+          const c = member.byStyle[style] ?? 0;
+          if (c > 0) counts.set(style, (counts.get(style) ?? 0) + c);
+        }
+      }
+      // Stack the segments from the top down, like the unbucketed chart did
+      let acc = group.total;
+      const segments = STAT_STYLE_ORDER.flatMap((style) => {
+        const c = counts.get(style) ?? 0;
+        if (c === 0) return [];
+        const seg = { style, count: c, y0: acc - c, y1: acc, color: STAT_STYLE_COLORS[style] };
+        acc -= c;
+        return [seg];
+      });
+      return { label: group.label, total: group.total, segments };
+    }),
+  );
 </script>
 
 <svelte:head>
@@ -186,40 +213,36 @@
       </Select>
 
       {#if selectedPlot === "difficulty" && stats.gradeDistribution.length > 0}
-        <div class="h-[240px] w-full overflow-x-auto">
-          <div class="h-full" style:min-width="{Math.max(320, stats.gradeDistribution.length * 28)}px">
-            <Chart
-              data={stats.gradeDistribution}
-              height={240}
-              x="grade"
-              y="total"
-              xScale={scaleBand().padding(0.22)}
-              yScale={scaleLinear()}
-              yDomain={[0, maxGradeCount]}
-              padding={chartPadding}
-            >
-              {#snippet children({ context })}
-                <Layer>
-                  <Axis placement="left" ticks={Math.min(4, maxGradeCount)} grid rule />
-                  <Axis placement="bottom" rule />
-                  {#each stats.gradeDistribution as bucket (bucket.grade)}
-                    {@const x = context.xScale(bucket.grade) ?? 0}
-                    {@const bw = context.xScale.bandwidth?.() ?? 16}
-                    {#each STAT_STYLE_ORDER as style (style)}
-                      {@const count = bucket.byStyle[style] ?? 0}
-                      {#if count > 0}
-                        {@const y1 = context.yScale(bucket.total)}
-                        {@const y0 = context.yScale(bucket.total - count)}
-                        <Rect
-                          {x}
-                          y={y0}
-                          width={bw}
-                          height={Math.max(1, y1 - y0)}
-                          fill={STAT_STYLE_COLORS[style]}
-                          rx={1}
-                        />
-                      {/if}
-                    {/each}
+        <!-- Never scrollable: the grade buckets adapt to the available width (issue #299) -->
+        <div class="h-[240px] w-full" bind:clientWidth={difficultyWidth}>
+          <Chart
+            data={difficultyGroups}
+            height={240}
+            x="label"
+            y="total"
+            xScale={scaleBand().padding(0.22)}
+            yScale={scaleLinear()}
+            yDomain={[0, maxGradeCount]}
+            padding={chartPadding}
+          >
+            {#snippet children({ context })}
+              <Layer>
+                <Axis placement="left" ticks={Math.min(4, maxGradeCount)} grid rule />
+                <Axis placement="bottom" rule />
+                {#each difficultyGroups as bucket (bucket.label)}
+                  {@const x = context.xScale(bucket.label) ?? 0}
+                  {@const bw = context.xScale.bandwidth?.() ?? 16}
+                  {#each bucket.segments as seg (seg.style)}
+                    <Rect
+                      {x}
+                      y={context.yScale(seg.y1)}
+                      width={bw}
+                      height={Math.max(1, context.yScale(seg.y0) - context.yScale(seg.y1))}
+                      fill={seg.color}
+                      rx={1}
+                    />
+                  {/each}
+                  {#if bucket.total > 0}
                     <Text
                       x={x + bw / 2}
                       y={context.yScale(bucket.total) - 4}
@@ -228,11 +251,11 @@
                       value={String(bucket.total)}
                       class="fill-muted-foreground"
                     />
-                  {/each}
-                </Layer>
-              {/snippet}
-            </Chart>
-          </div>
+                  {/if}
+                {/each}
+              </Layer>
+            {/snippet}
+          </Chart>
         </div>
       {:else if selectedPlot !== "difficulty" && simplePlot.length > 0}
         <div class="h-[240px] w-full">
