@@ -14793,7 +14793,6 @@ msgstr "A new version of Bloknote is available"
 
 #: src/lib/components/climbing-styles.svelte
 #: src/lib/components/climbing-styles.svelte
-#: src/routes/explore/+page.svelte
 msgid "Climbing styles"
 msgstr "Climbing styles"
 
@@ -14917,7 +14916,6 @@ msgstr "Route"
 
 #: src/lib/components/climbing-styles.svelte
 #: src/lib/components/map-legend.svelte
-#: src/lib/components/sector-stats.svelte
 #: src/lib/components/shell/sidebar/search-dialog.svelte
 #: src/routes/grade-comparison/+layout.svelte
 msgid "Boulder"
@@ -14932,7 +14930,6 @@ msgstr "Ice"
 
 #: src/lib/components/climbing-styles.svelte
 #: src/lib/components/map-legend.svelte
-#: src/lib/components/sector-stats.svelte
 #: src/lib/components/shell/sidebar/search-dialog.svelte
 #: src/routes/grade-comparison/+layout.svelte
 msgid "Aid"
@@ -15094,11 +15091,6 @@ msgstr "This tag already exists"
 #: src/lib/components/opening-hours.svelte
 #: src/lib/components/shell/sidebar/app-sidebar-node.svelte
 #: src/lib/components/topo/topo-overlay.svelte
-#: src/routes/settings/logbook/user-stats-panel.svelte
-#: src/routes/settings/logbook/user-stats-panel.svelte
-#: src/routes/settings/logbook/user-stats-panel.svelte
-#: src/routes/settings/logbook/user-stats-panel.svelte
-#: src/routes/settings/logbook/user-stats-panel.svelte
 msgid "Enter"
 msgstr "Enter"
 
@@ -15207,10 +15199,8 @@ msgstr "This feature has been removed"
 msgid "OSM could not find {0}. It may have been deleted or is not present on this server, so it cannot be edited from Bloknote."
 msgstr "OSM could not find {0}. It may have been deleted or is not present on this server, so it cannot be edited from Bloknote."
 
-#. 0: item.stats.totalRoutes
-#: src/routes/world/[...slug]/area-page.svelte
-msgid "{0} routes in total"
-msgstr "{0} routes in total"
+#~ msgid "{0} routes in total"
+#~ msgstr "{0} routes in total"
 
 #: src/routes/world/[...slug]/+page.svelte
 #: src/routes/world/[...slug]/children-table.svelte
@@ -15221,15 +15211,12 @@ msgid "No Name"
 msgstr "No Name"
 
 #. 0: stats.categories.route
-#. 0: child.stats.totalRoutes
 #: src/lib/components/sector-stats.svelte
-#: src/routes/world/[...slug]/children-table.svelte
 msgid "{0} routes"
 msgstr "{0} routes"
 
-#: src/routes/world/[...slug]/children-table.svelte
-msgid "No routes"
-msgstr "No routes"
+#~ msgid "No routes"
+#~ msgstr "No routes"
 
 #: src/lib/components/shell/sidebar/app-sidebar-children.svelte
 #: src/routes/world/[...slug]/children-table.svelte
@@ -16175,21 +16162,18 @@ msgstr "Ascent style"
 #: src/lib/components/shell/sidebar/sidebar-bulk-dialogs.svelte
 #: src/lib/components/tick-button.svelte
 #: src/routes/settings/logbook/ticks-list.svelte
-#: src/routes/settings/logbook/user-stats-panel.svelte
 msgid "Onsight"
 msgstr "Onsight"
 
 #: src/lib/components/shell/sidebar/sidebar-bulk-dialogs.svelte
 #: src/lib/components/tick-button.svelte
 #: src/routes/settings/logbook/ticks-list.svelte
-#: src/routes/settings/logbook/user-stats-panel.svelte
 msgid "Flash"
 msgstr "Flash"
 
 #: src/lib/components/shell/sidebar/sidebar-bulk-dialogs.svelte
 #: src/lib/components/tick-button.svelte
 #: src/routes/settings/logbook/ticks-list.svelte
-#: src/routes/settings/logbook/user-stats-panel.svelte
 msgid "Redpoint"
 msgstr "Redpoint"
 
@@ -16422,7 +16406,7 @@ msgid "<0/> Post comment"
 msgstr "<0/> Post comment"
 
 #. 0: routeTicks.length
-#. 0: filteredTicks.length
+#. 0: sortedTicks.length
 #: src/lib/components/tick-button.svelte
 #: src/routes/settings/logbook/ticks-list.svelte
 msgid "Your ticks ({0})"
@@ -16599,13 +16583,11 @@ msgstr "Oldest edit"
 msgid "{0} item{1}{2}"
 msgstr "{0} item{1}{2}"
 
-#: src/lib/components/pulse-panel.svelte
-msgid "Last edits per year"
-msgstr "Last edits per year"
+#~ msgid "Last edits per year"
+#~ msgstr "Last edits per year"
 
-#: src/lib/components/pulse-panel.svelte
-msgid "How stale is the mapping?"
-msgstr "How stale is the mapping?"
+#~ msgid "How stale is the mapping?"
+#~ msgstr "How stale is the mapping?"
 
 #: src/lib/components/pulse-panel.svelte
 msgid "Recently edited items"
@@ -16982,21 +16964,17 @@ msgstr "Number of pitches <0/>"
 msgid "Not a multipitch"
 msgstr "Not a multipitch"
 
-#: src/routes/settings/logbook/user-stats-panel.svelte
-msgid "Grade pyramid"
-msgstr "Grade pyramid"
+#~ msgid "Grade pyramid"
+#~ msgstr "Grade pyramid"
 
-#: src/routes/settings/logbook/user-stats-panel.svelte
-msgid "<0/> sends · <1/> attempts"
-msgstr "<0/> sends · <1/> attempts"
+#~ msgid "<0/> sends · <1/> attempts"
+#~ msgstr "<0/> sends · <1/> attempts"
 
-#: src/routes/settings/logbook/user-stats-panel.svelte
-msgid "Max grade climbed per month"
-msgstr "Max grade climbed per month"
+#~ msgid "Max grade climbed per month"
+#~ msgstr "Max grade climbed per month"
 
-#: src/routes/settings/logbook/user-stats-panel.svelte
-msgid "Climbing sessions per month"
-msgstr "Climbing sessions per month"
+#~ msgid "Climbing sessions per month"
+#~ msgstr "Climbing sessions per month"
 
 #~ msgid "Tries per route"
 #~ msgstr "Tries per route"
@@ -17568,21 +17546,18 @@ msgstr "Send"
 #: src/lib/components/shell/sidebar/sidebar-bulk-dialogs.svelte
 #: src/lib/components/tick-button.svelte
 #: src/routes/settings/logbook/ticks-list.svelte
-#: src/routes/settings/logbook/user-stats-panel.svelte
 msgid "Pinkpoint"
 msgstr "Pinkpoint"
 
 #: src/lib/components/shell/sidebar/sidebar-bulk-dialogs.svelte
 #: src/lib/components/tick-button.svelte
 #: src/routes/settings/logbook/ticks-list.svelte
-#: src/routes/settings/logbook/user-stats-panel.svelte
 msgid "Hangdog"
 msgstr "Hangdog"
 
 #: src/lib/components/shell/sidebar/sidebar-bulk-dialogs.svelte
 #: src/lib/components/tick-button.svelte
 #: src/routes/settings/logbook/ticks-list.svelte
-#: src/routes/settings/logbook/user-stats-panel.svelte
 msgid "Bailed"
 msgstr "Bailed"
 
@@ -17678,9 +17653,8 @@ msgstr "Grading scales"
 msgid "<0/> Explore this data"
 msgstr "<0/> Explore this data"
 
-#: src/routes/explore/+page.svelte
-msgid "Overview plots of the current search results."
-msgstr "Overview plots of the current search results."
+#~ msgid "Overview plots of the current search results."
+#~ msgstr "Overview plots of the current search results."
 
 #: src/routes/explore/+page.svelte
 #: src/routes/explore/+page.svelte
@@ -17695,9 +17669,8 @@ msgstr "No search is active. Set a search or filters from the sidebar first."
 msgid "Paused — continue from the sidebar to load more."
 msgstr "Paused — continue from the sidebar to load more."
 
-#: src/routes/explore/+page.svelte
-msgid "Difficulty distribution"
-msgstr "Difficulty distribution"
+#~ msgid "Difficulty distribution"
+#~ msgstr "Difficulty distribution"
 
 #: src/routes/explore/+page.svelte
 msgid "No climbing elements among the matches."
@@ -17968,24 +17941,17 @@ msgstr "New features need permissions that your current connection is missing. D
 msgid "With fixes ({0})"
 msgstr "With fixes ({0})"
 
-#. 0: LENGTH_BUCKETS[i - 1]; 1: LENGTH_BUCKETS[i]
-#. 0: LENGTH_BUCKETS[i - 1]; 1: m
-#: src/routes/explore/+page.svelte
-#: src/routes/explore/+page.svelte
-msgid "{0}–{1} m"
-msgstr "{0}–{1} m"
+#~ msgid "{0}–{1} m"
+#~ msgstr "{0}–{1} m"
 
-#: src/routes/explore/+page.svelte
-msgid "Choose a plot"
-msgstr "Choose a plot"
+#~ msgid "Choose a plot"
+#~ msgstr "Choose a plot"
 
-#: src/routes/explore/+page.svelte
-msgid "Route lengths"
-msgstr "Route lengths"
+#~ msgid "Route lengths"
+#~ msgstr "Route lengths"
 
-#: src/routes/explore/+page.svelte
-msgid "No data for this plot."
-msgstr "No data for this plot."
+#~ msgid "No data for this plot."
+#~ msgstr "No data for this plot."
 
 #. 0: routeRows.length
 #: src/routes/explore/+page.svelte
@@ -18276,10 +18242,8 @@ msgstr "Open {0}"
 msgid "Image viewport, scroll to zoom, drag to pan"
 msgstr "Image viewport, scroll to zoom, drag to pan"
 
-#. 0: group.label
-#: src/routes/settings/logbook/user-stats-panel.svelte
-msgid "Tries per grade · {0}"
-msgstr "Tries per grade · {0}"
+#~ msgid "Tries per grade · {0}"
+#~ msgstr "Tries per grade · {0}"
 
 #: src/routes/+page.svelte
 msgid "Fast everywhere"
@@ -18314,9 +18278,8 @@ msgstr "The data is linked back to OSM and Wikimedia Commons, so other apps can 
 msgid "Graphs for insights"
 msgstr "Graphs for insights"
 
-#: src/routes/+page.svelte
-msgid "Grade pyramids, sessions, tries and edit history rendered as interactive charts."
-msgstr "Grade pyramids, sessions, tries and edit history rendered as interactive charts."
+#~ msgid "Grade pyramids, sessions, tries and edit history rendered as interactive charts."
+#~ msgstr "Grade pyramids, sessions, tries and edit history rendered as interactive charts."
 
 #: src/routes/+page.svelte
 msgid "Your ticks stay yours"
@@ -18530,23 +18493,17 @@ msgstr "Copy your OSM avatar to Bluesky"
 msgid "Your Bluesky profile prefers {0}, which Bloknote does not offer yet. <0>Request this translation</0>"
 msgstr "Your Bluesky profile prefers {0}, which Bloknote does not offer yet. <0>Request this translation</0>"
 
-#: src/routes/settings/logbook/ticks-list.svelte
-#: src/routes/settings/logbook/user-stats-panel.svelte
-msgid "Clear tick filters"
-msgstr "Clear tick filters"
+#~ msgid "Clear tick filters"
+#~ msgstr "Clear tick filters"
 
-#: src/routes/settings/logbook/ticks-list.svelte
-#: src/routes/settings/logbook/user-stats-panel.svelte
-msgid "Clear filters"
-msgstr "Clear filters"
+#~ msgid "Clear filters"
+#~ msgstr "Clear filters"
 
-#: src/routes/settings/logbook/ticks-list.svelte
-msgid "No ticks match the active filter."
-msgstr "No ticks match the active filter."
+#~ msgid "No ticks match the active filter."
+#~ msgstr "No ticks match the active filter."
 
-#: src/lib/components/sector-stats.svelte
-msgid "Rope climbing"
-msgstr "Rope climbing"
+#~ msgid "Rope climbing"
+#~ msgstr "Rope climbing"
 
 #~ msgid "Ice & Mixed"
 #~ msgstr "Ice & Mixed"
@@ -18616,6 +18573,32 @@ msgstr "The data is linked back to OSM and Wikimedia Commons, so <0>other</0> <1
 msgid "GitHub"
 msgstr "GitHub"
 
+#~ msgid "Ice, Mixed & Dry-tooling"
+#~ msgstr "Ice, Mixed & Dry-tooling"
+
+#~ msgid "{0} tick{1} on {2}"
+#~ msgstr "{0} tick{1} on {2}"
+
+#~ msgid "Less <0/> More · click a day to filter the tick list"
+#~ msgstr "Less <0/> More · click a day to filter the tick list"
+
+#~ msgid "Tick heat map"
+#~ msgstr "Tick heat map"
+
+#~ msgid "Grades climbed"
+#~ msgstr "Grades climbed"
+
+#: src/routes/+page.svelte
+msgid "Grade distributions, sessions and edit history rendered as interactive charts."
+msgstr "Grade distributions, sessions and edit history rendered as interactive charts."
+
+#: src/lib/components/pulse-panel.svelte
 #: src/lib/components/sector-stats.svelte
-msgid "Ice, Mixed & Dry-tooling"
-msgstr "Ice, Mixed & Dry-tooling"
+#: src/routes/explore/+page.svelte
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "<0/> Charts are coming in a future release."
+msgstr "<0/> Charts are coming in a future release."
+
+#: src/routes/explore/+page.svelte
+msgid "Overview of the current search results."
+msgstr "Overview of the current search results."

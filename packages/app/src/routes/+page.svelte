@@ -32,7 +32,7 @@
     {
       icon: "icon-[lucide--chart-column]",
       title: "Graphs for insights",
-      text: "Grade pyramids, sessions, tries and edit history rendered as interactive charts.",
+      text: "Grade distributions, sessions and edit history rendered as interactive charts.",
     },
     {
       icon: "icon-[lucide--notebook-pen]",

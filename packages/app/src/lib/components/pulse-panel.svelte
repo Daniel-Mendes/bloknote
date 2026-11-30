@@ -1,7 +1,5 @@
 <script lang="ts">
   import { building } from "$app/env";
-  import { Chart, Layer, Axis, Rect, Text } from "layerchart/svg";
-  import { scaleBand, scaleLinear } from "d3-scale";
   import type { DataJSON } from "@bloknote/climbing-data-gen";
   import type { OsmFeature, OsmFeatureType } from "osm-api";
   import { getFeatureHistory } from "osm-api";
@@ -14,7 +12,6 @@
     formatAge,
     historyVersions,
     type ItemVersion,
-    type RecencyBucket,
   } from "#lib/data/parse/pulse.js";
   import { getLocalizedName } from "#lib/data/parse/localized-name.js";
   import { getParentSlug } from "#lib/helpers/slug.js";
@@ -145,14 +142,6 @@
     };
   });
 
-  const maxYearCount = $derived(Math.max(1, ...stats.editsPerYear.map((e) => e.count)));
-  const maxBucketCount = $derived(Math.max(1, ...stats.recencyDistribution.map((b) => b.count)));
-
-  function bucketColor(bucket: RecencyBucket): string {
-    const index = stats.recencyDistribution.indexOf(bucket);
-    return `var(--chart-${Math.max(1, 5 - index)})`;
-  }
-
   function formatDate(ts: number): string {
     return new Date(ts).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
   }
@@ -160,9 +149,6 @@
   function entryHref(entrySlug: string, feature: OsmFeature): string {
     return getItemUrl(getParentSlug(entrySlug) ?? "", feature);
   }
-
-  const chartHeight = 190;
-  const padding = { top: 14, right: 10, bottom: 28, left: 30 };
 </script>
 
 <!--
@@ -305,90 +291,10 @@
         </span>
       </div>
 
-      <div class="grid gap-4 xl:grid-cols-2">
-        {#if stats.editsPerYear.length > 0}
-          <div class="flex min-w-0 flex-col gap-1">
-            <p class="text-xs font-medium text-muted-foreground">Last edits per year</p>
-            <div class="h-[190px] w-full overflow-x-auto">
-              <div class="h-full" style:min-width="{Math.max(240, stats.editsPerYear.length * 34)}px">
-                <Chart
-                  data={stats.editsPerYear}
-                  height={chartHeight}
-                  x="year"
-                  y="count"
-                  xScale={scaleBand().padding(0.22)}
-                  yScale={scaleLinear()}
-                  yDomain={[0, maxYearCount]}
-                  {padding}
-                >
-                  {#snippet children({ context })}
-                    <Layer>
-                      <Axis placement="left" ticks={Math.min(4, maxYearCount)} grid rule />
-                      <Axis placement="bottom" rule />
-                      {#each stats.editsPerYear as entry (entry.year)}
-                        {@const x = context.xScale(entry.year) ?? 0}
-                        {@const bw = context.xScale.bandwidth?.() ?? 20}
-                        {@const yTop = context.yScale(entry.count)}
-                        {@const yBot = context.yScale(0)}
-                        <Rect {x} y={yTop} width={bw} height={Math.max(1, yBot - yTop)} fill="var(--chart-2)" rx={2} />
-                        {#if entry.count > 0}
-                          <Text
-                            x={x + bw / 2}
-                            y={yTop - 4}
-                            textAnchor="middle"
-                            fontSize={10}
-                            value={String(entry.count)}
-                            class="fill-muted-foreground"
-                          />
-                        {/if}
-                      {/each}
-                    </Layer>
-                  {/snippet}
-                </Chart>
-              </div>
-            </div>
-          </div>
-        {/if}
-
-        <div class="flex flex-col gap-1">
-          <p class="text-xs font-medium text-muted-foreground">How stale is the mapping?</p>
-          <div class="h-[190px] w-full">
-            <Chart
-              data={stats.recencyDistribution}
-              height={chartHeight}
-              x="label"
-              y="count"
-              xScale={scaleBand().padding(0.22)}
-              yScale={scaleLinear()}
-              yDomain={[0, maxBucketCount]}
-              {padding}
-            >
-              {#snippet children({ context })}
-                <Layer>
-                  <Axis placement="left" ticks={Math.min(4, maxBucketCount)} grid rule />
-                  <Axis placement="bottom" rule />
-                  {#each stats.recencyDistribution as bucket (bucket.key)}
-                    {@const x = context.xScale(bucket.label) ?? 0}
-                    {@const bw = context.xScale.bandwidth?.() ?? 20}
-                    {@const yTop = context.yScale(bucket.count)}
-                    {@const yBot = context.yScale(0)}
-                    <Rect {x} y={yTop} width={bw} height={Math.max(1, yBot - yTop)} fill={bucketColor(bucket)} rx={2} />
-                    {#if bucket.count > 0}
-                      <Text
-                        x={x + bw / 2}
-                        y={yTop - 4}
-                        textAnchor="middle"
-                        fontSize={10}
-                        value={String(bucket.count)}
-                        class="fill-muted-foreground"
-                      />
-                    {/if}
-                  {/each}
-                </Layer>
-              {/snippet}
-            </Chart>
-          </div>
-        </div>
+      <!-- The charts were removed; they will be redone from scratch in a future release -->
+      <div class="flex items-center gap-2 rounded-md border border-dashed p-4 text-sm text-muted-foreground">
+        <span class="icon-[lucide--chart-column] size-4 shrink-0" aria-hidden="true"></span>
+        Charts are coming in a future release.
       </div>
     </section>
 

@@ -5,18 +5,8 @@
   import { getAppState } from "#lib/data/app-state.js";
   import { localDb } from "#lib/data/db/local-db.svelte.js";
   import { collectLoadedOsmNodes } from "#lib/data/parse/diagnostics.js";
-  import {
-    addRawSectorStats,
-    cloneRawSectorStats,
-    computeSectorStats,
-    expandRawSectorStats,
-    featureRawSectorStats,
-    type StatStyleKey,
-  } from "@bloknote/osm-climbing";
-  import { gradingScales } from "#lib/data/grading-scales.svelte.js";
-  import type { BoulderScaleId, RouteScaleId } from "@bloknote/holy-grade";
+  import { computeSectorStats } from "@bloknote/osm-climbing";
   import type { DataTree } from "#lib/types.js";
-  import SectorGradeChart from "#lib/components/sector-grade-chart.svelte";
 
   let { item, slug }: { item: DataTree; slug: string } = $props();
 
@@ -26,12 +16,6 @@
 
   $effect(() => {
     const targetSlug = slug;
-    // When the raw stats were precomputed by the data pipeline (issue #114), the subtree elements
-    // are not needed: the few grade buckets are expanded instead of parsing every feature.
-    if (item.stats?.raw) {
-      dbElements = {};
-      return;
-    }
     if (building || !localDb.ready) {
       dbElements = {};
       return;
@@ -57,48 +41,7 @@
     });
   });
 
-  const scaleOptions = $derived({
-    routeScale: gradingScales.effective("route") as RouteScaleId,
-    boulderScale: gradingScales.effective("boulder") as BoulderScaleId,
-  });
-
-  const stats = $derived.by(() => {
-    const precomputed = item.stats?.raw;
-    if (!precomputed) return computeSectorStats(features, scaleOptions);
-
-    // The precomputed stats only know the downloaded data: adjust them with the pending local
-    // edits of this subtree (subtract the initial feature, add the final one)
-    const raw = cloneRawSectorStats(precomputed);
-    const subtreePrefix = `${slug}/`;
-    for (const [changeSlug, change] of appState.osmUser.changes) {
-      if (changeSlug !== slug && !changeSlug.startsWith(subtreePrefix)) continue;
-      if (change.initial) addRawSectorStats(raw, featureRawSectorStats(change.initial as OsmFeature), -1);
-      if (change.final) addRawSectorStats(raw, featureRawSectorStats(change.final as OsmFeature));
-    }
-    return expandRawSectorStats(raw, scaleOptions);
-  });
-
-  /**
-   * One stacked chart per style family: stacking only happens inside a single family, since
-   * grades of different families are not comparable (issue #288). Mixed and dry tooling routes
-   * plot with ice (issue #288), and the layout is always stacked (issue #299).
-   */
-  const STYLE_FAMILIES: { key: string; label: string; styles: StatStyleKey[] }[] = [
-    { key: "rope", label: "Rope climbing", styles: ["sport", "viaferrata", "trad", "unknown", "toprope", "deepwater"] },
-    { key: "ice", label: "Ice, Mixed & Dry-tooling", styles: ["ice", "mixed", "dry"] },
-    { key: "boulder", label: "Boulder", styles: ["boulder"] },
-    { key: "aid", label: "Aid", styles: ["aid"] },
-  ];
-
-  const typeGradeCharts = $derived(
-    STYLE_FAMILIES.map((group) => ({
-      ...group,
-      count: group.styles.reduce(
-        (sum, style) => sum + (stats.typeDistribution.find((t) => t.style === style)?.count ?? 0),
-        0,
-      ),
-    })).filter((chart) => chart.count > 0),
-  );
+  const stats = $derived(computeSectorStats(features));
 </script>
 
 {#if stats.total > 0}
@@ -129,16 +72,10 @@
       {/each}
     </div>
 
-    <div class="grid gap-4 lg:grid-cols-2">
-      {#each typeGradeCharts as chart (chart.key)}
-        <SectorGradeChart
-          label={chart.label}
-          count={chart.count}
-          styles={chart.styles}
-          distribution={stats.gradeDistribution}
-        />
-      {/each}
+    <!-- The charts were removed; they will be redone from scratch in a future release -->
+    <div class="flex items-center gap-2 rounded-md border border-dashed p-4 text-sm text-muted-foreground">
+      <span class="icon-[lucide--chart-column] size-4 shrink-0" aria-hidden="true"></span>
+      Charts are coming in a future release.
     </div>
   </section>
 {/if}
-

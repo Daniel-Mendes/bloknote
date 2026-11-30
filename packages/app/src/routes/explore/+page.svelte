@@ -1,30 +1,22 @@
 <script lang="ts">
   import { afterNavigate, goto } from "$app/navigation";
   import { resolve } from "$app/paths";
-  import { Chart, Layer, Axis, Rect, Text } from "layerchart/svg";
-  import { scaleBand, scaleLinear } from "d3-scale";
   import type { DataJSON } from "@bloknote/climbing-data-gen";
   import type { OsmFeature } from "osm-api";
   import { localDb } from "#lib/data/db/local-db.svelte.js";
   import { searchState } from "#lib/components/shell/sidebar/search-state.svelte.js";
   import { getItemUrl } from "#components/shell/sidebar/utils.js";
-  import { computeSectorStats, bucketizeGradeDistribution, STAT_STYLE_COLORS, STAT_STYLE_ORDER } from "@bloknote/osm-climbing";
-  import { gradingScales } from "#lib/data/grading-scales.svelte.js";
+  import { computeSectorStats } from "@bloknote/osm-climbing";
   import { getLocalizedName } from "#lib/data/parse/localized-name.js";
   import { featureToType } from "#lib/data/parse/data.js";
-  import { getGrade, parseClimbingLength } from "@bloknote/osm-climbing";
+  import { getGrade } from "@bloknote/osm-climbing";
   import { getParentSlug } from "#lib/helpers/slug.js";
   import { pageTitle } from "#lib/page-title.js";
   import { Button } from "#components/ui/button/index.js";
-  import { Select } from "#components/ui/select/index.js";
-  import type { BoulderScaleId, RouteScaleId } from "@bloknote/holy-grade";
 
   const RETURN_STORAGE_KEY = "bloknote:explore-return";
-  const LENGTH_BUCKETS = [20, 30, 40, 60, 100] as const;
   const ROW_HEIGHT = 34;
   const LIST_VIEWPORT = 323;
-
-  let selectedPlot = $state<"difficulty" | "styles" | "lengths">("difficulty");
 
   /** All the matched elements (issue #237): the plots and the route list cover the whole query */
   let matches = $state.raw<Record<string, DataJSON>>({});
@@ -49,35 +41,7 @@
   const entries = $derived(Object.entries(matches).filter(([, f]) => f.type !== "geographic"));
   const features = $derived(entries.map(([, f]) => f as OsmFeature));
 
-  const stats = $derived(
-    computeSectorStats(features, {
-      routeScale: gradingScales.effective("route") as RouteScaleId,
-      boulderScale: gradingScales.effective("boulder") as BoulderScaleId,
-    }),
-  );
-
-  /** Climbing style distribution, as a simple bar chart */
-  const stylePlot = $derived(stats.typeDistribution.map((e) => ({ label: e.label, total: e.count })));
-
-  /** Route length distribution over fixed meter buckets (issue #237) */
-  const lengthPlot = $derived.by(() => {
-    const counts = new Map<string, number>();
-    const bucketOf = (meters: number): string => {
-      for (let i = 0; i < LENGTH_BUCKETS.length; i++) {
-        if (meters < LENGTH_BUCKETS[i]!) return i === 0 ? "< 20 m" : `${LENGTH_BUCKETS[i - 1]}–${LENGTH_BUCKETS[i]} m`;
-      }
-      return "> 100 m";
-    };
-    for (const feature of features) {
-      const length = parseClimbingLength(feature.tags?.["climbing:length"] ?? "");
-      if (!length || length.meters <= 0) continue;
-      const bucket = bucketOf(length.meters);
-      counts.set(bucket, (counts.get(bucket) ?? 0) + 1);
-    }
-    return [...LENGTH_BUCKETS.map((m, i) => (i === 0 ? "< 20 m" : `${LENGTH_BUCKETS[i - 1]}–${m} m`)), "> 100 m"]
-      .map((label) => ({ label, total: counts.get(label) ?? 0 }))
-      .filter((b) => b.total > 0);
-  });
+  const stats = $derived(computeSectorStats(features));
 
   /** Every route (and graded boulder) matched by the query, in search order (issue #237) */
   const routeRows = $derived.by(() =>
@@ -124,45 +88,11 @@
     }
     void goto(target ?? resolve("world"));
   }
-
-  const maxGradeCount = $derived(Math.max(1, ...stats.gradeDistribution.map((b) => b.total)));
-  const maxSimpleCount = $derived(
-    Math.max(1, ...(selectedPlot === "styles" ? stylePlot : lengthPlot).map((b) => b.total)),
-  );
-  const simplePlot = $derived(selectedPlot === "styles" ? stylePlot : lengthPlot);
-  const chartPadding = { top: 14, right: 10, bottom: 28, left: 30 };
-
-  /** Width of the difficulty chart: the grade buckets adapt to it instead of scrolling (issue #299) */
-  let difficultyWidth = $state(0);
-  const difficultyGroups = $derived.by(() =>
-    bucketizeGradeDistribution(
-      stats.gradeDistribution,
-      Math.max(3, Math.floor((difficultyWidth - chartPadding.left - chartPadding.right) / 32)),
-    ).map((group) => {
-      const counts = new Map<string, number>();
-      for (const member of group.members) {
-        for (const style of STAT_STYLE_ORDER) {
-          const c = member.byStyle[style] ?? 0;
-          if (c > 0) counts.set(style, (counts.get(style) ?? 0) + c);
-        }
-      }
-      // Stack the segments from the top down, like the unbucketed chart did
-      let acc = group.total;
-      const segments = STAT_STYLE_ORDER.flatMap((style) => {
-        const c = counts.get(style) ?? 0;
-        if (c === 0) return [];
-        const seg = { style, count: c, y0: acc - c, y1: acc, color: STAT_STYLE_COLORS[style] };
-        acc -= c;
-        return [seg];
-      });
-      return { label: group.label, total: group.total, segments };
-    }),
-  );
 </script>
 
 <svelte:head>
   <title>{pageTitle("Explore search results")}</title>
-  <meta name="description" content="Overview plots of the current search results." />
+  <meta name="description" content="Overview of the current search results." />
 </svelte:head>
 
 <div class="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4 text-sm">
@@ -206,100 +136,11 @@
         {/if}
       </div>
 
-      <Select aria-label="Choose a plot" class="w-56" bind:value={selectedPlot}>
-        <option value="difficulty">Difficulty distribution</option>
-        <option value="styles">Climbing styles</option>
-        <option value="lengths">Route lengths</option>
-      </Select>
-
-      {#if selectedPlot === "difficulty" && stats.gradeDistribution.length > 0}
-        <!-- Never scrollable: the grade buckets adapt to the available width (issue #299) -->
-        <div class="h-[240px] w-full" bind:clientWidth={difficultyWidth}>
-          <Chart
-            data={difficultyGroups}
-            height={240}
-            x="label"
-            y="total"
-            xScale={scaleBand().padding(0.22)}
-            yScale={scaleLinear()}
-            yDomain={[0, maxGradeCount]}
-            padding={chartPadding}
-          >
-            {#snippet children({ context })}
-              <Layer>
-                <Axis placement="left" ticks={Math.min(4, maxGradeCount)} grid rule />
-                <Axis placement="bottom" rule />
-                {#each difficultyGroups as bucket (bucket.label)}
-                  {@const x = context.xScale(bucket.label) ?? 0}
-                  {@const bw = context.xScale.bandwidth?.() ?? 16}
-                  {#each bucket.segments as seg (seg.style)}
-                    <Rect
-                      {x}
-                      y={context.yScale(seg.y1)}
-                      width={bw}
-                      height={Math.max(1, context.yScale(seg.y0) - context.yScale(seg.y1))}
-                      fill={seg.color}
-                      rx={1}
-                    />
-                  {/each}
-                  {#if bucket.total > 0}
-                    <Text
-                      x={x + bw / 2}
-                      y={context.yScale(bucket.total) - 4}
-                      textAnchor="middle"
-                      fontSize={10}
-                      value={String(bucket.total)}
-                      class="fill-muted-foreground"
-                    />
-                  {/if}
-                {/each}
-              </Layer>
-            {/snippet}
-          </Chart>
-        </div>
-      {:else if selectedPlot !== "difficulty" && simplePlot.length > 0}
-        <div class="h-[240px] w-full">
-          <Chart
-            data={simplePlot}
-            height={240}
-            x="label"
-            y="total"
-            xScale={scaleBand().padding(0.22)}
-            yScale={scaleLinear()}
-            yDomain={[0, maxSimpleCount]}
-            padding={chartPadding}
-          >
-            {#snippet children({ context })}
-              <Layer>
-                <Axis placement="left" ticks={Math.min(4, maxSimpleCount)} grid rule />
-                <Axis placement="bottom" rule />
-                {#each simplePlot as bucket (bucket.label)}
-                  {@const x = context.xScale(bucket.label) ?? 0}
-                  {@const bw = context.xScale.bandwidth?.() ?? 16}
-                  <Rect
-                    {x}
-                    y={context.yScale(bucket.total)}
-                    width={bw}
-                    height={Math.max(1, context.yScale(0) - context.yScale(bucket.total))}
-                    fill="var(--primary)"
-                    rx={1}
-                  />
-                  <Text
-                    x={x + bw / 2}
-                    y={context.yScale(bucket.total) - 4}
-                    textAnchor="middle"
-                    fontSize={10}
-                    value={String(bucket.total)}
-                    class="fill-muted-foreground"
-                  />
-                {/each}
-              </Layer>
-            {/snippet}
-          </Chart>
-        </div>
-      {:else if selectedPlot !== "difficulty"}
-        <p class="text-muted-foreground">No data for this plot.</p>
-      {/if}
+      <!-- The charts were removed; they will be redone from scratch in a future release -->
+      <div class="flex items-center gap-2 rounded-md border border-dashed p-4 text-sm text-muted-foreground">
+        <span class="icon-[lucide--chart-column] size-4 shrink-0" aria-hidden="true"></span>
+        Charts are coming in a future release.
+      </div>
     {:else}
       <p class="text-muted-foreground">No climbing elements among the matches.</p>
     {/if}

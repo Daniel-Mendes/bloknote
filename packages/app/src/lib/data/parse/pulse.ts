@@ -1,29 +1,5 @@
 import type { OsmFeature } from "osm-api";
 
-const MS_PER_DAY = 86_400_000;
-
-export interface RecencyBucket {
-  key: string;
-  label: string;
-  /** Upper bound of the bucket in milliseconds of age; `Infinity` for the last bucket */
-  maxAgeMs: number;
-  count: number;
-}
-
-const RECENCY_BUCKET_DEFS: { key: string; label: string; maxAgeMs: number }[] = [
-  { key: "lt1m", label: "< 1 month", maxAgeMs: 30 * MS_PER_DAY },
-  { key: "1to6m", label: "1-6 months", maxAgeMs: 182 * MS_PER_DAY },
-  { key: "6to12m", label: "6-12 months", maxAgeMs: 365 * MS_PER_DAY },
-  { key: "1to2y", label: "1-2 years", maxAgeMs: 730 * MS_PER_DAY },
-  { key: "2to5y", label: "2-5 years", maxAgeMs: 1826 * MS_PER_DAY },
-  { key: "gt5y", label: "> 5 years", maxAgeMs: Infinity },
-];
-
-export interface EditYearEntry {
-  year: string;
-  count: number;
-}
-
 export interface PulseStats {
   /** Items with a known edit timestamp */
   total: number;
@@ -35,13 +11,10 @@ export interface PulseStats {
   oldestEditAgeMs: number | undefined;
   /** Median edit age in ms */
   medianAgeMs: number | undefined;
-  recencyDistribution: RecencyBucket[];
-  editsPerYear: EditYearEntry[];
 }
 
 export function computePulseStats(features: OsmFeature[], now: number = Date.now()): PulseStats {
   const ages: number[] = [];
-  const perYear = new Map<number, number>();
   let untimed = 0;
 
   for (const feature of features) {
@@ -51,24 +24,8 @@ export function computePulseStats(features: OsmFeature[], now: number = Date.now
       continue;
     }
     ages.push(now - ts);
-    const year = new Date(ts).getUTCFullYear();
-    perYear.set(year, (perYear.get(year) ?? 0) + 1);
   }
   ages.sort((a, b) => a - b);
-
-  const recencyDistribution: RecencyBucket[] = RECENCY_BUCKET_DEFS.map((bucket) => ({ ...bucket, count: 0 }));
-  for (const age of ages) {
-    const bucket = recencyDistribution.find((b) => age <= b.maxAgeMs);
-    if (bucket) bucket.count++;
-  }
-
-  const editsPerYear: EditYearEntry[] = [];
-  const years = [...perYear.keys()];
-  if (years.length > 0) {
-    const min = Math.min(...years);
-    const max = Math.max(...years);
-    for (let year = min; year <= max; year++) editsPerYear.push({ year: String(year), count: perYear.get(year) ?? 0 });
-  }
 
   return {
     total: ages.length,
@@ -76,8 +33,6 @@ export function computePulseStats(features: OsmFeature[], now: number = Date.now
     lastEditAgeMs: ages.length > 0 ? ages[0] : undefined,
     oldestEditAgeMs: ages.length > 0 ? ages[ages.length - 1] : undefined,
     medianAgeMs: ages.length > 0 ? ages[Math.floor(ages.length / 2)] : undefined,
-    recencyDistribution,
-    editsPerYear,
   };
 }
 

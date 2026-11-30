@@ -9,7 +9,7 @@
   import { getLocalizedName } from "#lib/data/parse/localized-name.js";
   import AppSidebarChildren from "./app-sidebar-children.svelte";
   import HolyGrade from "#components/grade/holy-grade.svelte";
-  import { onMount, untrack } from "svelte";
+  import { untrack } from "svelte";
   import { getGrade, isProjectRoute } from "@bloknote/osm-climbing";
   import { isIceRoute, isTradRoute } from "@bloknote/osm-climbing";
   import TradCamIcon from "#components/trad-cam-icon.svelte";
@@ -96,8 +96,6 @@
     seenCollapseVersion = version;
     open = false;
   });
-
-  onMount(() => appState.fetchStats(slug));
 
   const link = $derived.by(() => {
     return resolve("/world/[...slug]", { slug });
@@ -507,12 +505,6 @@
 
               <span class="truncate grow">{name || "No name"}</span>
             </Sidebar.MenuButton>
-
-            {#if item.stats}
-              <Sidebar.MenuBadge class="group-hover/button:hidden">
-                {item.stats.totalRoutes}
-              </Sidebar.MenuBadge>
-            {/if}
 
             {#if interacted}
               <DropdownMenu.Root>

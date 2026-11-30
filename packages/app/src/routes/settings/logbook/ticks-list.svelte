@@ -15,7 +15,6 @@
   import { ascentFromStyle, type TickStyle } from "@bloknote/common";
   import { getFeature, type OsmFeature, type Tags } from "osm-api";
   import TickOsmDialog from "#lib/components/tick-osm-dialog.svelte";
-  import { clearTickFilter, describeTickFilter, matchesTickFilter, tickFilter } from "./tick-filter.svelte.js";
 
   type SortMode = "places" | "recent" | "name" | "grade";
   const sortModes: { value: SortMode; label: string }[] = [
@@ -227,15 +226,6 @@
     }
   });
 
-  /** Ticks passing the filter applied from the stats graphs (issue #277) */
-  const filteredTicks = $derived.by(() => {
-    if (!tickFilter.value) return sortedTicks;
-    return sortedTicks.filter((tick) => {
-      const info = tick.subject ? resolved[`${tick.subject.type}-${tick.subject.id}`] : undefined;
-      return matchesTickFilter(tick, info);
-    });
-  });
-
   /** Names of the places along the resolved slugs, for the "Places" tree */
   let placeNames = $state<Record<string, string>>({});
 
@@ -274,7 +264,7 @@
       ensure(slug.includes("/") ? slug.slice(0, slug.lastIndexOf("/")) : "").children.push(node);
       return node;
     };
-    for (const tick of filteredTicks) {
+    for (const tick of sortedTicks) {
       const info = tick.subject ? resolved[`${tick.subject.type}-${tick.subject.id}`] : undefined;
       if (info?.slug) {
         // Ticks hang under the place holding their route, not under the route itself: otherwise
@@ -413,23 +403,8 @@
 
 <section class="flex flex-col gap-3 rounded-md border p-3.5" aria-label="Your ticks">
   <div class="flex flex-wrap items-center justify-between gap-2">
-    <h2 class="text-sm font-semibold">Your ticks ({filteredTicks.length})</h2>
+    <h2 class="text-sm font-semibold">Your ticks ({sortedTicks.length})</h2>
     <div class="flex items-center gap-2">
-      <!-- The active filter from the stats graphs, dismissible (issue #277) -->
-      {#if tickFilter.value}
-        <span class="flex items-center gap-1 rounded-full border bg-muted px-2.5 py-1 text-xs">
-          {describeTickFilter(tickFilter.value).join(" · ")}
-          <button
-            type="button"
-            aria-label="Clear tick filters"
-            title="Clear filters"
-            class="rounded-full p-0.5 hover:bg-background"
-            onclick={clearTickFilter}
-          >
-            <span aria-hidden="true" class="icon-[lucide--x] size-3.5"></span>
-          </button>
-        </span>
-      {/if}
       <Select aria-label="Sort ticks" class="w-auto" bind:value={sortMode}>
         {#each sortModes as mode (mode.value)}
           <option value={mode.value}>{mode.label}</option>
@@ -581,10 +556,8 @@
     </li>
   {/snippet}
 
-  {#if filteredTicks.length === 0}
-    <p class="text-xs text-muted-foreground">
-      {tickFilter.value ? "No ticks match the active filter." : "No ticks yet. Log them on a route page, or import a logbook above."}
-    </p>
+  {#if sortedTicks.length === 0}
+    <p class="text-xs text-muted-foreground">No ticks yet. Log them on a route page, or import a logbook above.</p>
   {:else if sortMode === "places"}
     <ul class="flex flex-col gap-1 text-sm">
       {#each placeTree!.children as node (node.slug ?? node.name)}
@@ -593,7 +566,7 @@
     </ul>
   {:else}
     <ul class="flex flex-col gap-2 text-sm">
-      {#each filteredTicks as tick (tick.localId)}
+      {#each sortedTicks as tick (tick.localId)}
         {@render tickRow(tick)}
       {/each}
     </ul>

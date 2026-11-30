@@ -25,8 +25,6 @@ describe("computePulseStats", () => {
     const stats = computePulseStats([], NOW);
     expect(stats.total).toBe(0);
     expect(stats.lastEditAgeMs).toBeUndefined();
-    expect(stats.editsPerYear).toEqual([]);
-    expect(stats.recencyDistribution.every((b) => b.count === 0)).toBe(true);
   });
 
   it("counts items without timestamps as untimed", () => {
@@ -45,32 +43,6 @@ describe("computePulseStats", () => {
     expect(stats.lastEditAgeMs).toBe(7 * 86_400_000);
     expect(stats.medianAgeMs).toBeGreaterThan(stats.lastEditAgeMs!);
     expect(stats.oldestEditAgeMs).toBeGreaterThan(stats.medianAgeMs!);
-  });
-
-  it("buckets ages into recency ranges in order", () => {
-    const stats = computePulseStats(
-      [
-        feature("2026-05-25T00:00:00Z"), // 7 days
-        feature("2026-04-01T00:00:00Z"), // ~2 months
-        feature("2024-01-01T00:00:00Z"), // ~2.4 years
-        feature("2015-01-01T00:00:00Z"), // > 5 years
-      ],
-      NOW,
-    );
-    expect(stats.recencyDistribution.map((b) => b.count)).toEqual([1, 1, 0, 0, 1, 1]);
-  });
-
-  it("fills gaps in the per-year distribution", () => {
-    const stats = computePulseStats([feature("2020-01-01T00:00:00Z"), feature("2026-01-01T00:00:00Z")], NOW);
-    expect(stats.editsPerYear).toEqual([
-      { year: "2020", count: 1 },
-      { year: "2021", count: 0 },
-      { year: "2022", count: 0 },
-      { year: "2023", count: 0 },
-      { year: "2024", count: 0 },
-      { year: "2025", count: 0 },
-      { year: "2026", count: 1 },
-    ]);
   });
 });
 

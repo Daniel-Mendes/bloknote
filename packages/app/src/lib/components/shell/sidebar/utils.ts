@@ -226,7 +226,7 @@ export function sortChildren(item: DataTree): SortedChildren | undefined {
   return {
     geographic: grouped.geographic?.sort(nameSort).map(([slug]) => slug) ?? [],
     route: grouped.route?.sort(routeSort).map(([slug]) => slug) ?? [],
-    area: grouped.area?.sort(areaSort).map(([slug]) => slug) ?? [],
+    area: grouped.area?.sort(nameSort).map(([slug]) => slug) ?? [],
     gym: grouped.gym?.sort(nameSort).map(([slug]) => slug) ?? [],
     other: grouped.other?.sort(nameSort).map(([slug]) => slug) ?? [],
   };
@@ -243,12 +243,6 @@ export function sortChildren(item: DataTree): SortedChildren | undefined {
     const refA = getGradeReference(tagsA);
     const refB = getGradeReference(tagsB);
     const diff = (refB || 0) - (refA || 0);
-    if (diff) return diff;
-    return nameSort([_aSlug, a], [_bSlug, b]);
-  }
-
-  function areaSort([_aSlug, a]: [string, DataTree], [_bSlug, b]: [string, DataTree]) {
-    const diff = (b.stats?.totalRoutes || 0) - (a.stats?.totalRoutes || 0);
     if (diff) return diff;
     return nameSort([_aSlug, a], [_bSlug, b]);
   }
