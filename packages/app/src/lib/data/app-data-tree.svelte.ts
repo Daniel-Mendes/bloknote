@@ -56,7 +56,6 @@ export class AppDataTree {
     if (this.#parentMap.has(slug)) {
       // Fetch the existing proxy from the map
       const existingNode = this.#parentMap.get(slug)!;
-      if (element.stats && !existingNode.stats) existingNode.stats = element.stats;
       if (element.childrenFetched) existingNode.childrenFetched = true;
       integrateChildren(element.children || {}, existingNode);
       return;

@@ -67,16 +67,6 @@ export class AppState {
     this.undoStack = undoStack;
   }
 
-  async fetchStats(targetSlug: string): Promise<void> {
-    const node = this.tree.getReactiveNode(targetSlug);
-    if (node) {
-      if (node.stats) return;
-
-      const stats = await dataClient.getStats(targetSlug);
-      if (stats) node.stats = stats;
-    }
-  }
-
   #childrenInFlight = new Map<string, Promise<void>>();
 
   fetchChildren(targetSlug: string): Promise<void> {

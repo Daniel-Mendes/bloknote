@@ -166,17 +166,17 @@ describe("db-transport", () => {
     expect(FakeWorker.instances).toHaveLength(1);
 
     // A request from tab b is left unanswered while the leader is closed
-    const pending = sendAndAwait(b, { id: 7, type: "getStats", slug: "x" });
+    const pending = sendAndAwait(b, { id: 7, type: "getNode", slug: "x" });
     await flush();
     a.onmessage = null;
     FakeWorker.autoReply = (worker, req) =>
-      worker === FakeWorker.instances[1] ? { id: req.id, type: "stats", data: { totalRoutes: 42 } } : undefined;
+      worker === FakeWorker.instances[1] ? { id: req.id, type: "node", data: undefined } : undefined;
     lockManager.close();
     await flush();
 
     // Tab b takes over: a new worker is spawned and the replayed request is answered there
     expect(FakeWorker.instances).toHaveLength(2);
     const res = await Promise.race([pending, flush().then(() => "timeout")]);
-    expect(res).toEqual({ id: 7, type: "stats", data: { totalRoutes: 42 } });
+    expect(res).toEqual({ id: 7, type: "node", data: undefined });
   });
 });

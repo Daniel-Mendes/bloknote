@@ -5,13 +5,6 @@ import { ReverseGeolocator } from "./reverse-geolocation.ts";
 import type { Coordinates, DataJSON, GeographicFolderElement, OverpassRequest } from "./types.ts";
 import { isPlaygroundClimbing } from "./world-points.ts";
 import { ensureDirExists, slugify, USER_AGENT } from "@bloknote/reverse-geocoding-data";
-import {
-  addRawSectorStats,
-  computeRawSectorStats,
-  emptyRawSectorStats,
-  type RawSectorStats,
-} from "@bloknote/osm-climbing";
-import type { OsmFeature } from "osm-api";
 import { getStaticIdentifier, osmIndexFile } from "@bloknote/common";
 import { RSS_PREVIOUS_VERSIONS_CACHE } from "./config.ts";
 import {
@@ -289,7 +282,7 @@ async function writeStaticApi(
   // Add info to the geographicTree api endpoints by iterating through it.
   writeChildrenDataToGeoTree([options.outApiDirectory], geographicTree, geolocator);
 
-  console.info("Writing static child, download, and stats endpoints");
+  console.info("Writing static child and download endpoints");
   await writeStaticApiMetadata(join(options.outApiDirectory, "world"), RSS_PREVIOUS_VERSIONS_CACHE);
 }
 
@@ -315,27 +308,6 @@ type DataJSONRecord = Record<string, DataJSON>;
 
 interface GeneratedDirectory {
   data?: DataJSON;
-  totalRoutes: number;
-  /** Raw climbing stats of the whole subtree (issue #114), stored in stats.json */
-  raw: RawSectorStats;
-}
-
-const routeClimbingValues = new Set([
-  "route_bottom",
-  "route_top",
-  "route",
-  "route_start",
-  "boulder",
-  "bouldering",
-  "abseil_route",
-  "abseil",
-  "toprope",
-  "drytooling",
-]);
-
-function isRoute(data: DataJSON | undefined): boolean {
-  if (!data || data.type === "geographic" || !data.tags?.climbing) return false;
-  return data.tags.climbing.split(";").some((value) => routeClimbingValues.has(value.trim()));
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -508,28 +480,15 @@ async function writeStaticApiMetadata(worldDirectory: string, cacheFile?: string
       withFileTypes: true,
     }).filter((entry) => entry.isDirectory());
     const children: DataJSONRecord = {};
-    const childResults: {
-      slug: string;
-      directory: string;
-      result: GeneratedDirectory;
-    }[] = [];
-    let totalRoutes = 0;
-    // Raw climbing stats of this subtree, aggregated bottom-up (issue #114): the clients then only
-    // convert the few grade buckets to their preferred scale instead of parsing every feature.
-    const raw = emptyRawSectorStats();
-    if (data && data.type !== "geographic") addRawSectorStats(raw, computeRawSectorStats([data as OsmFeature]));
 
     for (const entry of childDirectories) {
       const childSlug = slug ? `${slug}/${entry.name}` : entry.name;
       const childDirectory = join(directory, entry.name);
       const result = visit(childDirectory, childSlug);
-      childResults.push({ slug: childSlug, directory: childDirectory, result });
 
       if (!result.data) continue;
       children[childSlug] = result.data;
       download[childSlug] = result.data;
-      totalRoutes += isRoute(result.data) ? 1 : result.totalRoutes;
-      addRawSectorStats(raw, result.raw);
     }
 
     // RSS feed of the recent changesets touching this subtree (issue #281): a post appears in
@@ -553,12 +512,8 @@ async function writeStaticApiMetadata(worldDirectory: string, cacheFile?: string
     }
 
     writeFileSync(join(directory, "children.json"), JSON.stringify(children));
-    // Individual routes have no use for precalculated stats (their page shows no stats panel, and
-    // the client falls back to computing from the features): only areas, crags, and geographic
-    // folders get a stats.json, which keeps the static API small (issue #257)
-    if (!isRoute(data)) writeFileSync(join(directory, "stats.json"), JSON.stringify({ totalRoutes, raw }));
 
-    return { data, totalRoutes, raw };
+    return { data };
   }
 
   visit(worldDirectory, "");

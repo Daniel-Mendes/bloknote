@@ -43,13 +43,6 @@
               </span>
             {/if}
           </Table.Cell>
-          <Table.Cell>
-            {#if child.stats && child.stats.totalRoutes > 0}
-              {child.stats.totalRoutes} routes
-            {:else}
-              No routes
-            {/if}
-          </Table.Cell>
         </Table.Row>
       {/each}
       {#each allChildren?.gym as slug (slug)}

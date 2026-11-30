@@ -2,7 +2,6 @@ import { browser, version } from "$app/env";
 import { apiUrl } from "../network/api-url";
 import type { DataJSON } from "@bloknote/climbing-data-gen";
 import type { OsmFeature } from "osm-api";
-import type { AreaStats } from "#lib/types.js";
 import type {
   DbRequest,
   DbResponse,
@@ -230,10 +229,6 @@ class LocalDb {
 
   async getAllMapElements(): Promise<MapElementFeatureCollection> {
     return (await this.send({ type: "getAllMapElements" }, "allMapElements")).data;
-  }
-
-  async getStats(slug: string): Promise<AreaStats | undefined> {
-    return (await this.send({ type: "getStats", slug }, "stats")).data;
   }
 
   /** Looks elements up by OSM references like `way-123456`. Returns an entry only for the refs found. */

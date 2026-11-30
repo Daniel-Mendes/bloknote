@@ -51,10 +51,6 @@
   <MapLinks {coordinates} name={feature.tags?.name} />
 {/if}
 
-{#if item.stats?.totalRoutes}
-  <p class="text-sm text-muted-foreground">{item.stats.totalRoutes} routes in total</p>
-{/if}
-
 {#await import("#lib/components/sector-stats.svelte")}
   <Loader class="h-24" />
 {:then { default: SectorStats }}

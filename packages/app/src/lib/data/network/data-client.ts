@@ -1,7 +1,7 @@
 import { browser } from "$app/env";
 import { apiUrl, type ApiFile } from "./api-url";
 import type { DataJSON } from "@bloknote/climbing-data-gen";
-import type { AreaStats, DataJSONRecord } from "#lib/types.js";
+import type { DataJSONRecord } from "#lib/types.js";
 import { localDb } from "../db/local-db.svelte";
 import type { MapElementFeatureCollection, TopLevelPoint } from "../db/types";
 import { settings } from "../settings.svelte";
@@ -147,12 +147,6 @@ class DataClient {
 
   async getAllMapElements(): Promise<MapElementFeatureCollection | undefined> {
     return (await this.localReady()) ? localDb.getAllMapElements() : undefined;
-  }
-
-  async getStats(slug: string, customFetch: typeof fetch = globalThis.fetch): Promise<AreaStats | undefined> {
-    if (this.#localNodes.has(slug)) return undefined;
-    if (await this.localReady()) return localDb.getStats(slug);
-    return this.fetchJson<AreaStats>(slug, "stats.json", customFetch);
   }
 }
 

@@ -1,6 +1,5 @@
 import type { DataJSON } from "@bloknote/climbing-data-gen";
 import type { OsmFeature } from "osm-api";
-import type { AreaStats } from "#lib/types.js";
 
 export interface TagFilter {
   key: string;
@@ -76,7 +75,6 @@ export type DbRequest =
   | { id: number; type: "getChildren"; slug: string }
   | { id: number; type: "getSubtreeElements"; slug: string; limit?: number }
   | { id: number; type: "getElements"; slugs: string[] }
-  | { id: number; type: "getStats"; slug: string }
   /** Looks elements up by OSM references like `way-123456` */
   | { id: number; type: "getOsmRefs"; refs: string[] }
   /** Named elements within a bounding box, used to find replacements for deleted elements */
@@ -125,7 +123,6 @@ export type DbResponse =
   | { id: number; type: "children"; data: Record<string, DataJSON> }
   | { id: number; type: "subtreeElements"; data: Record<string, DataJSON>; truncated: boolean }
   | { id: number; type: "elements"; data: Record<string, DataJSON> }
-  | { id: number; type: "stats"; data: AreaStats | undefined }
   | { id: number; type: "osmRefs"; data: Record<string, OsmRefEntry> }
   | { id: number; type: "nearbyElements"; data: NearbyCandidate[] }
   | { id: number; type: "topLevel"; data: TopLevelPoint[] }

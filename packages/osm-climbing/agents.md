@@ -11,8 +11,7 @@ or any other package except `@bloknote/holy-grade` and `osm-api`.
   lengths, phones, coordinates, and the `Grade` type.
 - `src/route-styles.ts`: route style extraction (`extractRouteStyle`, `isTradRoute`), style
   colors/labels, and sector contour geometry.
-- `src/sector-stats.ts`: grade and style distribution statistics (`computeSectorStats`,
-  `mergeSectorStats`).
+- `src/sector-stats.ts`: aggregated climbing counts per subtree (`computeSectorStats`).
 - `src/opening-hours.ts`: `opening_hours` parsing, validation, formatting and week-grid editing.
 
 ## Conventions

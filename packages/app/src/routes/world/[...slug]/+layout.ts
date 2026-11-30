@@ -1,4 +1,4 @@
-import type { AreaStats, DataJSONRecord, DataTree } from "#lib/types.js";
+import type { DataJSONRecord, DataTree } from "#lib/types.js";
 import type { DataJSON } from "@bloknote/climbing-data-gen";
 import type { LayoutLoad } from "./$types";
 import { error } from "@sveltejs/kit";
@@ -28,7 +28,6 @@ export const load: LayoutLoad<LayoutLoadType> = async ({ params, fetch, url }) =
   const promises = {
     self: fetchData(slug),
     children: fetchChildren(slug),
-    stats: fetchStats(slug),
     parents: getParents(slugs),
   };
 
@@ -44,9 +43,6 @@ export const load: LayoutLoad<LayoutLoadType> = async ({ params, fetch, url }) =
     },
     additionalData: await promises.parents,
   };
-
-  const stats = await promises.stats;
-  if (stats) result.currentItem.stats = stats;
 
   const children = await promises.children;
   if (children) {
@@ -81,16 +77,6 @@ export const load: LayoutLoad<LayoutLoadType> = async ({ params, fetch, url }) =
       return await dataClient.getNode(slug, fetch);
     } catch {
       console.warn(`Failed to fetch data for slug: ${slug}`);
-      return undefined;
-    }
-  }
-
-  async function fetchStats(slug: string): Promise<AreaStats | undefined> {
-    try {
-      // Pass SvelteKit's fetch to the dataClient for SSR compatibility
-      return await dataClient.getStats(slug, fetch);
-    } catch {
-      console.warn(`Failed to fetch stats for slug: ${slug}`);
       return undefined;
     }
   }
