@@ -44,6 +44,7 @@ class LocalDb {
   total = $state<number>();
   /** Whether loaded/total currently refers to the download or to the parsing/insertion */
   phase = $state<"download" | "parsing">("download");
+  #subtreeStats = new Map<string, { stats: SectorStats; children: Record<string, SectorStats> }>();
 
   private transport?: DbTransport;
   private nextId = 0;
@@ -168,6 +169,7 @@ class LocalDb {
         "status",
       );
       localStorage.setItem(MARKER_KEY, version ?? "unknown");
+      this.#subtreeStats.clear();
       this.status = "ready";
     } catch (err) {
       console.error("Failed to build the local database:", err);
@@ -192,6 +194,7 @@ class LocalDb {
     try {
       await this.send({ type: "build", version: dataVersion, url: apiUrl("", "download.json"), bytes }, "status");
       localStorage.setItem(MARKER_KEY, dataVersion);
+      this.#subtreeStats.clear();
       this.upstreamChanged = false;
       this.status = "ready";
     } catch (err) {
@@ -217,7 +220,22 @@ class LocalDb {
   }
 
   async getSubtreeStats(slug: string): Promise<{ stats: SectorStats; children: Record<string, SectorStats> }> {
-    return (await this.send({ type: "getSubtreeStats", slug }, "subtreeStats")).data;
+    const data = (await this.send({ type: "getSubtreeStats", slug }, "subtreeStats")).data;
+    this.#subtreeStats.set(slug, data);
+    for (const [childSlug, stats] of Object.entries(data.children)) {
+      this.#subtreeStats.set(childSlug, { stats, children: {} });
+    }
+    return data;
+  }
+
+  cachedSubtreeStats(slug: string): { stats: SectorStats; children: Record<string, SectorStats> } | undefined {
+    return this.#subtreeStats.get(slug);
+  }
+
+  #invalidateSubtreeStats(slug: string) {
+    for (const cached of this.#subtreeStats.keys()) {
+      if (slug === cached || slug.startsWith(`${cached}/`)) this.#subtreeStats.delete(cached);
+    }
   }
 
   /** Fetches the raw elements for the given slugs, used by the search results overview (issue #166) */
@@ -292,6 +310,7 @@ class LocalDb {
     // silently dropping the element, or the ticks list could never place it
     if (!(await this.#whenReady())) return;
     await this.send({ type: "upsertElement", slug, feature }, "elementUpserted");
+    this.#invalidateSubtreeStats(slug);
   }
 
   /** Removes an OSM element from the local working copy (the worker invalidates its stats ancestors). */
@@ -299,6 +318,7 @@ class LocalDb {
     await this.init();
     if (!(await this.#whenReady())) return;
     await this.send({ type: "deleteElement", slug }, "elementDeleted");
+    this.#invalidateSubtreeStats(slug);
   }
 
   /** Waits shortly for the database to become ready (downloads can take a while) */

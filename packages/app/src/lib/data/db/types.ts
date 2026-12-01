@@ -37,6 +37,8 @@ export interface SearchFilters {
   discipline?: StatGradeType;
   /** Only include places within this subtree. The subtree root itself is not included. */
   within?: string;
+  /** Only include climbs without a recognized, primary grading reference. */
+  ungraded?: boolean;
 }
 
 export interface TopLevelPoint {

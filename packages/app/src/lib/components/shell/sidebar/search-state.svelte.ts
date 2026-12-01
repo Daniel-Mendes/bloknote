@@ -7,7 +7,19 @@ import type { StatGradeType } from "@bloknote/osm-climbing";
 export type PremadeFilterKind = "ticked" | "bookmarked" | "commented" | "rated";
 
 /** URL query params holding the complete search query (issue #268) */
-const URL_KEYS = ["q", "types", "styles", "tags", "mine", "gmin", "gmax", "minlen", "discipline", "within"] as const;
+const URL_KEYS = [
+  "q",
+  "types",
+  "styles",
+  "tags",
+  "mine",
+  "gmin",
+  "gmax",
+  "minlen",
+  "discipline",
+  "within",
+  "ungraded",
+] as const;
 const DISCIPLINES: StatGradeType[] = ["route", "boulder", "ice", "aid", "viaFerrata"];
 
 const SEARCH_TYPES: string[] = ["route", "area", "gym"];
@@ -58,6 +70,7 @@ class SearchState {
       this.minLength !== undefined ||
       this.filters.discipline !== undefined ||
       this.filters.within !== undefined
+      || this.filters.ungraded === true
     );
   }
 
@@ -120,6 +133,7 @@ class SearchState {
       gradeMax: undefined,
       discipline: DISCIPLINES.find((type) => type === params.get("discipline")),
       within: params.get("within") || undefined,
+      ungraded: params.get("ungraded") === "1" || undefined,
     };
     this.premades = list("mine").filter((kind): kind is PremadeFilterKind =>
       PREMADE_KINDS.includes(kind as PremadeFilterKind),
@@ -146,6 +160,7 @@ class SearchState {
     setOrDelete("minlen", this.minLengthText.trim());
     setOrDelete("discipline", filters.discipline ?? "");
     setOrDelete("within", filters.within ?? "");
+    setOrDelete("ungraded", filters.ungraded ? "1" : "");
   }
 
   clear() {
@@ -158,6 +173,7 @@ class SearchState {
       gradeMax: undefined,
       discipline: undefined,
       within: undefined,
+      ungraded: undefined,
     };
     this.gradeText = { min: "", max: "" };
     this.premades = [];

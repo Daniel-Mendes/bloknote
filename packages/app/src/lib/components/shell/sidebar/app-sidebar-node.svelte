@@ -38,6 +38,7 @@
   import { afterNavigate, goto } from "$app/navigation";
   import { getSidebarSelection } from "./selection.svelte";
   import { useSidebar } from "#components/ui/sidebar/index.js";
+  import { sidebarChartPreview } from "./chart-preview.svelte.js";
 
   let {
     slug,
@@ -448,7 +449,9 @@
     onmouseenter={() => {
       interacted = true;
       appState.fetchChildren(slug);
+      if (!sidebar.isMobile && ref) sidebarChartPreview.show(item, slug, ref);
     }}
+    onmouseleave={() => !sidebar.isMobile && sidebarChartPreview.scheduleClose()}
     onfocusin={() => (interacted = true)}
     class="w-full"
   >

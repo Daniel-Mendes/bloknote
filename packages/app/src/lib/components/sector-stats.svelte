@@ -2,8 +2,6 @@
   import { building } from "$app/env";
   import type { ScaleId } from "@bloknote/holy-grade";
   import {
-    STAT_STYLE_COLORS,
-    STAT_STYLE_LABELS,
     type GradeBin,
     type SectorStats as Stats,
     type StatGradeType,
@@ -19,13 +17,28 @@
   import { gradingScales } from "#lib/data/grading-scales.svelte.js";
   import type { DataTree } from "#lib/types.js";
 
-  let { item: _item, slug }: { item: DataTree; slug: string } = $props();
+  let { item: _item, slug, compact = false }: { item: DataTree; slug: string; compact?: boolean } = $props();
 
   const appState = getAppState();
   const defaults = $derived(getDefaultGradingScales(slug));
   let stats = $state.raw<Stats | undefined>();
   let error = $state<string | undefined>();
   let loading = $state(false);
+  let notice = $state<string | undefined>();
+  let noticeTimer: ReturnType<typeof setTimeout> | undefined;
+
+  function showNotice(label: string) {
+    notice = `No ${label} climbs in this place.`;
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => (notice = undefined), 2600);
+  }
+
+  function selectUngraded() {
+    void sectorChartFilter.toggle(
+      { slug, scale: displayScale("route"), ungraded: true },
+      stats?.ungraded,
+    );
+  }
 
   const disciplineLabels: Record<StatGradeType, string> = {
     route: "Routes",
@@ -53,13 +66,6 @@
     void sectorChartFilter.toggle({ slug, gradeType: type, scale: displayScale(type), bin, style }, count);
   }
 
-  function selectStyle(type: StatGradeType, style: StatStyleKey) {
-    const summary = stats?.disciplines
-      .find((discipline) => discipline.type === type)
-      ?.styles.find((entry) => entry.style === style);
-    void sectorChartFilter.toggle({ slug, gradeType: type, scale: displayScale(type), style }, summary?.total);
-  }
-
   $effect(() => {
     sectorChartFilter.setScope(slug);
     const revision = appState.osmUser.statsRevision;
@@ -70,8 +76,9 @@
       return;
     }
     void revision;
+    stats = localDb.cachedSubtreeStats(slug)?.stats;
     let cancelled = false;
-    loading = true;
+    loading = !stats;
     error = undefined;
     localDb
       .getSubtreeStats(slug)
@@ -110,63 +117,28 @@
     Download the full database to compute charts for this place.
   </div>
 {:else if stats?.total}
-  <section class="flex flex-col gap-3 rounded-md border p-3.5" aria-label="Climbing statistics">
-    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+  <section class={compact ? "flex flex-col gap-3" : "flex flex-col gap-4 rounded-md border p-3.5"} aria-label="Climbing statistics">
+    <div class="flex items-center gap-2 text-xs text-muted-foreground">
       <span class="text-sm font-semibold text-foreground">{stats.total} climbs</span>
-      {#each stats.disciplines as discipline (discipline.type)}
-        <span>{discipline.total} {disciplineLabels[discipline.type].toLowerCase()}</span>
-      {/each}
       {#if stats.ungraded > 0}
-        <span>{stats.ungraded} ungraded</span>
+        <Button
+          size="xs"
+          variant="ghost"
+          aria-pressed={sectorChartFilter.selection?.ungraded === true}
+          onclick={selectUngraded}
+          title="Filter for ungraded climbs"
+        >
+          {stats.ungraded} ungraded
+        </Button>
       {/if}
     </div>
 
-    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-      {#each stats.disciplines as discipline (discipline.type)}
-        {#each discipline.styles as style (`${discipline.type}:${style.style}`)}
-          <Button
-            size="xs"
-            variant={sectorChartFilter.selection?.gradeType === discipline.type &&
-            sectorChartFilter.selection?.style === style.style &&
-            sectorChartFilter.selection?.bin === undefined
-              ? "default"
-              : "outline"}
-            aria-pressed={sectorChartFilter.selection?.gradeType === discipline.type &&
-              sectorChartFilter.selection?.style === style.style &&
-              sectorChartFilter.selection?.bin === undefined}
-            onclick={() => selectStyle(discipline.type, style.style)}
-            title="Filter by {STAT_STYLE_LABELS[style.style]}"
-          >
-            <span class="size-2.5 rounded-xs" style:background-color={STAT_STYLE_COLORS[style.style]}></span>
-            <span class="text-muted-foreground">{STAT_STYLE_LABELS[style.style]}:</span>
-            <span class="font-medium">{style.total}</span>
-          </Button>
-        {/each}
-      {/each}
-    </div>
-
-    {#if sectorChartFilter.selection?.slug === slug}
-      <div class="flex items-center justify-between gap-2 rounded-md bg-muted px-3 py-2 text-xs">
-        <span>
-          Filtered by {sectorChartFilter.selection.bin?.label ?? "all grades"}
-          {sectorChartFilter.selection.style
-            ? `· ${STAT_STYLE_LABELS[sectorChartFilter.selection.style]}`
-            : ""}
-        </span>
-        <button
-          type="button"
-          class="font-medium underline underline-offset-2"
-          onclick={() => sectorChartFilter.clear()}
-        >
-          Clear
-        </button>
-      </div>
-    {/if}
-    <div class="grid gap-4 md:grid-cols-2">
+    <div class={compact ? "grid gap-3" : "grid gap-4 md:grid-cols-2 xl:grid-cols-3"}>
       {#each stats.disciplines as discipline (discipline.type)}
         {#if discipline.styles.some((style) => Object.keys(style.grades).length > 0)}
           <GradeHistogram
             stats={discipline}
+            {compact}
             scale={displayScale(discipline.type)}
             label={disciplineLabels[discipline.type]}
             selectedBin={sectorChartFilter.selection?.gradeType === discipline.type
@@ -175,10 +147,29 @@
             selectedStyle={sectorChartFilter.selection?.gradeType === discipline.type
               ? sectorChartFilter.selection.style
               : undefined}
+            onselectall={(count) =>
+              sectorChartFilter.toggle(
+                { slug, gradeType: discipline.type, scale: displayScale(discipline.type) },
+                count,
+              )}
+            onselectstyle={(style, count) =>
+              sectorChartFilter.toggle(
+                { slug, gradeType: discipline.type, scale: displayScale(discipline.type), style },
+                count,
+              )}
             onselect={(bin, style, count) => selection(discipline.type, bin, style, count)}
+            onempty={showNotice}
           />
         {/if}
       {/each}
     </div>
   </section>
+  {#if notice}
+    <div
+      role="status"
+      class="fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-md border bg-popover px-3 py-2 text-sm text-popover-foreground shadow-lg"
+    >
+      {notice}
+    </div>
+  {/if}
 {/if}

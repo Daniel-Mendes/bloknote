@@ -551,6 +551,9 @@ function buildFilterQuery(filters: SearchFilters): { sql: string; bind: (string 
     where.push("substr(slug, 1, ?) = ?");
     bind.push(filters.within.length + 1, `${filters.within}/`);
   }
+  if (filters.ungraded) {
+    where.push("grade_ref IS NULL");
+  }
   if (filters.styles.length > 0) {
     const parsedStyles = new Set([
       "sport",

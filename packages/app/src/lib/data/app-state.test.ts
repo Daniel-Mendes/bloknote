@@ -268,7 +268,13 @@ describe("AppState.createSectorWithItems", () => {
     const { state, tree } = makeState();
     const s1 = "europe/france/fontainebleau/crag-a/r1";
     const route = tree.getReactiveNode(s1)!.feature as OsmNode;
-    route.tags = { climbing: "route_bottom", name: "Tall", "climbing:grade:french": "6a", ele: "25 m" };
+    route.tags = {
+      climbing: "route_bottom",
+      "climbing:sport": "yes",
+      name: "Tall",
+      "climbing:grade:french": "6a",
+      ele: "25 m",
+    };
 
     const diagsBefore = getFeatureDiagnostics(route);
     const eleFix = diagsBefore.find((d) => d.id === "deprecated:ele")!.fixes![0]!;

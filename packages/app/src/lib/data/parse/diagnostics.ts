@@ -2,6 +2,7 @@ import type { DataJSON } from "@bloknote/climbing-data-gen";
 import type { Key, OsmFeature, Tags } from "osm-api";
 import type { DataTree } from "#lib/types.js";
 import {
+  classifyClimbStyle,
   featureToTypeOSM,
   getGrade,
   getTagRule,
@@ -143,6 +144,22 @@ export function getFeatureDiagnostics(feature: OsmFeature, children?: OsmFeature
 
   const presentGradeKeys = GRADE_KEYS.filter((k) => nonEmpty(tags[k]));
   const primaryGradeKeys = presentGradeKeys.filter((k) => !SECONDARY_GRADE_KEYS.has(k));
+
+  if (featureType === "route" && classifyClimbStyle(tags) === "unknown") {
+    diagnostics.push({
+      id: "missing:climbing-style",
+      severity: "warning",
+      title: "Unknown climbing style",
+      description:
+        "This route is neither sport, trad, top-rope, deep-water, boulder, ice, mixed, dry-tooling, aid, nor via ferrata. Add its climbing style so it can be filtered accurately.",
+      tags: ["climbing:sport", "climbing:trad"],
+      fixes: [
+        { label: "Set sport climbing", patch: { set: { "climbing:sport": "yes" } } },
+        { label: "Set trad climbing", patch: { set: { "climbing:trad": "yes" } } },
+        { label: "Set top-rope", patch: { set: { "climbing:toprope": "yes" } } },
+      ],
+    });
+  }
 
   if (primaryGradeKeys.length > 1) {
     diagnostics.push({

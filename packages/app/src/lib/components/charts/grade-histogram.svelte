@@ -11,6 +11,7 @@
     type StatStyleKey,
   } from "@bloknote/osm-climbing";
   import type { ScaleId } from "@bloknote/holy-grade";
+  import { Button } from "#components/ui/button/index.js";
 
   let {
     stats,
@@ -19,6 +20,10 @@
     selectedBin,
     selectedStyle,
     onselect,
+    onempty,
+    onselectall,
+    onselectstyle,
+    compact = false,
   }: {
     stats: StatDisciplineSummary;
     scale: ScaleId;
@@ -26,6 +31,10 @@
     selectedBin?: string;
     selectedStyle?: StatStyleKey;
     onselect: (bin: GradeBin, style?: StatStyleKey, count?: number) => void;
+    onempty: (label: string) => void;
+    onselectall: (count: number) => void;
+    onselectstyle: (style: StatStyleKey, count: number) => void;
+    compact?: boolean;
   } = $props();
 
   const bins = $derived(getGradeBins(scale));
@@ -50,14 +59,17 @@
     return result;
   });
   const maximum = $derived(Math.max(1, ...bins.map((bin) => countInGradeBin(stats, bin))));
-  const height = 190;
-  const padding = { top: 10, right: 8, bottom: 38, left: 30 };
+  const height = $derived(compact ? 140 : 170);
+  const padding = $derived(compact ? { top: 4, right: 4, bottom: 32, left: 24 } : { top: 8, right: 6, bottom: 36, left: 28 });
   const xDomain = $derived(bins.map((bin) => bin.id));
   const labelById = $derived(new Map(bins.map((bin) => [bin.id, bin.label])));
   let width = $state(0);
 
   function choose(bin: GradeBin, style?: StatStyleKey, count = 0, event?: KeyboardEvent) {
-    if (count === 0) return;
+    if (count === 0) {
+      onempty(bin.label);
+      return;
+    }
     if (event && event.key !== "Enter" && event.key !== " ") return;
     event?.preventDefault();
     onselect(bin, style, count);
@@ -66,10 +78,35 @@
 
 <figure class="flex min-w-0 flex-col gap-2" aria-label="{label} grade distribution">
   <figcaption class="flex items-baseline justify-between gap-2">
-    <span class="text-sm font-semibold">{label}</span>
-    <span class="text-xs text-muted-foreground">{stats.total} climbs · {scale}</span>
+    <Button
+      variant="ghost"
+      size="sm"
+      class="-ml-2 justify-start"
+      aria-pressed={selectedBin === undefined && selectedStyle === undefined}
+      onclick={() => onselectall(stats.total)}
+      title="Filter all {label.toLowerCase()}"
+    >
+      <span class="font-semibold">{label}</span>
+      <span class="text-xs text-muted-foreground">{stats.total} climbs · {scale}</span>
+    </Button>
   </figcaption>
-  <div class="w-full min-w-0" bind:clientWidth={width}>
+  <div class="flex flex-wrap gap-1">
+    {#each stats.styles as style (style.style)}
+      <Button
+        variant="ghost"
+        size="xs"
+        class={selectedBin === undefined && selectedStyle === style.style ? "bg-muted" : ""}
+        aria-pressed={selectedBin === undefined && selectedStyle === style.style}
+        onclick={() => onselectstyle(style.style, style.total)}
+        title="Filter by {STAT_STYLE_LABELS[style.style]}"
+      >
+        <span class="size-2.5 rounded-xs" style:background-color={STAT_STYLE_COLORS[style.style]}></span>
+        <span class="text-muted-foreground">{STAT_STYLE_LABELS[style.style]}:</span>
+        <span class="font-medium">{style.total}</span>
+      </Button>
+    {/each}
+  </div>
+  <div class={compact ? "w-full max-w-72 min-w-0" : "w-full max-w-md min-w-0"} bind:clientWidth={width}>
     {#if width > 0}
       <Chart
         data={segments}

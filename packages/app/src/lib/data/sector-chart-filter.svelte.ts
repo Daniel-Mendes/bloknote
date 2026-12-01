@@ -8,10 +8,11 @@ import { localDb } from "./db/local-db.svelte.js";
 
 export interface SectorChartSelection {
   slug: string;
-  gradeType: StatGradeType;
+  gradeType?: StatGradeType;
   scale: ScaleId;
   bin?: GradeBin;
   style?: StatStyleKey;
+  ungraded?: boolean;
 }
 
 interface PreviousGradeFilters {
@@ -22,6 +23,7 @@ interface PreviousGradeFilters {
   discipline: StatGradeType | undefined;
   styles: string[];
   within: string | undefined;
+  ungraded: boolean | undefined;
 }
 
 class SectorChartFilter {
@@ -46,10 +48,13 @@ class SectorChartFilter {
         discipline: searchState.filters.discipline,
         styles: [...searchState.filters.styles],
         within: searchState.filters.within,
+        ungraded: searchState.filters.ungraded,
       };
     }
     this.selection = selection;
-    searchState.gradeText = {
+    searchState.gradeText = selection.ungraded
+      ? { min: "", max: "" }
+      : {
       min: selection.bin && Number.isFinite(selection.bin.min)
         ? (getGradeFromReference(selection.bin.min + 1, selection.scale) ?? "")
         : "",
@@ -57,11 +62,16 @@ class SectorChartFilter {
         ? (getGradeFromReference(selection.bin.max, selection.scale) ?? "")
         : "",
     };
-    searchState.filters.gradeMin = selection.bin && Number.isFinite(selection.bin.min) ? selection.bin.min + 1 : undefined;
-    searchState.filters.gradeMax = selection.bin && Number.isFinite(selection.bin.max) ? selection.bin.max : undefined;
+    searchState.filters.gradeMin =
+      !selection.ungraded && selection.bin && Number.isFinite(selection.bin.min)
+        ? selection.bin.min + 1
+        : undefined;
+    searchState.filters.gradeMax =
+      !selection.ungraded && selection.bin && Number.isFinite(selection.bin.max) ? selection.bin.max : undefined;
     searchState.filters.discipline = selection.gradeType;
     searchState.filters.styles = selection.style ? [selection.style] : [];
     searchState.filters.within = selection.slug;
+    searchState.filters.ungraded = selection.ungraded || undefined;
     if (count === 1) {
       const only = await localDb.getOnlyFilterMatch(searchState.dbFilters());
       if (only) {
@@ -76,7 +86,8 @@ class SectorChartFilter {
       this.selection?.slug === selection.slug &&
       this.selection.gradeType === selection.gradeType &&
       this.selection.bin?.id === selection.bin?.id &&
-      this.selection.style === selection.style
+      this.selection.style === selection.style &&
+      this.selection.ungraded === selection.ungraded
     );
   }
 
@@ -89,6 +100,7 @@ class SectorChartFilter {
     searchState.filters.discipline = this.#previous.discipline;
     searchState.filters.styles = this.#previous.styles;
     searchState.filters.within = this.#previous.within;
+    searchState.filters.ungraded = this.#previous.ungraded;
     this.#previous = undefined;
   }
 }

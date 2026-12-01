@@ -11,7 +11,13 @@ function route(tags: Record<string, string>): OsmFeature {
 describe("getFeatureDiagnostics", () => {
   it("reports clean routes with no diagnostics", () => {
     const diags = getFeatureDiagnostics(
-      route({ sport: "climbing", climbing: "route_bottom", name: "Action Directe", "climbing:grade:uiaa": "XI" }),
+      route({
+        sport: "climbing",
+        climbing: "route_bottom",
+        "climbing:sport": "yes",
+        name: "Action Directe",
+        "climbing:grade:uiaa": "XI",
+      }),
     );
     expect(diags).toEqual([]);
   });
@@ -57,6 +63,29 @@ describe("getFeatureDiagnostics", () => {
       }),
     );
     expect(ukTrad.some((d) => d.id === "duplicate:grades")).toBe(false);
+  });
+
+  it("flags routes with an unknown climbing style", () => {
+    const diags = getFeatureDiagnostics(
+      route({
+        sport: "climbing",
+        climbing: "route_bottom",
+        name: "Mystery",
+        "climbing:grade:french": "6a",
+      }),
+    );
+    expect(diags.some((d) => d.id === "missing:climbing-style")).toBe(true);
+    expect(
+      getFeatureDiagnostics(
+        route({
+          sport: "climbing",
+          climbing: "route_bottom",
+          name: "Sport Route",
+          "climbing:sport": "yes",
+          "climbing:grade:french": "6a",
+        }),
+      ).some((d) => d.id === "missing:climbing-style"),
+    ).toBe(false);
   });
 
   it("flags project routes that have a grade set", () => {

@@ -1,0 +1,35 @@
+import type { DataTree } from "#lib/types.js";
+
+class SidebarChartPreview {
+  item = $state.raw<DataTree | undefined>();
+  slug = $state<string | undefined>();
+  left = $state(0);
+  top = $state(0);
+  #closeTimer: ReturnType<typeof setTimeout> | undefined;
+
+  show(item: DataTree, slug: string, anchor: HTMLElement) {
+    clearTimeout(this.#closeTimer);
+    const bounds = anchor.getBoundingClientRect();
+    this.item = item;
+    this.slug = slug;
+    this.left = bounds.right + 8;
+    this.top = Math.min(bounds.top, window.innerHeight - 520);
+  }
+
+  scheduleClose() {
+    clearTimeout(this.#closeTimer);
+    this.#closeTimer = setTimeout(() => this.close(), 120);
+  }
+
+  keepOpen() {
+    clearTimeout(this.#closeTimer);
+  }
+
+  close() {
+    clearTimeout(this.#closeTimer);
+    this.item = undefined;
+    this.slug = undefined;
+  }
+}
+
+export const sidebarChartPreview = new SidebarChartPreview();

@@ -28,6 +28,7 @@
   import { allScales } from "@bloknote/holy-grade";
   import SidebarBulkDialogs, { type BulkDialogKind } from "./sidebar-bulk-dialogs.svelte";
   import { SidebarSelection, setSidebarSelection } from "./selection.svelte";
+  import { sidebarChartPreview } from "./chart-preview.svelte.js";
 
   /** Above this many matches, the tree isn't opened automatically to reveal them */
   const EXPAND_LIMIT = 1000;
@@ -36,6 +37,40 @@
 
   const appState = getAppState();
   const sidebar = Sidebar.useSidebar();
+  const activeFilters = $derived.by(() => {
+    const filters: { label: string; clear: () => void }[] = [];
+    if (searchState.filters.text.trim()) {
+      filters.push({ label: `“${searchState.filters.text.trim()}”`, clear: () => (searchState.filters.text = "") });
+    }
+    if (searchState.filters.styles.length > 0) {
+      for (const style of searchState.filters.styles) {
+        filters.push({
+          label: ROUTE_STYLE_LABELS[style as keyof typeof ROUTE_STYLE_LABELS] ?? style,
+          clear: () => (searchState.filters.styles = searchState.filters.styles.filter((value) => value !== style)),
+        });
+      }
+    }
+    if (searchState.gradeText.min || searchState.gradeText.max) {
+      filters.push({
+        label: [searchState.gradeText.min, searchState.gradeText.max].filter(Boolean).join("–") || "Grade",
+        clear: () => (searchState.gradeText = { min: "", max: "" }),
+      });
+    }
+    if (searchState.filters.ungraded) {
+      filters.push({ label: "Ungraded", clear: () => (searchState.filters.ungraded = undefined) });
+    }
+    if (searchState.filters.discipline) {
+      const label = searchState.filters.discipline === "viaFerrata" ? "Via ferrata" : searchState.filters.discipline;
+      filters.push({ label, clear: () => (searchState.filters.discipline = undefined) });
+    }
+    if (searchState.filters.within) {
+      filters.push({
+        label: `Within ${searchState.filters.within.split("/").at(-1)?.replaceAll("-", " ") ?? "place"}`,
+        clear: () => (searchState.filters.within = undefined),
+      });
+    }
+    return filters;
+  });
 
   // Reveal the current position when navigating: reopen the sidebar if it was collapsed.
   afterNavigate(() => {
@@ -366,6 +401,23 @@
     </div>
   </Sidebar.Header>
   <Sidebar.Content bind:ref={contentRef} onscroll={scheduleUnindent} class="overflow-x-hidden">
+    {#if searchState.active}
+      <div class="flex flex-col gap-2 border-b px-3 py-2">
+        <div class="flex flex-wrap gap-1">
+          {#each activeFilters as filter (filter.label)}
+            <Button size="xs" variant="ghost" class="h-6 px-2" onclick={filter.clear}>
+              {filter.label}
+              <span class="icon-[lucide--x] shrink-0 size-3"></span>
+            </Button>
+          {/each}
+        </div>
+        {#if searchState.result}
+          <span class="text-xs font-medium text-muted-foreground">
+            {searchState.result.status === "searching" ? "Searching… " : ""}{searchState.result.matches.size} results
+          </span>
+        {/if}
+      </div>
+    {/if}
     {#if searchState.active && !localDb.ready && localDb.status !== "error"}
       <div class="flex flex-col gap-2 px-4 py-2 text-sm text-muted-foreground">
         <span>
@@ -468,11 +520,7 @@
         </Sidebar.GroupContent>
       </Sidebar.Group>
     {/if}
-    {#if searchState.result?.status === "searching"}
-      <span class="px-4 py-2 text-sm text-muted-foreground">
-        Searching... {searchState.result.matches.size} matches
-      </span>
-    {:else if searchState.result?.status === "paused"}
+    {#if searchState.result?.status === "paused"}
       <div class="flex flex-col gap-2 px-4 py-2 text-sm text-muted-foreground">
         <span>{searchState.result.matches.size} matches so far</span>
         <Button size="xs" variant="outline" onclick={() => searchState.loadMore?.()}>Load more results</Button>
@@ -529,6 +577,24 @@
   {/if}
   <Sidebar.Rail class="translate-x-0" />
 </Sidebar.Root>
+
+{#if !sidebar.isMobile && sidebarChartPreview.item && sidebarChartPreview.slug}
+  <div
+    role="region"
+    aria-label="Place chart preview"
+    class="fixed z-50 max-h-[min(32rem,calc(100vh-2rem))] w-80 overflow-y-auto rounded-lg border bg-popover p-3 shadow-lg"
+    style:left="{sidebarChartPreview.left}px"
+    style:top="{Math.max(16, sidebarChartPreview.top)}px"
+    onmouseenter={() => sidebarChartPreview.keepOpen()}
+    onmouseleave={() => sidebarChartPreview.scheduleClose()}
+  >
+    {#await import("#lib/components/sector-stats.svelte")}
+      <span class="text-xs text-muted-foreground">Loading charts…</span>
+    {:then { default: SectorStats }}
+      <SectorStats item={sidebarChartPreview.item} slug={sidebarChartPreview.slug} compact />
+    {/await}
+  </div>
+{/if}
 
 <SidebarBulkDialogs bind:dialog={bulkDialog} {selection} />
 <SearchDialog bind:open={searchDialogOpen} onShowResults={showResults} />
