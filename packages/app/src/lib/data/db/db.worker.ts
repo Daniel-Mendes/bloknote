@@ -2,7 +2,15 @@ import sqlite3InitModule, { type Database } from "@sqlite.org/sqlite-wasm";
 import type { DataJSON } from "@bloknote/climbing-data-gen";
 import { featureToType, getName } from "#lib/data/parse/data.js";
 import { getParentSlug } from "#lib/helpers/slug.js";
-import { getCoordinates, getGrade, getGradeReference } from "@bloknote/osm-climbing";
+import {
+  computeClimbStats,
+  emptySectorStats,
+  getCoordinates,
+  getGrade,
+  getGradeReference,
+  mergeSectorStats,
+  type SectorStats,
+} from "@bloknote/osm-climbing";
 import type { OsmFeature } from "osm-api";
 import { getColorFromGrade } from "#lib/data/network/grade.js";
 import { buildSectorContour, extractRouteStyle, FEATURE_COLORS, ROUTE_STYLE_COLORS } from "@bloknote/osm-climbing";
@@ -17,9 +25,18 @@ import type {
 } from "./types";
 
 /** Bump when the tables change: the database is then downloaded again */
-const SCHEMA = 5;
+const SCHEMA = 7;
 
 let dbPromise: Promise<{ db: Database; persistent: boolean; opfsUsable: boolean }> | undefined;
+const subtreeStatsCache = new Map<string, SectorStats>();
+
+function invalidateStats(slug: string) {
+  let current: string | undefined = slug;
+  while (current !== undefined) {
+    subtreeStatsCache.delete(current);
+    current = getParentSlug(current);
+  }
+}
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -102,11 +119,13 @@ async function installPool(sqlite3: Awaited<ReturnType<typeof sqlite3InitModule>
 }
 
 function createSchema(db: Database) {
+  subtreeStatsCache.clear();
   db.exec(`
     DROP TABLE IF EXISTS elements;
     DROP TABLE IF EXISTS places;
     CREATE TABLE elements (
       slug TEXT PRIMARY KEY, parent_slug TEXT NOT NULL, data TEXT NOT NULL, type TEXT NOT NULL, grade_ref REAL,
+      discipline TEXT, stat_style TEXT,
       osm_ref TEXT
     );
     CREATE INDEX elements_parent ON elements (parent_slug);
@@ -166,13 +185,14 @@ async function doBuild(url: string, version: string, bytes: number | undefined) 
     loaded += value.length;
     postBuildProgress(loaded, total, "download");
   }
+
   const records: Record<string, DataJSON> = JSON.parse(await new Blob(chunks as BlobPart[]).text());
 
   db.transaction(() => {
     createSchema(db);
     db.exec("DELETE FROM meta;");
     const insertElement = db.prepare(
-      "INSERT INTO elements (slug, parent_slug, data, type, grade_ref, osm_ref) VALUES (?, ?, ?, ?, ?, ?)",
+      "INSERT INTO elements (slug, parent_slug, data, type, grade_ref, discipline, stat_style, osm_ref) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
     );
     const insertPlace = db.prepare("INSERT INTO places (name, slug) VALUES (?, ?)");
     try {
@@ -187,6 +207,10 @@ async function doBuild(url: string, version: string, bytes: number | undefined) 
             JSON.stringify(feature),
             featureToType(feature) ?? "other",
             gradeRef ?? null,
+            feature.type === "geographic" ? null : (computeClimbStats(feature).disciplines[0]?.type ?? null),
+            feature.type === "geographic"
+              ? null
+              : (computeClimbStats(feature).disciplines[0]?.styles[0]?.style ?? null),
             feature.type === "geographic" ? null : `${feature.type}-${feature.id}`,
           ])
           .stepReset();
@@ -203,6 +227,47 @@ async function doBuild(url: string, version: string, bytes: number | undefined) 
     }
     db.exec({ sql: "INSERT INTO meta (key, value) VALUES ('version', ?)", bind: [`${version}:${SCHEMA}`] });
   });
+}
+
+function getSubtreeRows(db: Database, slug: string) {
+  const rows = slug
+    ? db.selectArrays("SELECT slug, parent_slug, data FROM elements WHERE slug = ? OR substr(slug, 1, ?) = ?", [
+        slug,
+        slug.length + 1,
+        `${slug}/`,
+      ])
+    : db.selectArrays("SELECT slug, parent_slug, data FROM elements");
+  return rows.map(([slug, parentSlug, data]) => ({
+    slug: slug as string,
+    parentSlug: parentSlug as string,
+    data: data as string,
+  }));
+}
+
+function computeSubtreeStats(db: Database, rootSlug: string) {
+  const rows = getSubtreeRows(db, rootSlug);
+  const rowsBySlug = new Map(rows.map((row) => [row.slug, row]));
+  const childSlugs = new Map<string, string[]>();
+  for (const row of rows) {
+    childSlugs.set(row.parentSlug, (childSlugs.get(row.parentSlug) ?? []).concat(row.slug));
+  }
+
+  const compute = (slug: string): SectorStats => {
+    const cached = subtreeStatsCache.get(slug);
+    if (cached) return cached;
+    const children = childSlugs.get(slug) ?? [];
+    const row = rowsBySlug.get(slug);
+    const feature = row ? (JSON.parse(row.data) as DataJSON) : undefined;
+    const own = feature && feature.type !== "geographic" ? computeClimbStats(feature as OsmFeature) : emptySectorStats();
+    const aggregate = mergeSectorStats([own, ...children.map(compute)]);
+    if (children.length > 0 || slug === rootSlug) subtreeStatsCache.set(slug, aggregate);
+    return aggregate;
+  };
+
+  return {
+    stats: compute(rootSlug),
+    children: Object.fromEntries((childSlugs.get(rootSlug) ?? []).map((slug) => [slug, compute(slug)])),
+  };
 }
 
 function toMatchQuery(query: string): string | undefined {
@@ -478,22 +543,44 @@ function buildFilterQuery(filters: SearchFilters): { sql: string; bind: (string 
     where.push("grade_ref <= ?");
     bind.push(filters.gradeMax);
   }
+  if (filters.discipline) {
+    where.push("discipline = ?");
+    bind.push(filters.discipline);
+  }
+  if (filters.within !== undefined) {
+    where.push("substr(slug, 1, ?) = ?");
+    bind.push(filters.within.length + 1, `${filters.within}/`);
+  }
   if (filters.styles.length > 0) {
-    // A route graded in a style's own scale (e.g. climbing:grade:ice) belongs to that style
+    const parsedStyles = new Set([
+      "sport",
+      "viaferrata",
+      "trad",
+      "mixed",
+      "unknown",
+      "boulder",
+      "ice",
+      "aid",
+      "dry",
+      "toprope",
+      "deepwater",
+    ]);
+    // Chart styles are matched exactly as classified. Filters without a chart category retain raw tag matching.
     where.push(
       `(${filters.styles
-        .map(
-          () =>
-            "(json_extract(data, ?) = 'yes' OR CAST(json_extract(data, ?) AS REAL) > 0 OR json_extract(data, ?) IS NOT NULL)",
+        .map((style) =>
+          parsedStyles.has(style)
+            ? "stat_style = ?"
+            : "(json_extract(data, ?) = 'yes' OR CAST(json_extract(data, ?) AS REAL) > 0 OR json_extract(data, ?) IS NOT NULL)",
         )
         .join(" OR ")})`,
     );
     bind.push(
-      ...filters.styles.flatMap((style) => [
-        tagPath(`climbing:${style}`),
-        tagPath(`climbing:${style}`),
-        tagPath(`climbing:grade:${style}`),
-      ]),
+      ...filters.styles.flatMap((style) =>
+        parsedStyles.has(style)
+          ? [style]
+          : [tagPath(`climbing:${style}`), tagPath(`climbing:${style}`), tagPath(`climbing:grade:${style}`)],
+      ),
     );
   }
   for (const { key, value, op } of filters.tags) {
@@ -626,6 +713,8 @@ async function handle(req: DbRequest): Promise<DbResponse> {
       );
       return { id: req.id, type: "subtreeElements", data, truncated };
     }
+    case "getSubtreeStats":
+      return { id: req.id, type: "subtreeStats", data: computeSubtreeStats(db, req.slug) };
     case "getElements": {
       const data: Record<string, DataJSON> = {};
       for (let i = 0; i < req.slugs.length; i += 500) {
@@ -637,6 +726,16 @@ async function handle(req: DbRequest): Promise<DbResponse> {
         for (const [slug, json] of rows) data[slug as string] = JSON.parse(json as string) as DataJSON;
       }
       return { id: req.id, type: "elements", data };
+    }
+    case "getOnlyFilterMatch": {
+      const query = buildFilterQuery(req.filters);
+      if (!query) return { id: req.id, type: "onlyFilterMatch", data: undefined };
+      const rows = db.selectArrays(`SELECT slug, data FROM elements WHERE ${query.sql} LIMIT 2`, query.bind);
+      const data =
+        rows.length === 1
+          ? { slug: rows[0]![0] as string, feature: JSON.parse(rows[0]![1] as string) as DataJSON }
+          : undefined;
+      return { id: req.id, type: "onlyFilterMatch", data };
     }
     case "getTopLevel": {
       // Places directly under a geographic folder, with their coordinates (center for ways and relations)
@@ -862,15 +961,15 @@ async function handle(req: DbRequest): Promise<DbResponse> {
       return { id: req.id, type: "areaChain", chain: matchAreaChain(db, req.segments) };
     }
     case "upsertElement": {
-      // Locally created (not yet pushed) elements are inserted so they resolve like dataset
-      // elements: the ticks list can already place them, and they are matched by name
+      // Insert local edits (including temporary elements) into the working dataset.
       const { slug, feature } = req;
       const type = featureToType(feature) ?? "other";
       const parentSlug = slug.includes("/") ? slug.slice(0, slug.lastIndexOf("/")) : "";
       const upsert = db.prepare(
-        `INSERT INTO elements (slug, parent_slug, data, type, grade_ref, osm_ref) VALUES (?, ?, ?, ?, ?, ?)
+        `INSERT INTO elements (slug, parent_slug, data, type, grade_ref, discipline, stat_style, osm_ref) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(slug) DO UPDATE SET parent_slug = excluded.parent_slug, data = excluded.data,
-           type = excluded.type, osm_ref = excluded.osm_ref`,
+           type = excluded.type, grade_ref = excluded.grade_ref, discipline = excluded.discipline,
+           stat_style = excluded.stat_style, osm_ref = excluded.osm_ref`,
       );
       const name = getName(feature);
       upsert
@@ -880,16 +979,20 @@ async function handle(req: DbRequest): Promise<DbResponse> {
           JSON.stringify(feature),
           type,
           getGradeReference(feature.tags ?? {}) ?? null,
+          computeClimbStats(feature).disciplines[0]?.type ?? null,
+          computeClimbStats(feature).disciplines[0]?.styles[0]?.style ?? null,
           `${feature.type}-${feature.id}`,
         ])
         .stepReset();
       db.exec({ sql: "DELETE FROM places WHERE slug = ?", bind: [slug] });
       if (name) db.exec({ sql: "INSERT INTO places (name, slug) VALUES (?, ?)", bind: [name, slug] });
+      invalidateStats(slug);
       return { id: req.id, type: "elementUpserted" };
     }
     case "deleteElement": {
       db.exec({ sql: "DELETE FROM elements WHERE slug = ?", bind: [req.slug] });
       db.exec({ sql: "DELETE FROM places WHERE slug = ?", bind: [req.slug] });
+      invalidateStats(req.slug);
       return { id: req.id, type: "elementDeleted" };
     }
     case "getNearbyElements": {

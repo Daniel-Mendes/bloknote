@@ -124,6 +124,8 @@ export class OsmUser {
   // #stagedChanges: Set<OsmIdentifier> = new SvelteSet();
 
   submitting: false | UploadProgress = $state(false);
+  /** Reactive revision incremented after local database mirrors finish, so derived data refreshes after edits. */
+  statsRevision = $state(0);
 
   /** When items are refreshed, this saves the new value, or indicates that it is pending. */
   refreshedFeatureStates: Record<OsmIdentifier, RefreshedFeature | "pending"> = $state({});
@@ -236,6 +238,12 @@ export class OsmUser {
 
     // We can then only process beforeSlug, since afterSlug is the same as beforeSlug
     const slug = beforeSlug;
+    const mirror = featureAfterChange
+      ? localDb.upsertElement(slug, snapshot(featureAfterChange))
+      : localDb.deleteElement(slug);
+    void mirror
+      .then(() => this.statsRevision++)
+      .catch((error) => console.error("Failed to mirror an OSM edit into the local database", error));
     if (this.changes.has(slug)) {
       const original = this.changes.get(slug)!.initial;
       if (original === undefined && featureAfterChange === undefined) {

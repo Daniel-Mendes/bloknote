@@ -184,6 +184,8 @@ msgstr "Eis"
 
 #: src/lib/components/climbing-styles.svelte
 #: src/lib/components/map-legend.svelte
+#: src/lib/components/sector-stats.svelte
+#: src/lib/components/sector-stats.svelte
 #: src/lib/components/shell/sidebar/search-dialog.svelte
 #: src/routes/grade-comparison/+layout.svelte
 msgid "Aid"
@@ -340,6 +342,7 @@ msgstr "Schlüssel sind auf 255 Zeichen begrenzt"
 msgid "This tag already exists"
 msgstr "Dieser Tag existiert bereits"
 
+#: src/lib/components/charts/grade-histogram.svelte
 #: src/lib/components/editable/editable-tags.svelte
 #: src/lib/components/editable/editable-textarea.svelte
 #: src/lib/components/opening-hours.svelte
@@ -464,10 +467,8 @@ msgstr "OSM konnte {0} nicht finden. Es wurde möglicherweise gelöscht oder ist
 msgid "No Name"
 msgstr "Kein Name"
 
-#. 0: stats.categories.route
-#: src/lib/components/sector-stats.svelte
-msgid "{0} routes"
-msgstr "{0} Routen"
+#~ msgid "{0} routes"
+#~ msgstr "{0} Routen"
 
 #~ msgid "No routes"
 #~ msgstr "Keine Routen"
@@ -589,6 +590,7 @@ msgid "Load more results"
 msgstr "Weitere Ergebnisse laden"
 
 #: src/lib/components/map-legend.svelte
+#: src/lib/components/sector-stats.svelte
 #: src/lib/components/shell/sidebar/search-dialog.svelte
 #: src/routes/print/+page.svelte
 msgid "Routes"
@@ -1507,15 +1509,11 @@ msgstr "Keine Probleme"
 msgid "Climbing statistics"
 msgstr "Kletterstatistiken"
 
-#. 0: stats.categories.boulder
-#: src/lib/components/sector-stats.svelte
-msgid "{0} boulders"
-msgstr "{0} Boulder"
+#~ msgid "{0} boulders"
+#~ msgstr "{0} Boulder"
 
-#. 0: stats.categories.ice
-#: src/lib/components/sector-stats.svelte
-msgid "{0} ice"
-msgstr "{0} Eis"
+#~ msgid "{0} ice"
+#~ msgstr "{0} Eis"
 
 #. 0: stats.ungraded
 #. 0: stats.ungraded
@@ -2243,6 +2241,7 @@ msgstr ""
 #~ msgid "Connect your Atmosphere account in the <0>Account</0> tab to keep your ticks, bookmarks, and comments."
 #~ msgstr ""
 
+#: src/lib/components/sector-stats.svelte
 #: src/routes/grade-comparison/+layout.svelte
 msgid "Via ferrata"
 msgstr ""
@@ -3831,12 +3830,76 @@ msgid "Grade distributions, sessions and edit history rendered as interactive ch
 msgstr ""
 
 #: src/lib/components/pulse-panel.svelte
-#: src/lib/components/sector-stats.svelte
-#: src/routes/explore/+page.svelte
 #: src/routes/settings/logbook/user-stats-panel.svelte
 msgid "<0/> Charts are coming in a future release."
 msgstr ""
 
 #: src/routes/explore/+page.svelte
 msgid "Overview of the current search results."
+msgstr ""
+
+#~ msgid "Failed to filter this chart"
+#~ msgstr ""
+
+#: src/lib/components/sector-stats.svelte
+msgid "Boulders"
+msgstr ""
+
+#: src/lib/components/sector-stats.svelte
+msgid "Ice, mixed & dry tooling"
+msgstr ""
+
+#: src/lib/components/sector-stats.svelte
+msgid "Failed to compute climbing statistics"
+msgstr ""
+
+#: src/lib/components/sector-stats.svelte
+msgid "<0/> Download the full database to compute charts for this place."
+msgstr ""
+
+#. 0: sectorChartFilter.selection.bin?.label ?? "all grades"; 1: sectorChartFilter.selection.style ? `· ${STAT_STYLE_LABELS[sectorChartFilter.selection.style]}` \\: ""
+#: src/lib/components/sector-stats.svelte
+msgid "Filtered by {0} {1}"
+msgstr ""
+
+#: src/lib/components/sector-stats.svelte
+msgid "Clear"
+msgstr ""
+
+#. 0: label
+#: src/lib/components/charts/grade-histogram.svelte
+msgid "{0} grade distribution"
+msgstr ""
+
+#. 0: stats.total; 1: scale
+#: src/lib/components/charts/grade-histogram.svelte
+msgid "{0} climbs · {1}"
+msgstr ""
+
+#. 0: label; 1: scale
+#: src/lib/components/charts/grade-histogram.svelte
+msgid "{0} climbs by {1} grade"
+msgstr ""
+
+#. 0: segment.count; 1: STAT_STYLE_LABELS[segment.style]; 2: segment.bin.label
+#: src/lib/components/charts/grade-histogram.svelte
+msgid "{0} {1} climbs at {2}"
+msgstr ""
+
+#~ msgid "Filtered by {0}"
+#~ msgstr ""
+
+#. 0: labelById.get(bin.id); 1: label.toLowerCase()
+#: src/lib/components/charts/grade-histogram.svelte
+msgid "Filter all {0} {1}"
+msgstr ""
+
+#. 0: labelById.get(bin.id)
+#: src/lib/components/charts/grade-histogram.svelte
+msgid "Show all {0} climbs in this place"
+msgstr ""
+
+#. 0: STAT_STYLE_LABELS[style.style]
+#: src/lib/components/sector-stats.svelte
+msgid "Filter by {0}"
 msgstr ""

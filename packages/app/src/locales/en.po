@@ -184,6 +184,8 @@ msgstr "Ice"
 
 #: src/lib/components/climbing-styles.svelte
 #: src/lib/components/map-legend.svelte
+#: src/lib/components/sector-stats.svelte
+#: src/lib/components/sector-stats.svelte
 #: src/lib/components/shell/sidebar/search-dialog.svelte
 #: src/routes/grade-comparison/+layout.svelte
 msgid "Aid"
@@ -340,6 +342,7 @@ msgstr "Keys are limited to 255 characters"
 msgid "This tag already exists"
 msgstr "This tag already exists"
 
+#: src/lib/components/charts/grade-histogram.svelte
 #: src/lib/components/editable/editable-tags.svelte
 #: src/lib/components/editable/editable-textarea.svelte
 #: src/lib/components/opening-hours.svelte
@@ -464,10 +467,8 @@ msgstr "OSM could not find {0}. It may have been deleted or is not present on th
 msgid "No Name"
 msgstr "No Name"
 
-#. 0: stats.categories.route
-#: src/lib/components/sector-stats.svelte
-msgid "{0} routes"
-msgstr "{0} routes"
+#~ msgid "{0} routes"
+#~ msgstr "{0} routes"
 
 #~ msgid "No routes"
 #~ msgstr "No routes"
@@ -589,6 +590,7 @@ msgid "Load more results"
 msgstr "Load more results"
 
 #: src/lib/components/map-legend.svelte
+#: src/lib/components/sector-stats.svelte
 #: src/lib/components/shell/sidebar/search-dialog.svelte
 #: src/routes/print/+page.svelte
 msgid "Routes"
@@ -1507,15 +1509,11 @@ msgstr "No issues"
 msgid "Climbing statistics"
 msgstr "Climbing statistics"
 
-#. 0: stats.categories.boulder
-#: src/lib/components/sector-stats.svelte
-msgid "{0} boulders"
-msgstr "{0} boulders"
+#~ msgid "{0} boulders"
+#~ msgstr "{0} boulders"
 
-#. 0: stats.categories.ice
-#: src/lib/components/sector-stats.svelte
-msgid "{0} ice"
-msgstr "{0} ice"
+#~ msgid "{0} ice"
+#~ msgstr "{0} ice"
 
 #. 0: stats.ungraded
 #. 0: stats.ungraded
@@ -2243,6 +2241,7 @@ msgstr "Logbook"
 #~ msgid "Connect your Atmosphere account in the <0>Account</0> tab to keep your ticks, bookmarks, and comments."
 #~ msgstr "Connect your Atmosphere account in the <0>Account</0> tab to keep your ticks, bookmarks, and comments."
 
+#: src/lib/components/sector-stats.svelte
 #: src/routes/grade-comparison/+layout.svelte
 msgid "Via ferrata"
 msgstr "Via ferrata"
@@ -3831,8 +3830,6 @@ msgid "Grade distributions, sessions and edit history rendered as interactive ch
 msgstr "Grade distributions, sessions and edit history rendered as interactive charts."
 
 #: src/lib/components/pulse-panel.svelte
-#: src/lib/components/sector-stats.svelte
-#: src/routes/explore/+page.svelte
 #: src/routes/settings/logbook/user-stats-panel.svelte
 msgid "<0/> Charts are coming in a future release."
 msgstr "<0/> Charts are coming in a future release."
@@ -3840,3 +3837,69 @@ msgstr "<0/> Charts are coming in a future release."
 #: src/routes/explore/+page.svelte
 msgid "Overview of the current search results."
 msgstr "Overview of the current search results."
+
+#~ msgid "Failed to filter this chart"
+#~ msgstr "Failed to filter this chart"
+
+#: src/lib/components/sector-stats.svelte
+msgid "Boulders"
+msgstr "Boulders"
+
+#: src/lib/components/sector-stats.svelte
+msgid "Ice, mixed & dry tooling"
+msgstr "Ice, mixed & dry tooling"
+
+#: src/lib/components/sector-stats.svelte
+msgid "Failed to compute climbing statistics"
+msgstr "Failed to compute climbing statistics"
+
+#: src/lib/components/sector-stats.svelte
+msgid "<0/> Download the full database to compute charts for this place."
+msgstr "<0/> Download the full database to compute charts for this place."
+
+#. 0: sectorChartFilter.selection.bin?.label ?? "all grades"; 1: sectorChartFilter.selection.style ? `· ${STAT_STYLE_LABELS[sectorChartFilter.selection.style]}` \\: ""
+#: src/lib/components/sector-stats.svelte
+msgid "Filtered by {0} {1}"
+msgstr "Filtered by {0} {1}"
+
+#: src/lib/components/sector-stats.svelte
+msgid "Clear"
+msgstr "Clear"
+
+#. 0: label
+#: src/lib/components/charts/grade-histogram.svelte
+msgid "{0} grade distribution"
+msgstr "{0} grade distribution"
+
+#. 0: stats.total; 1: scale
+#: src/lib/components/charts/grade-histogram.svelte
+msgid "{0} climbs · {1}"
+msgstr "{0} climbs · {1}"
+
+#. 0: label; 1: scale
+#: src/lib/components/charts/grade-histogram.svelte
+msgid "{0} climbs by {1} grade"
+msgstr "{0} climbs by {1} grade"
+
+#. 0: segment.count; 1: STAT_STYLE_LABELS[segment.style]; 2: segment.bin.label
+#: src/lib/components/charts/grade-histogram.svelte
+msgid "{0} {1} climbs at {2}"
+msgstr "{0} {1} climbs at {2}"
+
+#~ msgid "Filtered by {0}"
+#~ msgstr "Filtered by {0}"
+
+#. 0: labelById.get(bin.id); 1: label.toLowerCase()
+#: src/lib/components/charts/grade-histogram.svelte
+msgid "Filter all {0} {1}"
+msgstr "Filter all {0} {1}"
+
+#. 0: labelById.get(bin.id)
+#: src/lib/components/charts/grade-histogram.svelte
+msgid "Show all {0} climbs in this place"
+msgstr "Show all {0} climbs in this place"
+
+#. 0: STAT_STYLE_LABELS[style.style]
+#: src/lib/components/sector-stats.svelte
+msgid "Filter by {0}"
+msgstr "Filter by {0}"

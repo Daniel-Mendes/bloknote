@@ -6,7 +6,7 @@
   import { localDb } from "#lib/data/db/local-db.svelte.js";
   import { searchState } from "#lib/components/shell/sidebar/search-state.svelte.js";
   import { getItemUrl } from "#components/shell/sidebar/utils.js";
-  import { computeSectorStats } from "@bloknote/osm-climbing";
+  import { computeSectorStats, STAT_STYLE_COLORS, STAT_STYLE_LABELS } from "@bloknote/osm-climbing";
   import { getLocalizedName } from "#lib/data/parse/localized-name.js";
   import { featureToType } from "#lib/data/parse/data.js";
   import { getGrade } from "@bloknote/osm-climbing";
@@ -124,23 +124,20 @@
 
     {#if stats.total > 0}
       <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-        {#each stats.typeDistribution as entry (entry.style)}
-          <span class="inline-flex items-center gap-1.5">
-            <span class="size-2.5 rounded-xs" style:background-color={entry.color}></span>
-            <span class="text-muted-foreground">{entry.label}:</span>
-            <span class="font-medium">{entry.count}</span>
-          </span>
+        {#each stats.disciplines as discipline (discipline.type)}
+          {#each discipline.styles as entry (`${discipline.type}:${entry.style}`)}
+            <span class="inline-flex items-center gap-1.5">
+              <span class="size-2.5 rounded-xs" style:background-color={STAT_STYLE_COLORS[entry.style]}></span>
+              <span class="text-muted-foreground">{STAT_STYLE_LABELS[entry.style]}:</span>
+              <span class="font-medium">{entry.total}</span>
+            </span>
+          {/each}
         {/each}
         {#if stats.ungraded > 0}
           <span class="text-muted-foreground">{stats.ungraded} ungraded</span>
         {/if}
       </div>
 
-      <!-- The charts were removed; they will be redone from scratch in a future release -->
-      <div class="flex items-center gap-2 rounded-md border border-dashed p-4 text-sm text-muted-foreground">
-        <span class="icon-[lucide--chart-column] size-4 shrink-0" aria-hidden="true"></span>
-        Charts are coming in a future release.
-      </div>
     {:else}
       <p class="text-muted-foreground">No climbing elements among the matches.</p>
     {/if}

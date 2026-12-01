@@ -78,8 +78,8 @@
   /** Slugs currently selected through the sidebar (or a map lasso), highlighted on the map */
   let activeSelectionSlugs: string[] = [];
   /**
-   * Slugs matching the active search filters: features outside of this set are faded on the map
-   * (issue #215). Undefined when no search is active: nothing is dimmed.
+   * Slugs matching the active search/chart filters: features outside this set are faded.
+   * Undefined when no filter is active: nothing is dimmed.
    */
   let dimMatches: ReadonlySet<string> | undefined;
   /** Set by the LocationMap instance, which has access to the sidebar selection context */
@@ -304,7 +304,7 @@
   }
 
   /**
-   * Flags the cached features excluded by the active search filters, so the map layers fade them
+   * Flags cached features excluded by the active filters, so map layers fade them
    * out while keeping colors for matching elements (issue #215). Only the features whose flag
    * changed are rewritten, and the source is updated once.
    */

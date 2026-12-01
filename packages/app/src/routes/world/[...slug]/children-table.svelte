@@ -11,6 +11,7 @@
   import { sortChildren, type SortedChildren } from "#components/shell/sidebar/utils.ts";
   import * as Table from "#components/ui/table/index.js";
   import type { OsmFeature } from "osm-api";
+  import { searchState } from "#lib/components/shell/sidebar/search-state.svelte.js";
 
   const {
     item = $bindable(),
@@ -22,6 +23,8 @@
   const allChildren: SortedChildren | undefined = $derived.by(() => sortChildren(item));
 
   const itemChildren = $derived.by(() => item.children ?? {});
+  const visible = (slug: string) =>
+    !searchState.active || !searchState.result || searchState.result.visible.has(slug);
 </script>
 
 <h2 class="text-lg font-semibold">Areas</h2>
@@ -29,6 +32,7 @@
   <Table.Body>
     {#if allChildren}
       {#each [...allChildren?.geographic, ...allChildren?.area] as slug (slug)}
+        {#if visible(slug)}
         {const child = $derived(itemChildren[slug]!)}
         <Table.Row>
           <Table.Cell class="font-medium underline underline-offset-2">
@@ -44,8 +48,10 @@
             {/if}
           </Table.Cell>
         </Table.Row>
+        {/if}
       {/each}
       {#each allChildren?.gym as slug (slug)}
+        {#if visible(slug)}
         {const child = $derived(itemChildren[slug]!)}
         <Table.Row>
           <Table.Cell class="font-medium underline underline-offset-2 ">
@@ -55,8 +61,10 @@
             </a>
           </Table.Cell>
         </Table.Row>
+        {/if}
       {/each}
       {#each allChildren?.route as slug (slug)}
+        {#if visible(slug)}
         {const child = $derived(itemChildren[slug]!)}
         {const routeTags = $derived((child.feature as OsmFeature).tags || {})}
         {const grade = $derived(getGrade(routeTags))}
@@ -85,8 +93,10 @@
             </span>
           </Table.Cell>
         </Table.Row>
+        {/if}
       {/each}
       {#each allChildren.other as slug (slug)}
+        {#if visible(slug)}
         {const child = $derived(itemChildren[slug]!)}
         <Table.Row>
           <Table.Cell class="font-medium underline underline-offset-2">
@@ -95,6 +105,7 @@
             </a>
           </Table.Cell>
         </Table.Row>
+        {/if}
       {/each}
     {:else}
       <Table.Row>

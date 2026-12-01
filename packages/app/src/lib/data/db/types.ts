@@ -1,5 +1,6 @@
 import type { DataJSON } from "@bloknote/climbing-data-gen";
 import type { OsmFeature } from "osm-api";
+import type { SectorStats, StatGradeType } from "@bloknote/osm-climbing";
 
 export interface TagFilter {
   key: string;
@@ -32,6 +33,10 @@ export interface SearchFilters {
   mineRefs?: string[];
   /** Minimum `climbing:length` in meters */
   minLength?: number | undefined;
+  /** Climbing discipline used by chart filters, independent of the map element type. */
+  discipline?: StatGradeType;
+  /** Only include places within this subtree. The subtree root itself is not included. */
+  within?: string;
 }
 
 export interface TopLevelPoint {
@@ -74,7 +79,9 @@ export type DbRequest =
   | { id: number; type: "getNode"; slug: string }
   | { id: number; type: "getChildren"; slug: string }
   | { id: number; type: "getSubtreeElements"; slug: string; limit?: number }
+  | { id: number; type: "getSubtreeStats"; slug: string }
   | { id: number; type: "getElements"; slugs: string[] }
+  | { id: number; type: "getOnlyFilterMatch"; filters: SearchFilters }
   /** Looks elements up by OSM references like `way-123456` */
   | { id: number; type: "getOsmRefs"; refs: string[] }
   /** Named elements within a bounding box, used to find replacements for deleted elements */
@@ -122,7 +129,13 @@ export type DbResponse =
   | { id: number; type: "node"; data: DataJSON | undefined }
   | { id: number; type: "children"; data: Record<string, DataJSON> }
   | { id: number; type: "subtreeElements"; data: Record<string, DataJSON>; truncated: boolean }
+  | {
+      id: number;
+      type: "subtreeStats";
+      data: { stats: SectorStats; children: Record<string, SectorStats> };
+    }
   | { id: number; type: "elements"; data: Record<string, DataJSON> }
+  | { id: number; type: "onlyFilterMatch"; data: { slug: string; feature: DataJSON } | undefined }
   | { id: number; type: "osmRefs"; data: Record<string, OsmRefEntry> }
   | { id: number; type: "nearbyElements"; data: NearbyCandidate[] }
   | { id: number; type: "topLevel"; data: TopLevelPoint[] }

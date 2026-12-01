@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { OsmFeature } from "osm-api";
-import { computeSectorStats } from "./sector-stats.js";
+import { allScales } from "@bloknote/holy-grade";
+import { computeSectorStats, countInGradeBin, getGradeBins, mergeSectorStats } from "./sector-stats.js";
 
 function route(id: number, tags: Record<string, string>): OsmFeature {
   return { type: "node", id, lat: 0, lon: 0, tags } as OsmFeature;
@@ -20,14 +21,18 @@ describe("computeSectorStats", () => {
 
     const stats = computeSectorStats(features);
     expect(stats.total).toBe(7);
-    expect(stats.ungraded).toBe(1);
-    expect(stats.categories).toEqual({ route: 4, boulder: 1, ice: 2, other: 0 });
-    expect(stats.typeDistribution.map((t) => [t.style, t.count])).toEqual([
+    expect(stats.ungraded).toBe(2);
+    expect(stats.disciplines.map((d) => [d.type, d.total])).toEqual([
+      ["route", 4],
+      ["boulder", 1],
+      ["ice", 2],
+    ]);
+    expect(stats.disciplines.flatMap((d) => d.styles.map((t) => [t.style, t.total]))).toEqual([
       ["sport", 1],
       ["trad", 1],
-      ["mixed", 1],
       ["unknown", 2],
       ["boulder", 1],
+      ["mixed", 1],
       ["ice", 1],
     ]);
   });
@@ -44,7 +49,81 @@ describe("computeSectorStats", () => {
       }),
     ];
     const stats = computeSectorStats(features);
-    expect(stats.categories.ice).toBe(2);
-    expect(stats.typeDistribution.map((t) => [t.style, t.count])).toEqual([["mixed", 2]]);
+    expect(stats.disciplines.find((d) => d.type === "ice")?.total).toBe(2);
+    expect(stats.disciplines.find((d) => d.type === "ice")?.styles.map((t) => [t.style, t.total])).toEqual([
+      ["mixed", 2],
+    ]);
+  });
+
+  it("keeps unknown route styles atop the route stack and omits unknown non-route styles from charts", () => {
+    const routeStats = computeSectorStats([
+      route(8, { sport: "climbing", climbing: "route_bottom", "climbing:grade:french": "6a" }),
+      route(9, { sport: "climbing", climbing: "route_bottom", "climbing:sport": "yes", "climbing:grade:french": "6a" }),
+      route(10, { sport: "climbing", highway: "via_ferrata", via_ferrata_scale: "K3" }),
+      route(11, { sport: "climbing", climbing: "route_bottom", "climbing:grade:french": "6a" }),
+    ]);
+    const routes = routeStats.disciplines.find((entry) => entry.type === "route")!;
+    const unknownRoute = routes.styles.at(-1)!;
+    expect(unknownRoute.style).toBe("unknown");
+    expect(Object.values(unknownRoute.grades).reduce((sum, count) => sum + count, 0)).toBe(2);
+    const viaFerrata = routeStats.disciplines.find((entry) => entry.type === "viaFerrata")!;
+    expect(viaFerrata.styles.every((style) => style.style !== "unknown")).toBe(true);
+  });
+
+  it("does not chart an unknown style with a non-route discipline grade", () => {
+    const stats = computeSectorStats([
+      route(12, { sport: "climbing", climbing: "route_bottom", via_ferrata_scale: "K3" }),
+    ]);
+    const viaFerrata = stats.disciplines.find((entry) => entry.type === "viaFerrata");
+    expect(viaFerrata?.styles[0]?.grades).toEqual({});
+  });
+
+  it("builds the requested French and YDS families", () => {
+    expect(getGradeBins("French").map((bin) => bin.label)).toEqual(["≤4", "5", "6", "7", "≥8"]);
+    expect(getGradeBins("YDS").map((bin) => bin.label)).toEqual([
+      "≤5.8",
+      "5.9",
+      "5.10",
+      "5.11",
+      "5.12",
+      "5.13",
+      "≥5.14",
+    ]);
+  });
+
+  it("counts each graded rank once in its display-scale bin", () => {
+    const stats = computeSectorStats([
+      route(1, { sport: "climbing", climbing: "route_bottom", "climbing:grade:french": "4c+" }),
+      route(2, { sport: "climbing", climbing: "route_bottom", "climbing:grade:french": "5a" }),
+      route(3, { sport: "climbing", climbing: "route_bottom", "climbing:grade:french": "8a" }),
+    ]);
+    const routeStats = stats.disciplines.find((discipline) => discipline.type === "route")!;
+    expect(getGradeBins("French").map((bin) => countInGradeBin(routeStats, bin))).toEqual([1, 1, 0, 0, 1]);
+  });
+
+  it("merges cached child aggregates without changing style or rank counts", () => {
+    const left = computeSectorStats([
+      route(1, { sport: "climbing", climbing: "route_bottom", "climbing:grade:yds": "5.10a" }),
+    ]);
+    const right = computeSectorStats([
+      route(2, { sport: "climbing", climbing: "route_bottom", "climbing:trad": "yes", "climbing:grade:yds": "5.10a" }),
+    ]);
+    const merged = mergeSectorStats([left, right]);
+    const routeStats = merged.disciplines.find((discipline) => discipline.type === "route")!;
+    expect(merged.total).toBe(2);
+    expect(routeStats.styles.map((style) => [style.style, style.total])).toEqual([
+      ["trad", 1],
+      ["unknown", 1],
+    ]);
+    expect(countInGradeBin(routeStats, getGradeBins("YDS")[2]!)).toBe(2);
+  });
+
+  it("provides ordered bins for every non-danger primary scale", () => {
+    for (const scale of allScales.filter((entry) => entry.gradeType !== "danger")) {
+      const bins = getGradeBins(scale.id);
+      expect(bins.length).toBeGreaterThan(0);
+      expect(bins.at(-1)?.max).toBe(Infinity);
+      expect(bins.every((bin, index) => index === 0 || bin.min === bins[index - 1]?.max)).toBe(true);
+    }
   });
 });

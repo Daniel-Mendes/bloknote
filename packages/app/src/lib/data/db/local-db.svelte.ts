@@ -2,6 +2,7 @@ import { browser, version } from "$app/env";
 import { apiUrl } from "../network/api-url";
 import type { DataJSON } from "@bloknote/climbing-data-gen";
 import type { OsmFeature } from "osm-api";
+import type { SectorStats } from "@bloknote/osm-climbing";
 import type {
   DbRequest,
   DbResponse,
@@ -215,12 +216,20 @@ class LocalDb {
     return { data: res.data, truncated: res.truncated };
   }
 
+  async getSubtreeStats(slug: string): Promise<{ stats: SectorStats; children: Record<string, SectorStats> }> {
+    return (await this.send({ type: "getSubtreeStats", slug }, "subtreeStats")).data;
+  }
+
   /** Fetches the raw elements for the given slugs, used by the search results overview (issue #166) */
   async getElements(slugs: string[]): Promise<Record<string, DataJSON>> {
     if (slugs.length === 0) return {};
     await this.init();
     if (!this.ready) return {};
     return (await this.send({ type: "getElements", slugs }, "elements")).data;
+  }
+
+  async getOnlyFilterMatch(filters: SearchFilters): Promise<{ slug: string; feature: DataJSON } | undefined> {
+    return (await this.send({ type: "getOnlyFilterMatch", filters }, "onlyFilterMatch")).data;
   }
 
   async getTopLevelPoints(): Promise<TopLevelPoint[]> {
@@ -276,11 +285,7 @@ class LocalDb {
     return (await this.send({ type: "matchAreaChain", segments }, "areaChain")).chain;
   }
 
-  /**
-   * Inserts or updates a locally created (not yet pushed) element, so it resolves like dataset
-   * elements: the ticks list can already place it, and the OSM reference stays stable until the
-   * changeset is pushed and the element gets its real id (issue #154).
-   */
+  /** Inserts or updates an OSM element in the local working copy. */
   async upsertElement(slug: string, feature: OsmFeature): Promise<void> {
     await this.init();
     // Local creations can happen while the dataset is still downloading: wait instead of
@@ -289,7 +294,7 @@ class LocalDb {
     await this.send({ type: "upsertElement", slug, feature }, "elementUpserted");
   }
 
-  /** Removes a locally created element from the database (e.g. the creation was undone) */
+  /** Removes an OSM element from the local working copy (the worker invalidates its stats ancestors). */
   async deleteElement(slug: string): Promise<void> {
     await this.init();
     if (!(await this.#whenReady())) return;

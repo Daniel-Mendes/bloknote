@@ -2,11 +2,13 @@ import { gradeTextToReference } from "#lib/data/db/grade-text.js";
 import { formatTagFilter, parseTagFilter } from "#lib/data/db/tag-filter.js";
 import type { SearchFilters, TagFilter } from "#lib/data/db/types.js";
 import { atproto } from "#lib/data/network/atproto.svelte.js";
+import type { StatGradeType } from "@bloknote/osm-climbing";
 
 export type PremadeFilterKind = "ticked" | "bookmarked" | "commented" | "rated";
 
 /** URL query params holding the complete search query (issue #268) */
-const URL_KEYS = ["q", "types", "styles", "tags", "mine", "gmin", "gmax", "minlen"] as const;
+const URL_KEYS = ["q", "types", "styles", "tags", "mine", "gmin", "gmax", "minlen", "discipline", "within"] as const;
+const DISCIPLINES: StatGradeType[] = ["route", "boulder", "ice", "aid", "viaFerrata"];
 
 const SEARCH_TYPES: string[] = ["route", "area", "gym"];
 
@@ -53,7 +55,9 @@ class SearchState {
       this.filters.styles.length > 0 ||
       this.filters.tags.length > 0 ||
       this.premades.length > 0 ||
-      this.minLength !== undefined
+      this.minLength !== undefined ||
+      this.filters.discipline !== undefined ||
+      this.filters.within !== undefined
     );
   }
 
@@ -114,6 +118,8 @@ class SearchState {
         .filter((tag): tag is TagFilter => !!tag),
       gradeMin: undefined,
       gradeMax: undefined,
+      discipline: DISCIPLINES.find((type) => type === params.get("discipline")),
+      within: params.get("within") || undefined,
     };
     this.premades = list("mine").filter((kind): kind is PremadeFilterKind =>
       PREMADE_KINDS.includes(kind as PremadeFilterKind),
@@ -138,10 +144,21 @@ class SearchState {
     setOrDelete("gmin", this.gradeText.min.trim());
     setOrDelete("gmax", this.gradeText.max.trim());
     setOrDelete("minlen", this.minLengthText.trim());
+    setOrDelete("discipline", filters.discipline ?? "");
+    setOrDelete("within", filters.within ?? "");
   }
 
   clear() {
-    this.filters = { text: "", types: [], styles: [], tags: [], gradeMin: undefined, gradeMax: undefined };
+    this.filters = {
+      text: "",
+      types: [],
+      styles: [],
+      tags: [],
+      gradeMin: undefined,
+      gradeMax: undefined,
+      discipline: undefined,
+      within: undefined,
+    };
     this.gradeText = { min: "", max: "" };
     this.premades = [];
     this.minLengthText = "";
