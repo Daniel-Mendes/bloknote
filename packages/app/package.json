@@ -15,7 +15,7 @@
     "check": "wuchale && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "check:watch": "wuchale && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
     "test": "vitest",
-    "region-names": "bun run scripts/region-names.ts"
+    "region-names": "bun --cwd ../reverse-geocoding-data run build && bun --cwd ../reverse-geocoding-data run region-names && bun run scripts/region-names.ts"
   },
   "dependencies": {
     "@atproto/oauth-client-browser": "catalog:",
