@@ -1,12 +1,16 @@
 <script lang="ts">
   import { atproto, previousHandles } from "#lib/data/network/atproto.svelte.js";
+  import { atprotoReturnPath } from "#lib/data/network/atproto-return.js";
+  import { getBrowserUrl } from "#lib/helpers/url.js";
   import { Button } from "#components/ui/button/index.js";
   import { Input } from "#components/ui/input/index.js";
+  import Loader from "#components/ui/loader.svelte";
 
   /**
    * The Atmosphere (ATProto) login form, shared by the account page and the tick popups
    * (issues #253 and #263). Renders nothing while a session is already active.
    */
+  let { ticking = false }: { ticking?: boolean } = $props();
   let atHandle = $state("");
   let atConnecting = $state(false);
   let atError = $state<string>();
@@ -33,7 +37,9 @@
     try {
       // Redirects to the user's ATProto provider; the session is activated when
       // the OAuth server redirects back to this page
-      await atproto.signIn(atHandle);
+      const returnTo = atprotoReturnPath(getBrowserUrl().href, location.origin, ticking);
+      if (!returnTo) throw new Error("Could not determine where to return after login");
+      await atproto.signIn(atHandle, returnTo);
       atHandle = "";
     } catch (error) {
       atError =
@@ -48,7 +54,9 @@
   }
 </script>
 
-{#if !atproto.session}
+{#if atproto.initializing}
+  <Loader class="h-10 py-2" />
+{:else if !atproto.session}
   <form class="flex flex-col gap-2" onsubmit={connectAtProto}>
     <Input
       bind:value={atHandle}

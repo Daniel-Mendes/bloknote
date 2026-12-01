@@ -10,6 +10,7 @@
   import PendingSyncBadge from "#lib/components/pending-sync-badge.svelte";
   import AtprotoLogin from "#lib/components/atproto-login.svelte";
   import { cn } from "#lib/utils.js";
+  import { getBrowserUrl } from "#lib/helpers/url.js";
 
   let {
     feature,
@@ -19,9 +20,11 @@
     class?: string;
   } = $props();
 
-  let open = $state(false);
+  const resumeTicking = getBrowserUrl().searchParams.has("ticking");
+  let open = $state(resumeTicking);
   let busy = $state(false);
   let error = $state<string>();
+  let resumed = $state(false);
   /** The tick currently expanded into the edit form: exactly one at a time (issue #282) */
   let expandedId = $state<string>();
   /** Edit fields of the expanded tick, reset whenever the expansion changes */
@@ -30,6 +33,12 @@
 
   const ref = $derived({ type: feature.type, id: feature.id });
   const routeTicks = $derived(atproto.ticks.filter((t) => sameElementRef(t.subject, ref)));
+
+  $effect(() => {
+    if (!resumeTicking || resumed || atproto.initializing || !atproto.configured || routeTicks.length > 0) return;
+    resumed = true;
+    void onAddTick();
+  });
 
   $effect(() => {
     // Reset the edit form to the expanded tick's values each time the popup opens or the
@@ -159,7 +168,7 @@
         <p class="text-xs text-muted-foreground">
           Log in to keep your ticks, bookmarks, and comments in your own ATProto repository.
         </p>
-        <AtprotoLogin />
+        <AtprotoLogin ticking />
       </div>
     {:else}
       <div class="flex flex-col gap-2.5">
