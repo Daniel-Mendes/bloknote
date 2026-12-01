@@ -28,9 +28,9 @@ export async function setLocale(locale: Locale) {
   localStorage.setItem(STORAGE_KEY, locale);
 }
 
-/** The saved language, else the preferred browser language. */
-export function preferredLocale(): Locale {
+/** The saved language, else the one of the browser. Loaded after the English prerendered pages hydrated. */
+export async function initLocale() {
   const stored = localStorage.getItem(STORAGE_KEY);
-  if (isLocale(stored)) return stored;
-  return navigator.languages.map((locale) => locale.split("-")[0]).find(isLocale) ?? "en";
+  const preferred = isLocale(stored) ? stored : navigator.languages.map((l) => l.split("-")[0]).find(isLocale);
+  if (preferred && preferred !== i18n.locale) await setLocale(preferred);
 }

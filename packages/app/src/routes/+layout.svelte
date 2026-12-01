@@ -26,7 +26,7 @@
 
   import { ModeWatcher, setMode, userPrefersMode } from "mode-watcher";
   import { onMount, untrack } from "svelte";
-  import { i18n, isLocale, setLocale } from "#lib/i18n.svelte.js";
+  import { i18n, initLocale, isLocale, setLocale } from "#lib/i18n.svelte.js";
   import { atproto } from "#lib/data/network/atproto.svelte.js";
   import { gradingScales } from "#lib/data/grading-scales.svelte.js";
   import EditNudge from "#lib/components/shell/edit-nudge.svelte";
@@ -93,6 +93,7 @@
   });
 
   onMount(() => {
+    void initLocale();
     void checkForDataUpdate();
     const interval = setInterval(checkForDataUpdate, DATA_REFRESH_INTERVAL);
     return () => clearInterval(interval);
