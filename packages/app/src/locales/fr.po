@@ -7282,7 +7282,7 @@ msgstr "Qatar"
 #: src/lib/data/region-names.svelte.js
 #: src/lib/data/region-names.svelte.js
 msgid "Russia"
-msgstr "Russia"
+msgstr "Russie"
 
 #: src/lib/data/region-names.svelte.js
 msgid "Altai Krai"
