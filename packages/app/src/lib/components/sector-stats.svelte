@@ -173,6 +173,11 @@
                 { slug, gradeType: discipline.type, scale: displayScale(discipline.type), style },
                 count,
               )}
+            onselectungraded={(count) =>
+              sectorChartFilter.toggle(
+                { slug, gradeType: discipline.type, scale: displayScale(discipline.type), ungraded: true },
+                count,
+              )}
             onselect={(bin, style, count) => selection(discipline.type, bin, style, count)}
             onempty={showNotice}
           />

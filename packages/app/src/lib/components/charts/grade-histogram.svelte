@@ -23,6 +23,7 @@
     onempty,
     onselectall,
     onselectstyle,
+    onselectungraded,
     compact = false,
   }: {
     stats: StatDisciplineSummary;
@@ -34,6 +35,7 @@
     onempty: (label: string) => void;
     onselectall: (count: number) => void;
     onselectstyle: (style: StatStyleKey, count: number) => void;
+    onselectungraded: (count: number) => void;
     compact?: boolean;
   } = $props();
 
@@ -105,6 +107,17 @@
         <span class="font-medium">{style.total}</span>
       </Button>
     {/each}
+    {#if stats.ungraded > 0}
+      <Button
+        variant="ghost"
+        size="xs"
+        onclick={() => onselectungraded(stats.ungraded)}
+        title="Filter ungraded {label.toLowerCase()}"
+      >
+        <span class="font-medium">{stats.ungraded}</span>
+        <span class="text-muted-foreground">ungraded</span>
+      </Button>
+    {/if}
   </div>
   <div class={compact ? "w-full max-w-72 min-w-0" : "w-full max-w-md min-w-0"} bind:clientWidth={width}>
     {#if width > 0}

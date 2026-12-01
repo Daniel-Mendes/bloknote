@@ -82,6 +82,26 @@ describe("computeSectorStats", () => {
     expect(stats.disciplines).toEqual([]);
   });
 
+  it("shows an aid-and-trad climb in both aid and route distributions", () => {
+    const stats = computeSectorStats([
+      route(14, {
+        sport: "climbing",
+        climbing: "route_bottom",
+        "climbing:trad": "yes",
+        "climbing:aid": "yes",
+        "climbing:grade:french": "7a",
+        "climbing:grade:aid": "A2",
+      }),
+    ]);
+    const routeStats = stats.disciplines.find((entry) => entry.type === "route")!;
+    const aidStats = stats.disciplines.find((entry) => entry.type === "aid")!;
+    expect(routeStats.total).toBe(1);
+    expect(routeStats.styles.find((entry) => entry.style === "trad")?.grades).not.toEqual({});
+    expect(aidStats.total).toBe(1);
+    expect(aidStats.styles.find((entry) => entry.style === "aid")?.grades).not.toEqual({});
+    expect(stats.total).toBe(1);
+  });
+
   it("does not chart an unknown style with a non-route discipline grade", () => {
     const stats = computeSectorStats([
       route(12, { sport: "climbing", climbing: "route_bottom", via_ferrata_scale: "K3" }),

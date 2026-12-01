@@ -2,6 +2,7 @@ import type { GradeType, ScaleId } from "@bloknote/holy-grade";
 import { getReference, getScale } from "@bloknote/holy-grade";
 import type { OsmFeature } from "osm-api";
 import { featureToTypeOSM, getGrade } from "./osm-tags.js";
+import { gradeTags } from "./osm-tags.js";
 import { extractRouteStyle, isTradRoute, ROUTE_STYLE_COLORS, ROUTE_STYLE_LABELS } from "./route-styles.js";
 
 export type StatStyleKey =
@@ -131,25 +132,42 @@ export function computeClimbStats(feature: OsmFeature): SectorStats {
     parsed && parsed.scale !== "unknown" && getScale(parsed.scale)?.gradeType === type
       ? getReference(parsed.v, parsed.scale)
       : undefined;
+  const referenceFor = (gradeType: StatGradeType): number | undefined => {
+    for (const [tag, scaleId] of gradeTags) {
+      if (getScale(scaleId)?.gradeType !== gradeType || !feature.tags?.[tag]) continue;
+      const rank = getReference(feature.tags[tag]!, scaleId);
+      if (rank !== undefined) return rank;
+    }
+  };
+  const memberships: { type: StatGradeType; style: StatStyleKey; reference: number | undefined }[] = [
+    { type, style, reference: type === "aid" ? referenceFor("aid") : reference },
+  ];
+  if (feature.tags?.["climbing:trad"] === "yes" && type !== "route") {
+    memberships.push({ type: "route", style: "trad", reference: referenceFor("route") });
+  }
+  if ((feature.tags?.["climbing:aid"] === "yes" || feature.tags?.["climbing:grade:aid"]) && type !== "aid") {
+    memberships.push({ type: "aid", style: "aid", reference: referenceFor("aid") });
+  }
   return {
     total: 1,
     gyms: 0,
     ungraded: reference === undefined ? 1 : 0,
-    disciplines: [
-      {
-        type,
-        total: 1,
-        ungraded: reference === undefined ? 1 : 0,
-        styles: [
-          {
-            style,
-            total: 1,
-            ungraded: reference === undefined ? 1 : 0,
-            grades: reference === undefined || (style === "unknown" && type !== "route") ? {} : { [reference]: 1 },
-          },
-        ],
-      },
-    ],
+    disciplines: memberships.map((membership) => ({
+      type: membership.type,
+      total: 1,
+      ungraded: membership.reference === undefined ? 1 : 0,
+      styles: [
+        {
+          style: membership.style,
+          total: 1,
+          ungraded: membership.reference === undefined ? 1 : 0,
+          grades:
+            membership.reference === undefined || (membership.style === "unknown" && membership.type !== "route")
+              ? {}
+              : { [membership.reference]: 1 },
+        },
+      ],
+    })),
   };
 }
 

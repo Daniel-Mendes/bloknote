@@ -25,7 +25,7 @@ import type {
 } from "./types";
 
 /** Bump when the tables change: the database is then downloaded again */
-const SCHEMA = 7;
+const SCHEMA = 8;
 
 let dbPromise: Promise<{ db: Database; persistent: boolean; opfsUsable: boolean }> | undefined;
 const subtreeStatsCache = new Map<string, SectorStats>();
@@ -207,10 +207,13 @@ async function doBuild(url: string, version: string, bytes: number | undefined) 
             JSON.stringify(feature),
             featureToType(feature) ?? "other",
             gradeRef ?? null,
-            feature.type === "geographic" ? null : (computeClimbStats(feature).disciplines[0]?.type ?? null),
             feature.type === "geographic"
               ? null
-              : (computeClimbStats(feature).disciplines[0]?.styles[0]?.style ?? null),
+              : (computeClimbStats(feature).disciplines.map((entry) => entry.type).join(",") || null),
+            feature.type === "geographic"
+              ? null
+              : (computeClimbStats(feature).disciplines.flatMap((entry) => entry.styles.map((style) => style.style)).join(",") ||
+                null),
             feature.type === "geographic" ? null : `${feature.type}-${feature.id}`,
           ])
           .stepReset();
@@ -544,7 +547,7 @@ function buildFilterQuery(filters: SearchFilters): { sql: string; bind: (string 
     bind.push(filters.gradeMax);
   }
   if (filters.discipline) {
-    where.push("discipline = ?");
+    where.push("instr(',' || discipline || ',', ',' || ? || ',') > 0");
     bind.push(filters.discipline);
   }
   if (filters.within !== undefined) {
@@ -576,7 +579,7 @@ function buildFilterQuery(filters: SearchFilters): { sql: string; bind: (string 
       `(${filters.styles
         .map((style) =>
           parsedStyles.has(style)
-            ? "stat_style = ?"
+            ? "instr(',' || stat_style || ',', ',' || ? || ',') > 0"
             : "(json_extract(data, ?) = 'yes' OR CAST(json_extract(data, ?) AS REAL) > 0 OR json_extract(data, ?) IS NOT NULL)",
         )
         .join(" OR ")})`,
@@ -985,8 +988,9 @@ async function handle(req: DbRequest): Promise<DbResponse> {
           JSON.stringify(feature),
           type,
           getGradeReference(feature.tags ?? {}) ?? null,
-          computeClimbStats(feature).disciplines[0]?.type ?? null,
-          computeClimbStats(feature).disciplines[0]?.styles[0]?.style ?? null,
+          computeClimbStats(feature).disciplines.map((entry) => entry.type).join(",") || null,
+          computeClimbStats(feature).disciplines.flatMap((entry) => entry.styles.map((style) => style.style)).join(",") ||
+            null,
           `${feature.type}-${feature.id}`,
         ])
         .stepReset();
