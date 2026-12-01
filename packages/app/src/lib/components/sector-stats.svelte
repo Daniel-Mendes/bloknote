@@ -40,6 +40,10 @@
     );
   }
 
+  function selectGyms() {
+    void sectorChartFilter.toggle({ slug, scale: displayScale("route"), gyms: true }, stats?.gyms);
+  }
+
   const disciplineLabels: Record<StatGradeType, string> = {
     route: "Routes",
     boulder: "Boulders",
@@ -116,10 +120,21 @@
     <span class="icon-[lucide--database] size-4 shrink-0" aria-hidden="true"></span>
     Download the full database to compute charts for this place.
   </div>
-{:else if stats?.total}
+{:else if stats?.total || stats?.gyms}
   <section class={compact ? "flex flex-col gap-3" : "flex flex-col gap-4 rounded-md border p-3.5"} aria-label="Climbing statistics">
     <div class="flex items-center gap-2 text-xs text-muted-foreground">
       <span class="text-sm font-semibold text-foreground">{stats.total} climbs</span>
+      {#if stats.gyms > 0}
+        <Button
+          size="xs"
+          variant="ghost"
+          aria-pressed={sectorChartFilter.selection?.gyms === true}
+          onclick={selectGyms}
+          title="Filter for gyms"
+        >
+          {stats.gyms} gyms
+        </Button>
+      {/if}
       {#if stats.ungraded > 0}
         <Button
           size="xs"
@@ -134,7 +149,8 @@
     </div>
 
     <div class={compact ? "grid gap-3" : "grid gap-4 md:grid-cols-2 xl:grid-cols-3"}>
-      {#each stats.disciplines as discipline (discipline.type)}
+      {#if stats.disciplines.some((discipline) => discipline.styles.some((style) => Object.keys(style.grades).length > 0))}
+        {#each stats.disciplines as discipline (discipline.type)}
         {#if discipline.styles.some((style) => Object.keys(style.grades).length > 0)}
           <GradeHistogram
             stats={discipline}
@@ -161,7 +177,13 @@
             onempty={showNotice}
           />
         {/if}
-      {/each}
+        {/each}
+      {:else if stats.gyms > 0}
+        <div class="flex items-center gap-2 rounded-md border border-dashed p-3 text-sm text-muted-foreground">
+          <span class="icon-[lucide--building] size-4 shrink-0" aria-hidden="true"></span>
+          Gyms here do not have outdoor route charts.
+        </div>
+      {/if}
     </div>
   </section>
   {#if notice}
@@ -172,4 +194,8 @@
       {notice}
     </div>
   {/if}
+{:else if stats}
+  <div class={compact ? "py-3 text-sm text-muted-foreground" : "rounded-md border border-dashed p-4 text-sm text-muted-foreground"}>
+    Not much climbing data here yet. Charts will appear when routes or gyms are added.
+  </div>
 {/if}

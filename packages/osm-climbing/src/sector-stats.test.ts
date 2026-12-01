@@ -70,6 +70,18 @@ describe("computeSectorStats", () => {
     expect(viaFerrata.styles.every((style) => style.style !== "unknown")).toBe(true);
   });
 
+  it("counts gyms separately from climbing charts", () => {
+    const gym = route(13, {
+      sport: "climbing",
+      leisure: "sports_centre",
+      name: "Gym",
+    });
+    const stats = computeSectorStats([gym]);
+    expect(stats.gyms).toBe(1);
+    expect(stats.total).toBe(0);
+    expect(stats.disciplines).toEqual([]);
+  });
+
   it("does not chart an unknown style with a non-route discipline grade", () => {
     const stats = computeSectorStats([
       route(12, { sport: "climbing", climbing: "route_bottom", via_ferrata_scale: "K3" }),

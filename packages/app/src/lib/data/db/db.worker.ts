@@ -554,6 +554,9 @@ function buildFilterQuery(filters: SearchFilters): { sql: string; bind: (string 
   if (filters.ungraded) {
     where.push("grade_ref IS NULL");
   }
+  if (filters.gyms) {
+    where.push("type = 'gym'");
+  }
   if (filters.styles.length > 0) {
     const parsedStyles = new Set([
       "sport",

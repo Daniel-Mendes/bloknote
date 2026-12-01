@@ -90,7 +90,7 @@
       <span class="text-xs text-muted-foreground">{stats.total} climbs · {scale}</span>
     </Button>
   </figcaption>
-  <div class="flex flex-wrap gap-1">
+  <div class="flex w-full max-w-md flex-wrap gap-1">
     {#each stats.styles as style (style.style)}
       <Button
         variant="ghost"

@@ -13,6 +13,7 @@ export interface SectorChartSelection {
   bin?: GradeBin;
   style?: StatStyleKey;
   ungraded?: boolean;
+  gyms?: boolean;
 }
 
 interface PreviousGradeFilters {
@@ -24,6 +25,7 @@ interface PreviousGradeFilters {
   styles: string[];
   within: string | undefined;
   ungraded: boolean | undefined;
+  types: ("route" | "area" | "gym")[];
 }
 
 class SectorChartFilter {
@@ -49,6 +51,7 @@ class SectorChartFilter {
         styles: [...searchState.filters.styles],
         within: searchState.filters.within,
         ungraded: searchState.filters.ungraded,
+        types: [...searchState.filters.types],
       };
     }
     this.selection = selection;
@@ -72,6 +75,8 @@ class SectorChartFilter {
     searchState.filters.styles = selection.style ? [selection.style] : [];
     searchState.filters.within = selection.slug;
     searchState.filters.ungraded = selection.ungraded || undefined;
+    searchState.filters.types = selection.gyms ? ["gym"] : this.#previous.types;
+    searchState.filters.gyms = selection.gyms || undefined;
     if (count === 1) {
       const only = await localDb.getOnlyFilterMatch(searchState.dbFilters());
       if (only) {
@@ -88,6 +93,7 @@ class SectorChartFilter {
       this.selection.bin?.id === selection.bin?.id &&
       this.selection.style === selection.style &&
       this.selection.ungraded === selection.ungraded
+      && this.selection.gyms === selection.gyms
     );
   }
 
@@ -101,6 +107,8 @@ class SectorChartFilter {
     searchState.filters.styles = this.#previous.styles;
     searchState.filters.within = this.#previous.within;
     searchState.filters.ungraded = this.#previous.ungraded;
+    searchState.filters.types = this.#previous.types;
+    searchState.filters.gyms = undefined;
     this.#previous = undefined;
   }
 }

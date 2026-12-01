@@ -39,6 +39,8 @@ export interface SearchFilters {
   within?: string;
   /** Only include climbs without a recognized, primary grading reference. */
   ungraded?: boolean;
+  /** True for the chart's gym-only filter. */
+  gyms?: boolean;
 }
 
 export interface TopLevelPoint {

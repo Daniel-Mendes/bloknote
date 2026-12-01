@@ -77,6 +77,7 @@ export interface StatDisciplineSummary {
 
 export interface SectorStats {
   total: number;
+  gyms: number;
   ungraded: number;
   disciplines: StatDisciplineSummary[];
 }
@@ -116,10 +117,11 @@ function disciplineForFeature(feature: OsmFeature, style: StatStyleKey): StatGra
 }
 
 export function emptySectorStats(): SectorStats {
-  return { total: 0, ungraded: 0, disciplines: [] };
+  return { total: 0, gyms: 0, ungraded: 0, disciplines: [] };
 }
 
 export function computeClimbStats(feature: OsmFeature): SectorStats {
+  if (featureToTypeOSM(feature) === "gym") return { total: 0, gyms: 1, ungraded: 0, disciplines: [] };
   const style = classifyClimbStyle(feature.tags);
   const type = disciplineForFeature(feature, style);
   if (!type) return emptySectorStats();
@@ -131,6 +133,7 @@ export function computeClimbStats(feature: OsmFeature): SectorStats {
       : undefined;
   return {
     total: 1,
+    gyms: 0,
     ungraded: reference === undefined ? 1 : 0,
     disciplines: [
       {
@@ -142,8 +145,7 @@ export function computeClimbStats(feature: OsmFeature): SectorStats {
             style,
             total: 1,
             ungraded: reference === undefined ? 1 : 0,
-            grades:
-              reference === undefined || (style === "unknown" && type !== "route") ? {} : { [reference]: 1 },
+            grades: reference === undefined || (style === "unknown" && type !== "route") ? {} : { [reference]: 1 },
           },
         ],
       },
@@ -158,6 +160,7 @@ export function mergeSectorStats(summaries: SectorStats[]): SectorStats {
   const styles = new Map<string, StatStyleSummary>();
   for (const summary of summaries) {
     result.total += summary.total;
+    result.gyms += summary.gyms;
     result.ungraded += summary.ungraded;
     for (const discipline of summary.disciplines) {
       const target =

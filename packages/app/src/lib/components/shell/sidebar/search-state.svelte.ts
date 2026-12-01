@@ -19,6 +19,7 @@ const URL_KEYS = [
   "discipline",
   "within",
   "ungraded",
+  "gyms",
 ] as const;
 const DISCIPLINES: StatGradeType[] = ["route", "boulder", "ice", "aid", "viaFerrata"];
 
@@ -71,6 +72,7 @@ class SearchState {
       this.filters.discipline !== undefined ||
       this.filters.within !== undefined
       || this.filters.ungraded === true
+      || this.filters.gyms === true
     );
   }
 
@@ -134,6 +136,7 @@ class SearchState {
       discipline: DISCIPLINES.find((type) => type === params.get("discipline")),
       within: params.get("within") || undefined,
       ungraded: params.get("ungraded") === "1" || undefined,
+      gyms: params.get("gyms") === "1" || undefined,
     };
     this.premades = list("mine").filter((kind): kind is PremadeFilterKind =>
       PREMADE_KINDS.includes(kind as PremadeFilterKind),
@@ -161,6 +164,7 @@ class SearchState {
     setOrDelete("discipline", filters.discipline ?? "");
     setOrDelete("within", filters.within ?? "");
     setOrDelete("ungraded", filters.ungraded ? "1" : "");
+    setOrDelete("gyms", filters.gyms ? "1" : "");
   }
 
   clear() {
@@ -174,6 +178,7 @@ class SearchState {
       discipline: undefined,
       within: undefined,
       ungraded: undefined,
+      gyms: undefined,
     };
     this.gradeText = { min: "", max: "" };
     this.premades = [];
