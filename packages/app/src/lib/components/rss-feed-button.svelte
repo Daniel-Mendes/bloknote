@@ -41,6 +41,6 @@
     title="Subscribe to the RSS feed of recently added or edited climbs"
     aria-label="Subscribe to the RSS feed of recently added or edited climbs"
   >
-    <span class="icon-[lucide--rss] shrink-0 size-4 text-orange-500"></span>
+    <span class="icon-[lucide--rss] shrink-0 size-4"></span>
   </Button>
 {/if}
