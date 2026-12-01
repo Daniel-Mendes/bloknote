@@ -1,7 +1,7 @@
 import { loadLocale } from "wuchale/load-utils";
 import { locales } from "../locales/data.js";
+import { loadRegionNames } from "./data/region-names.js";
 import "../locales/main.loader.svelte.js";
-import "../locales/regions.loader.svelte.js";
 
 export type Locale = (typeof locales)[number];
 export { locales };
@@ -22,7 +22,7 @@ export const isLocale = (value: string | null | undefined): value is Locale => l
 export const i18n = $state<{ locale: Locale }>({ locale: "en" });
 
 export async function setLocale(locale: Locale) {
-  await loadLocale(locale);
+  await Promise.all([loadLocale(locale), loadRegionNames(locale)]);
   i18n.locale = locale;
   document.documentElement.lang = locale;
   localStorage.setItem(STORAGE_KEY, locale);
