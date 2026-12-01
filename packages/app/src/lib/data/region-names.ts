@@ -1,9 +1,8 @@
 import type { Locale } from "#lib/i18n.svelte.js";
-import en from "./region-names/en.js";
 
-const names = new Map<Locale, string[]>([["en", en]]);
+const names = new Map<Locale, string[]>();
 const loaders: Record<Locale, () => Promise<{ default: string[] }>> = {
-  en: async () => ({ default: en }),
+  en: () => import("./region-names/en.js"),
   de: () => import("./region-names/de.js"),
   fr: () => import("./region-names/fr.js"),
   es: () => import("./region-names/es.js"),
@@ -17,5 +16,5 @@ export async function loadRegionNames(locale: Locale) {
 }
 
 export function regionNames(locale: Locale) {
-  return names.get(locale) ?? en;
+  return names.get(locale) ?? [];
 }
