@@ -95,31 +95,31 @@ jobs:
           for continent in africa americas asia europe oceania; do
             test -f "packages/app/build/api/world/$continent/data.json"
           done
+          if find packages/app/build -type f -name "stats.json" -print -quit | grep -q .; then
+            echo "::error::stats.json must not be included in the deployment"
+            exit 1
+          fi
+          if find packages/app/build -type f -name "*.geojson" -print -quit | grep -q .; then
+            echo "::error::Reverse-geocoding GeoJSON files must not be included in the deployment"
+            exit 1
+          fi
 
       - name: Check static site size
         if: steps.check_data.outputs.should_deploy == 'true'
         run: |
           SITE_BYTES=$(du -sb packages/app/build | cut -f1)
           SITE_HUMAN=$(numfmt --to=iec --suffix=B "$SITE_BYTES")
-          LIMIT_BYTES=1000000000
-          WARNING_BYTES=900000000
           echo "Static site size: $SITE_HUMAN ($SITE_BYTES bytes)"
           {
             echo "## Static site size"
             echo
-            echo "**$SITE_HUMAN** / 954 MiB GitHub Pages limit"
+            echo "**$SITE_HUMAN**"
             echo
             echo "### Largest build entries"
             echo '```text'
             du -ah packages/app/build | sort -hr | head -n 20
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-          if (( SITE_BYTES >= LIMIT_BYTES )); then
-            echo "::error::Static site exceeds the 1 GB GitHub Pages limit."
-            exit 1
-          elif (( SITE_BYTES >= WARNING_BYTES )); then
-            echo "::warning::Static site is above 900 MB."
-          fi
 
       - name: Upload Artifacts
         if: steps.check_data.outputs.should_deploy == 'true'

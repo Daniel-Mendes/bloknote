@@ -15,7 +15,7 @@
     husler,
     type Scale,
   } from "@bloknote/holy-grade";
-  import { setMode, userPrefersMode } from "mode-watcher";
+  import { setMode, userPrefersMode } from "#lib/data/mode.svelte.js";
   import { atproto } from "#lib/data/network/atproto.svelte.js";
   import { settings } from "#lib/data/settings.svelte.js";
   import AboutDialog from "./about-dialog.svelte";

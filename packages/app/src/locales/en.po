@@ -1522,10 +1522,8 @@ msgstr "Climbing statistics"
 msgid "{0} ungraded"
 msgstr "{0} ungraded"
 
-#. 0: stats.total
-#: src/lib/components/sector-stats.svelte
-msgid "{0} climbs"
-msgstr "{0} climbs"
+#~ msgid "{0} climbs"
+#~ msgstr "{0} climbs"
 
 #~ msgid "Single stacked distribution chart"
 #~ msgstr "Single stacked distribution chart"
@@ -3869,20 +3867,16 @@ msgstr "<0/> Download the full database to compute charts for this place."
 msgid "{0} grade distribution"
 msgstr "{0} grade distribution"
 
-#. 0: stats.total; 1: scale
-#: src/lib/components/charts/grade-histogram.svelte
-msgid "{0} climbs · {1}"
-msgstr "{0} climbs · {1}"
+#~ msgid "{0} climbs · {1}"
+#~ msgstr "{0} climbs · {1}"
 
 #. 0: label; 1: scale
 #: src/lib/components/charts/grade-histogram.svelte
 msgid "{0} climbs by {1} grade"
 msgstr "{0} climbs by {1} grade"
 
-#. 0: segment.count; 1: STAT_STYLE_LABELS[ segment.style ]; 2: segment.bin.label
-#: src/lib/components/charts/grade-histogram.svelte
-msgid "{0} {1} climbs at {2}"
-msgstr "{0} {1} climbs at {2}"
+#~ msgid "{0} {1} climbs at {2}"
+#~ msgstr "{0} {1} climbs at {2}"
 
 #~ msgid "Filtered by {0}"
 #~ msgstr "Filtered by {0}"

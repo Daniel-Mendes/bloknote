@@ -3,7 +3,7 @@
   import { getGradeFromReference } from "@bloknote/holy-grade";
   import { Chart, Layer, Axis, Point, AnnotationLine } from "layerchart/svg";
   import { scaleLinear, scalePoint } from "d3-scale";
-  import { mode } from "mode-watcher";
+  import { mode } from "#lib/data/mode.svelte.js";
   import { getColorFromGrade } from "#lib/data/network/grade.js";
 
   let { scales }: { scales: Scale<T>[] } = $props();

@@ -26,7 +26,6 @@
     "@sqlite.org/sqlite-wasm": "catalog:",
     "d3-scale": "catalog:",
     "layerchart": "catalog:",
-    "mode-watcher": "catalog:",
     "opening_hours": "catalog:",
     "osm-api": "catalog:"
   },

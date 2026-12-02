@@ -19,9 +19,15 @@ the cache and regenerate the API on demand.
 
 ## Structure
 
-It generates a file structure in the `build/` directory, under the regions of
-`@bloknote/reverse-geocoding-data`. Each directory includes a data.json which is simply the element
-data as received from Overpass. The climbing places outside of every region are skipped. The root
-also includes `node-hashes.json`, mapping each unique OSM node identifier to a SHA-256 hash of its
-Overpass record for change detection. Each build regenerates the reverse-geocoding hierarchy index
-from the current worldwide boundaries first.
+It writes the regional static API under `build/world/`, including `data.json` and `children.json`
+for each directory, plus `download.json`, `data-version.json`, optional RSS feeds, and cliff data.
+Climbing places outside every region are skipped.
+
+`build/osm-index/` contains sharded OSM-ID-to-slug lookup files named
+`node-N.json`, `way-N.json`, and `relation-N.json`, where `N` is the OSM ID modulo 1024. The app
+fetches only the matching shard to resolve an old or shared OSM ID to its current page, and copies
+the shards to `build/api/osm-index/` when it builds the static site.
+
+The reverse-geocoding package's source boundary files remain build inputs for data generation and
+the boundary editor. Only its generated `output/hierarchy-index.json` is included in the app build;
+the editor downloads the source GeoJSON files directly from this repository on GitHub.

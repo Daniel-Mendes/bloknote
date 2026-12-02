@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { mode } from "mode-watcher";
+  import { mode } from "#lib/data/mode.svelte.js";
   import { gradingScales, type PreferredScaleId } from "#lib/data/grading-scales.svelte.js";
   import { getScale, convertGrade } from "@bloknote/holy-grade";
   import type { Grade } from "#lib/types.js";

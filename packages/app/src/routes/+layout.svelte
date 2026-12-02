@@ -24,7 +24,7 @@
 
   import "./layout.css";
 
-  import { ModeWatcher, setMode, userPrefersMode } from "mode-watcher";
+  import { setMode, userPrefersMode } from "#lib/data/mode.svelte.js";
   import { onMount, untrack } from "svelte";
   import { i18n, initLocale, isLocale, setLocale } from "#lib/i18n.svelte.js";
   import { atproto } from "#lib/data/network/atproto.svelte.js";
@@ -113,8 +113,6 @@
     });
   });
 </script>
-
-<ModeWatcher modeStorageKey="bloknote:mode" themeStorageKey="bloknote:theme" />
 
 {#if downloading && downloadPercent !== undefined}
   <div

@@ -1,0 +1,1 @@
+(()=>{const e=document.documentElement,m=localStorage.getItem("bloknote:mode")||"system",l=m==="light"||m==="system"&&matchMedia("(prefers-color-scheme: light)").matches;e.classList.toggle("dark",!l);e.style.colorScheme=l?"light":"dark";localStorage.setItem("bloknote:mode",m)})();
