@@ -4022,3 +4022,7 @@ msgstr "+ Add sector"
 #: src/lib/components/map-add-dialog.svelte
 msgid "The closest crag or sector is selected automatically. Use the breadcrumbs or select a child to change it."
 msgstr "The closest crag or sector is selected automatically. Use the breadcrumbs or select a child to change it."
+
+#: src/routes/settings/+page.svelte
+msgid "Submit an issue"
+msgstr "Submit an issue"

@@ -267,7 +267,17 @@
         What Bloknote is, the version you are running, and the state of your downloaded data
       </p>
     </div>
-    <Button variant="outline" onclick={() => (aboutOpen = true)}>About Bloknote</Button>
+    <div class="flex flex-wrap gap-2">
+      <Button variant="outline" onclick={() => (aboutOpen = true)}>About Bloknote</Button>
+      <Button
+        variant="outline"
+        href="https://github.com/ecstrema/bloknote/issues/new"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Submit an issue
+      </Button>
+    </div>
   </section>
 </Tabs.Content>
 
