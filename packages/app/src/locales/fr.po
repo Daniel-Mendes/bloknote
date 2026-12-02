@@ -575,10 +575,8 @@ msgstr "Aucun résultat"
 msgid "Too many results to open automatically. Open the areas you want to see."
 msgstr "Trop de résultats pour tout ouvrir automatiquement. Ouvrez les sites que vous voulez voir."
 
-#. 0: searchState.result.matches.size
-#: src/lib/components/shell/sidebar/app-sidebar.svelte
-msgid "Searching... {0} matches"
-msgstr "Recherche... {0} résultats"
+#~ msgid "Searching... {0} matches"
+#~ msgstr "Recherche... {0} résultats"
 
 #. 0: searchState.result.matches.size
 #: src/lib/components/shell/sidebar/app-sidebar.svelte
@@ -833,6 +831,7 @@ msgid "Map Legend"
 msgstr "Légende de la carte"
 
 #: src/lib/components/map-legend.svelte
+#: src/lib/components/shell/sidebar/app-sidebar.svelte
 msgid "Ungraded"
 msgstr "Sans cotation"
 
@@ -846,6 +845,7 @@ msgstr "Les deux"
 
 #: src/lib/components/map-legend.svelte
 #: src/lib/components/map-legend.svelte
+#: src/lib/components/shell/sidebar/app-sidebar.svelte
 #: src/routes/settings/logbook/ticks-list.svelte
 msgid "Grade"
 msgstr "Cotation"
@@ -1872,9 +1872,8 @@ msgstr "Redirection..."
 msgid "Continue"
 msgstr "Continuer"
 
-#: src/lib/components/atproto-login.svelte
-msgid "You will be redirected to your ATProto provider to log in and authorize Bloknote. No app password needed."
-msgstr "Vous serez redirigé vers votre fournisseur ATProto pour vous connecter et autoriser Bloknote. Aucun mot de passe d'application nécessaire."
+#~ msgid "You will be redirected to your ATProto provider to log in and authorize Bloknote. No app password needed."
+#~ msgstr "Vous serez redirigé vers votre fournisseur ATProto pour vous connecter et autoriser Bloknote. Aucun mot de passe d'application nécessaire."
 
 #: src/routes/settings/+page.svelte
 msgid "Report a translation issue"
@@ -2245,6 +2244,7 @@ msgstr ""
 #~ msgstr ""
 
 #: src/lib/components/sector-stats.svelte
+#: src/lib/components/shell/sidebar/app-sidebar.svelte
 #: src/routes/grade-comparison/+layout.svelte
 msgid "Via ferrata"
 msgstr ""
@@ -3860,14 +3860,11 @@ msgstr ""
 msgid "<0/> Download the full database to compute charts for this place."
 msgstr ""
 
-#. 0: sectorChartFilter.selection.bin?.label ?? "all grades"; 1: sectorChartFilter.selection.style ? `· ${STAT_STYLE_LABELS[sectorChartFilter.selection.style]}` \\: ""
-#: src/lib/components/sector-stats.svelte
-msgid "Filtered by {0} {1}"
-msgstr ""
+#~ msgid "Filtered by {0} {1}"
+#~ msgstr ""
 
-#: src/lib/components/sector-stats.svelte
-msgid "Clear"
-msgstr ""
+#~ msgid "Clear"
+#~ msgstr ""
 
 #. 0: label
 #: src/lib/components/charts/grade-histogram.svelte
@@ -3884,7 +3881,7 @@ msgstr ""
 msgid "{0} climbs by {1} grade"
 msgstr ""
 
-#. 0: segment.count; 1: STAT_STYLE_LABELS[segment.style]; 2: segment.bin.label
+#. 0: segment.count; 1: STAT_STYLE_LABELS[ segment.style ]; 2: segment.bin.label
 #: src/lib/components/charts/grade-histogram.svelte
 msgid "{0} {1} climbs at {2}"
 msgstr ""
@@ -3892,7 +3889,7 @@ msgstr ""
 #~ msgid "Filtered by {0}"
 #~ msgstr ""
 
-#. 0: labelById.get(bin.id); 1: label.toLowerCase()
+#. 0: labelById.get( bin.id, ); 1: label.toLowerCase()
 #: src/lib/components/charts/grade-histogram.svelte
 msgid "Filter all {0} {1}"
 msgstr ""
@@ -3903,6 +3900,80 @@ msgid "Show all {0} climbs in this place"
 msgstr ""
 
 #. 0: STAT_STYLE_LABELS[style.style]
-#: src/lib/components/sector-stats.svelte
+#: src/lib/components/charts/grade-histogram.svelte
 msgid "Filter by {0}"
+msgstr ""
+
+#. 0: searchState.filters.within.split("/").at(-1)?.replaceAll("-", " ") ?? "place"
+#: src/lib/components/shell/sidebar/app-sidebar.svelte
+msgid "Within {0}"
+msgstr ""
+
+#: src/lib/components/shell/sidebar/app-sidebar.svelte
+msgid "Searching… "
+msgstr ""
+
+#. 0: searchState.result.status === "searching" ? "Searching… " \\: ""; 1: searchState.result.matches.size
+#: src/lib/components/shell/sidebar/app-sidebar.svelte
+msgid "{0}{1} results"
+msgstr ""
+
+#: src/lib/components/shell/sidebar/app-sidebar.svelte
+msgid "Place chart preview"
+msgstr ""
+
+#: src/lib/components/shell/sidebar/app-sidebar.svelte
+msgid "Loading charts…"
+msgstr ""
+
+#. 0: label
+#: src/lib/components/sector-stats.svelte
+msgid "No {0} climbs in this place."
+msgstr ""
+
+#: src/lib/components/sector-stats.svelte
+msgid "Filter for gyms"
+msgstr ""
+
+#. 0: stats.gyms
+#: src/lib/components/sector-stats.svelte
+msgid "{0} gyms"
+msgstr ""
+
+#: src/lib/components/sector-stats.svelte
+msgid "Filter for ungraded climbs"
+msgstr ""
+
+#: src/lib/components/sector-stats.svelte
+msgid "<0/> Gyms here do not have outdoor route charts."
+msgstr ""
+
+#: src/lib/components/sector-stats.svelte
+msgid "Not much climbing data here yet. Charts will appear when routes or gyms are added."
+msgstr ""
+
+#. 0: label.toLowerCase()
+#: src/lib/components/charts/grade-histogram.svelte
+msgid "Filter all {0}"
+msgstr ""
+
+#. 0: label.toLowerCase()
+#: src/lib/components/charts/grade-histogram.svelte
+msgid "Filter ungraded {0}"
+msgstr ""
+
+#: src/lib/components/charts/grade-histogram.svelte
+msgid "ungraded"
+msgstr ""
+
+#: src/routes/world/[...slug]/+page.svelte
+msgid "Has errors"
+msgstr ""
+
+#: src/routes/world/[...slug]/+page.svelte
+msgid "Has warnings"
+msgstr ""
+
+#: src/lib/components/atproto-login.svelte
+msgid "You will be redirected to your ATProto provider to log in and authorize Bloknote."
 msgstr ""

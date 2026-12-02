@@ -1,5 +1,8 @@
 <script lang="ts">
-  import { atproto, previousHandles } from "#lib/data/network/atproto.svelte.js";
+  import {
+    atproto,
+    previousHandles,
+  } from "#lib/data/network/atproto.svelte.js";
   import { atprotoReturnPath } from "#lib/data/network/atproto-return.js";
   import { getBrowserUrl } from "#lib/helpers/url.js";
   import { Button } from "#components/ui/button/index.js";
@@ -24,9 +27,15 @@
   const atHandleSuggestions = $derived.by(() => {
     const typed = atHandle.trim().replace(/^@/, "").toLowerCase();
     if (!typed) return [];
-    const suggestions = knownHandles.filter((h) => h.toLowerCase().startsWith(typed) && h.toLowerCase() !== typed);
+    const suggestions = knownHandles.filter(
+      (h) => h.toLowerCase().startsWith(typed) && h.toLowerCase() !== typed,
+    );
     const bsky = `${typed}.bsky.social`;
-    if (!typed.includes(".") && !suggestions.some((h) => h.toLowerCase() === bsky)) suggestions.push(bsky);
+    if (
+      !typed.includes(".") &&
+      !suggestions.some((h) => h.toLowerCase() === bsky)
+    )
+      suggestions.push(bsky);
     return suggestions.slice(0, 5);
   });
 
@@ -37,8 +46,13 @@
     try {
       // Redirects to the user's ATProto provider; the session is activated when
       // the OAuth server redirects back to this page
-      const returnTo = atprotoReturnPath(getBrowserUrl().href, location.origin, ticking);
-      if (!returnTo) throw new Error("Could not determine where to return after login");
+      const returnTo = atprotoReturnPath(
+        getBrowserUrl().href,
+        location.origin,
+        ticking,
+      );
+      if (!returnTo)
+        throw new Error("Could not determine where to return after login");
       await atproto.signIn(atHandle, returnTo);
       atHandle = "";
     } catch (error) {
@@ -73,11 +87,16 @@
         <option value={suggestion}></option>
       {/each}
     </datalist>
-    <Button type="submit" variant="outline" disabled={atConnecting || !atHandle.trim()}>
+    <Button
+      type="submit"
+      variant="outline"
+      disabled={atConnecting || !atHandle.trim()}
+    >
       {atConnecting ? "Redirecting..." : "Continue"}
     </Button>
     <p class="text-xs text-muted-foreground">
-      You will be redirected to your ATProto provider to log in and authorize Bloknote. No app password needed.
+      You will be redirected to your ATProto provider to log in and authorize
+      Bloknote.
     </p>
     {#if atError}
       <p class="text-xs text-destructive">{atError}</p>
