@@ -8,6 +8,7 @@
   import { Button } from "#components/ui/button/index.js";
   import ClimbingStyles from "#components/climbing-styles.svelte";
   import { resolve } from "$app/paths";
+  import EditableTag from "#components/editable/editable-tag.svelte";
 
   let {
     feature,
@@ -23,12 +24,6 @@
 
   const route = $derived(featureToType(feature) === "route");
   const tags = $derived(feature.tags ?? {});
-  const firstAscent = $derived(
-    tags["climbing:first_ascent"] ??
-      tags["climbing:fa"] ??
-      tags.first_ascent ??
-      tags["first_ascent:climber"],
-  );
   let imagesExpanded = $state(false);
   let weatherExpanded = $state(false);
   let previousSlug = $state<string>();
@@ -66,11 +61,28 @@
         <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
           <span class="inline-flex items-center gap-1.5">
             <span class="icon-[lucide--circle-dot] size-4" aria-hidden="true"></span>
-            {tags["climbing:bolts"] ? `${tags["climbing:bolts"]} bolts` : "Bolt count unknown"}
+            <EditableTag
+              {feature}
+              {featureSlug}
+              tagKey="climbing:bolts"
+              singleLine
+              class="w-8 text-right text-sm"
+              placeholder="?"
+              aria-label="Number of bolts"
+            />
+            <span>bolts</span>
           </span>
           <span class="inline-flex items-center gap-1.5">
             <span class="icon-[lucide--flag] size-4" aria-hidden="true"></span>
-            {firstAscent ?? "First ascensionist unknown"}
+            <EditableTag
+              {feature}
+              {featureSlug}
+              tagKey="author"
+              singleLine
+              class="min-w-36 text-sm"
+              placeholder="First ascensionist"
+              aria-label="First ascensionist"
+            />
           </span>
         </div>
         {#if onshowmap}
