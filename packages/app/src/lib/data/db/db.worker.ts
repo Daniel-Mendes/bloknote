@@ -24,6 +24,7 @@ import type {
   TickRouteMatch,
 } from "./types";
 import { getSubtreeDiagnosticStatus, type DiagnosticStatus } from "#lib/data/parse/diagnostics.js";
+import { buildFilterQuery, toMatchQuery } from "./filter-query.js";
 
 /** Bump when the tables change: the database is then downloaded again */
 const SCHEMA = 8;
@@ -302,16 +303,6 @@ async function computeSubtreeStats(
   return revision === statsRevision ? result : computeSubtreeStats(db, rootSlug);
 }
 
-function toMatchQuery(query: string): string | undefined {
-  const tokens = query.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-  if (tokens.length === 0) return;
-  return tokens.map((t) => `"${t}"*`).join(" ");
-}
-
-function tagPath(key: string): string {
-  return `$.tags."${key.replaceAll('"', "")}"`;
-}
-
 /** Lowercases, strips diacritics and punctuation: used to compare route and area names (issue #154) */
 function normalizeName(value: string): string {
   return value
@@ -554,119 +545,6 @@ function matchTickQuery(
   return results;
 }
 
-function buildFilterQuery(filters: SearchFilters): { sql: string; bind: (string | number)[] } | undefined {
-  const where: string[] = [];
-  const bind: (string | number)[] = [];
-
-  const match = toMatchQuery(filters.text);
-  if (match) {
-    where.push("slug IN (SELECT slug FROM places WHERE places MATCH ?)");
-    bind.push(match);
-  }
-  if (filters.types.length > 0) {
-    where.push(`type IN (${filters.types.map(() => "?").join(", ")})`);
-    bind.push(...filters.types);
-  }
-  if (filters.gradeMin !== undefined) {
-    where.push("grade_ref >= ?");
-    bind.push(filters.gradeMin);
-  }
-  if (filters.gradeMax !== undefined) {
-    where.push("grade_ref <= ?");
-    bind.push(filters.gradeMax);
-  }
-  if (filters.discipline) {
-    where.push("instr(',' || discipline || ',', ',' || ? || ',') > 0");
-    bind.push(filters.discipline);
-  }
-  if (filters.within !== undefined) {
-    where.push("substr(slug, 1, ?) = ?");
-    bind.push(filters.within.length + 1, `${filters.within}/`);
-  }
-  if (filters.ungraded) {
-    where.push("grade_ref IS NULL");
-  }
-  if (filters.gyms) {
-    where.push("type = 'gym'");
-  }
-  if (filters.styles.length > 0) {
-    const parsedStyles = new Set([
-      "sport",
-      "viaferrata",
-      "trad",
-      "mixed",
-      "unknown",
-      "boulder",
-      "ice",
-      "aid",
-      "dry",
-      "toprope",
-      "deepwater",
-    ]);
-    // Chart styles are matched exactly as classified. Filters without a chart category retain raw tag matching.
-    where.push(
-      `(${filters.styles
-        .map((style) =>
-          parsedStyles.has(style)
-            ? "instr(',' || stat_style || ',', ',' || ? || ',') > 0"
-            : "(json_extract(data, ?) = 'yes' OR CAST(json_extract(data, ?) AS REAL) > 0 OR json_extract(data, ?) IS NOT NULL)",
-        )
-        .join(" OR ")})`,
-    );
-    bind.push(
-      ...filters.styles.flatMap((style) =>
-        parsedStyles.has(style)
-          ? [style]
-          : [tagPath(`climbing:${style}`), tagPath(`climbing:${style}`), tagPath(`climbing:grade:${style}`)],
-      ),
-    );
-  }
-  for (const { key, value, op } of filters.tags) {
-    const path = tagPath(key);
-    if (!value) {
-      where.push("json_extract(data, ?) IS NOT NULL");
-      bind.push(path);
-    } else if (!op || op === "=") {
-      where.push("json_extract(data, ?) = ?");
-      bind.push(path, value);
-    } else if (op === "!=") {
-      // A missing tag does not match "different from": the user explicitly typed a value
-      where.push("json_extract(data, ?) IS NOT NULL AND json_extract(data, ?) != ?");
-      bind.push(path, path, value);
-    } else if (op === "~") {
-      where.push("json_extract(data, ?) LIKE '%' || ? || '%'");
-      bind.push(path, value);
-    } else {
-      // Numeric comparison (>, >=, <, <=), e.g. climbing:length>40: both sides are cast to
-      // REAL, so values with units fail the comparison like the minLength filter (issue #236)
-      where.push(`CAST(json_extract(data, ?) AS REAL) ${op} CAST(? AS REAL)`);
-      bind.push(path, value);
-    }
-  }
-  // Elements referenced by the user's ticks, bookmarks, comments or ratings (issue #166). The
-  // refs are chunked so the statement stays within the SQLite variable limit; the chunks are
-  // OR-ed together inside the same prepared statement so the search keeps streaming.
-  if (filters.mineRefs && filters.mineRefs.length > 0) {
-    const chunkSize = 800;
-    const chunks: string[] = [];
-    for (let i = 0; i < filters.mineRefs.length; i += chunkSize) {
-      const chunk = filters.mineRefs.slice(i, i + chunkSize);
-      chunks.push(`osm_ref IN (${chunk.map(() => "?").join(", ")})`);
-      bind.push(...chunk);
-    }
-    where.push(`(${chunks.join(" OR ")})`);
-  }
-  if (filters.minLength !== undefined) {
-    // Only plain numeric `climbing:length` values (meters) can be compared in SQL: lengths
-    // written with units or in feet are skipped by the database search and still surface
-    // through the tree once their node is loaded.
-    where.push("CAST(json_extract(data, ?) AS REAL) >= ?");
-    bind.push(tagPath("climbing:length"), filters.minLength);
-  }
-  if (where.length === 0) return;
-  return { sql: `SELECT slug FROM elements WHERE ${where.join(" AND ")}`, bind };
-}
-
 interface Search {
   stmt: ReturnType<Database["prepare"]>;
   running: boolean;
@@ -784,9 +662,9 @@ async function handle(req: DbRequest): Promise<DbResponse> {
       return { id: req.id, type: "elements", data };
     }
     case "getOnlyFilterMatch": {
-      const query = buildFilterQuery(req.filters);
+      const query = buildFilterQuery(req.filters, "slug, data");
       if (!query) return { id: req.id, type: "onlyFilterMatch", data: undefined };
-      const rows = db.selectArrays(`SELECT slug, data FROM elements WHERE ${query.sql} LIMIT 2`, query.bind);
+      const rows = db.selectArrays(`${query.sql} LIMIT 2`, query.bind);
       const data =
         rows.length === 1
           ? { slug: rows[0]![0] as string, feature: JSON.parse(rows[0]![1] as string) as DataJSON }
