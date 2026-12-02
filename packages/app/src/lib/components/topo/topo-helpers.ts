@@ -9,6 +9,7 @@ export type CommonsImage = {
   pathKey: string;
   title: string;
   normalizedTitle: string;
+  drawable: boolean;
 };
 
 export type RoutePoint = {
@@ -90,12 +91,13 @@ export function commonsImageKey(value: string): string {
 export function getImagesFromTags(tags: Tags | undefined): CommonsImage[] {
   if (!tags) return [];
   return Object.entries(tags)
-    .filter(([key, value]) => /^wikimedia_commons(?::\d+)?$/.test(key) && value)
+    .filter(([key, value]) => /^(wikimedia_commons|image)(?::\d+)?$/.test(key) && value)
     .map(([key, title]) => ({
       key,
       pathKey: `${key}:path`,
       title: title!,
       normalizedTitle: normalizeCommonsTitle(title!),
+      drawable: key.startsWith("wikimedia_commons"),
     }))
     .sort((a, b) => a.key.localeCompare(b.key, undefined, { numeric: true }));
 }
@@ -225,12 +227,33 @@ export function directCommonsImage(
   resolvedCategories: Record<string, ResolvedImage | undefined>,
 ): ResolvedImage | undefined {
   if (/^category:/i.test(image.normalizedTitle)) return resolvedCategories[image.key];
+  if (!image.drawable && /^https?:\/\//i.test(image.title)) return { src: image.title, page: image.title };
   const file = image.normalizedTitle.replace(/^(file|image):/i, "");
   const page = `https://commons.wikimedia.org/wiki/${encodeURIComponent(image.normalizedTitle.replaceAll(" ", "_"))}`;
   return {
     src: `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file)}?width=1600`,
     page,
   };
+}
+
+const TOPO_PATH_COLORS = [
+  "#ef4444",
+  "#2563eb",
+  "#16a34a",
+  "#f97316",
+  "#9333ea",
+  "#0891b2",
+  "#db2777",
+  "#65a30d",
+  "#7c3aed",
+  "#eab308",
+];
+
+/** Stable, visually distinct color per route, independent of its grade or climbing style. */
+export function topoPathColor(slug: string): string {
+  let hash = 0;
+  for (const char of slug) hash = (hash * 31 + char.charCodeAt(0)) | 0;
+  return TOPO_PATH_COLORS[(hash >>> 0) % TOPO_PATH_COLORS.length]!;
 }
 
 export async function resolveCommonsCategoryImage(title: string): Promise<ResolvedImage | undefined> {

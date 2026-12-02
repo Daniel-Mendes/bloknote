@@ -228,6 +228,7 @@ describe("deprecated tags in processedTags / getTagRule", () => {
       expect(typeof getTagRule(featureType, "climbing:rock")).toBe("function");
       expect(typeof getTagRule(featureType, "access")).toBe("function");
       expect(typeof getTagRule(featureType, "wikimedia_commons")).toBe("function");
+      expect(typeof getTagRule(featureType, "image")).toBe("function");
     }
     // yes/no tags only accept those values
     expect(callRule(getTagRule("area", "climbing:summit_log"), "yes")).toBe(true);

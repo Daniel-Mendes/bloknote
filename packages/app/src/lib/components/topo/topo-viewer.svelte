@@ -18,6 +18,7 @@
     type RouteOverlayPath,
     type RoutePoint,
     type TreeRouteInfo,
+    topoPathColor,
   } from "./topo-helpers.js";
   import TopoOverlay from "./topo-overlay.svelte";
 
@@ -54,6 +55,8 @@
   let selectedPoint = $state<number>();
   let draggingPoint = $state<number>();
   let editError = $state("");
+  let hoveredRouteSlug = $state<string>();
+  let showAddPlaceholder = $state(false);
 
   /**
    * Display settings of the paths (issue #167), persisted to localStorage so the user does not
@@ -71,7 +74,14 @@
   /** Zoom and pan of the image, like the map (issue #167) */
   let zoom = $state(1);
   let pan = $state({ x: 0, y: 0 });
-  let panningFrom = $state<{ x: number; y: number } | undefined>();
+  let panningFrom = $state<{
+    x: number;
+    y: number;
+    panX: number;
+    panY: number;
+    limitX: number;
+    limitY: number;
+  }>();
 
   const isOpen = $derived(Boolean(image));
   const editingRoute = $derived(treeRoutes.find((r) => r.slug === editingRouteSlug));
@@ -82,12 +92,14 @@
     selectedPoint = undefined;
     draggingPoint = undefined;
     editError = "";
+    hoveredRouteSlug = undefined;
   }
 
   // The zoom and pan reset when another image is opened (issue #167)
   $effect(() => {
     void image?.normalizedTitle;
     resetView();
+    showAddPlaceholder = false;
   });
 
   function resetView() {
@@ -98,25 +110,40 @@
 
   function onWheelZoom(event: WheelEvent) {
     event.preventDefault();
-    const next = Math.min(8, Math.max(1, zoom * (event.deltaY < 0 ? 1.2 : 1 / 1.2)));
-    zoom = next === 1 ? 1 : next;
+    const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 400 : 1);
+    zoom = Math.min(6, Math.max(1, zoom * Math.exp(-delta * 0.0015)));
     if (zoom === 1) pan = { x: 0, y: 0 };
   }
 
   function startPan(event: PointerEvent) {
     if (editingRouteSlug || zoom === 1 || event.button !== 0) return;
     event.preventDefault();
-    panningFrom = { x: event.clientX - pan.x, y: event.clientY - pan.y };
-    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    const viewport = (event.currentTarget as HTMLElement).parentElement?.getBoundingClientRect();
+    const target = event.currentTarget as HTMLElement;
+    const limitX = ((viewport?.width ?? target.clientWidth) * (zoom - 1)) / 2;
+    const limitY = ((viewport?.height ?? target.clientHeight) * (zoom - 1)) / 2;
+    panningFrom = {
+      x: event.clientX,
+      y: event.clientY,
+      panX: pan.x,
+      panY: pan.y,
+      limitX,
+      limitY,
+    };
+    target.setPointerCapture(event.pointerId);
   }
 
   function movePan(event: PointerEvent) {
     if (!panningFrom) return;
-    // The pan is clamped so the image cannot be dragged out of view
-    const limit = (zoom - 1) * 45;
     pan = {
-      x: Math.max(-limit, Math.min(limit, event.clientX - panningFrom.x)),
-      y: Math.max(-limit, Math.min(limit, event.clientY - panningFrom.y)),
+      x: Math.max(
+        -panningFrom.limitX,
+        Math.min(panningFrom.limitX, panningFrom.panX + event.clientX - panningFrom.x),
+      ),
+      y: Math.max(
+        -panningFrom.limitY,
+        Math.min(panningFrom.limitY, panningFrom.panY + event.clientY - panningFrom.y),
+      ),
     };
   }
 
@@ -126,11 +153,14 @@
 
   function stepImage(delta: number) {
     if (!image || images.length === 0) return;
+    if (showAddPlaceholder) {
+      if (delta < 0) showAddPlaceholder = false;
+      return;
+    }
     const index = images.findIndex((img) => img.normalizedTitle === image!.normalizedTitle);
     const next = index + delta;
     if (next >= images.length) {
-      // The last item of the navigation is "Add image" (issue #167)
-      onaddimage?.();
+      showAddPlaceholder = true;
       return;
     }
     if (next < 0 || images[next]!.normalizedTitle === image.normalizedTitle) return;
@@ -146,6 +176,11 @@
 
   function startEditingRoute(routeSlug: string, initialPoint?: { x: number; y: number }) {
     if (!image || !appState.osmUser.loggedIn) return;
+    if (!image.drawable) {
+      editError =
+        "This image comes from the `image` tag. Paths can only be drawn on Wikimedia Commons images so their association can be stored safely in OpenStreetMap.";
+      return;
+    }
     const route = treeRoutes.find((r) => r.slug === routeSlug);
     if (!route) return;
     const match = findMatchingImageTag(route.feature.tags, image.title);
@@ -240,6 +275,10 @@
     event.preventDefault();
     const routeSlug = event.dataTransfer?.getData("text/plain");
     if (!routeSlug || !treeRoutes.some((r) => r.slug === routeSlug)) return;
+    if (!image?.drawable) {
+      editError = "Drawing needs a wikimedia_commons image; the bare image tag cannot store route paths.";
+      return;
+    }
     const pos = eventPosition(event.clientX, event.clientY, event.currentTarget as HTMLElement);
     startEditingRoute(routeSlug, pos);
   }
@@ -286,12 +325,21 @@
         points: draftPoints,
         active: true,
         selectedPoint,
+        color: overlayPaths.find((path) => path.slug === editingRouteSlug)?.color ?? topoPathColor(editingRouteSlug),
       });
     }
     return base;
   });
 
   const isSelectedDotted = $derived(selectedPoint !== undefined && Boolean(draftPoints[selectedPoint]?.dottedAfter));
+  const imageIndex = $derived(
+    image ? images.findIndex((candidate) => candidate.normalizedTitle === image!.normalizedTitle) : -1,
+  );
+
+  function selectPath(slug: string) {
+    if (appState.osmUser.loggedIn) startEditingRoute(slug);
+    else openRoutePage(slug);
+  }
 </script>
 
 <Dialog.Root
@@ -300,22 +348,20 @@
     if (!next) {
       image = undefined;
       resetEditing();
+      showAddPlaceholder = false;
     }
   }}
 >
   <Dialog.Content class="flex max-h-[92vh] w-[95vw] max-w-5xl flex-col gap-3 overflow-y-auto p-3 sm:max-w-5xl sm:p-4">
     <Dialog.Header>
-      <div class="flex items-center justify-between gap-2">
-        <Dialog.Title>{featureName || "Image"}</Dialog.Title>
+      <div class="flex items-center gap-2 pe-8">
         {#if images.length > 0 || onaddimage}
-          <!-- Left/right navigation between the images; the last item opens the add-image
-               dialog (issue #167) -->
           <div class="flex items-center gap-1">
             <Button
               size="icon-sm"
               variant="outline"
               title="Previous image"
-              disabled={!image || images.length === 0 || images.findIndex((img) => img.normalizedTitle === image!.normalizedTitle) <= 0}
+              disabled={!image || (!showAddPlaceholder && imageIndex <= 0)}
               onclick={() => stepImage(-1)}
             >
               <span class="icon-[lucide--chevron-left] shrink-0 size-4"></span>
@@ -324,22 +370,40 @@
               size="icon-sm"
               variant="outline"
               title="Next image"
-              disabled={!image || images.length === 0 || images.findIndex((img) => img.normalizedTitle === image!.normalizedTitle) < 0}
+              disabled={!image || showAddPlaceholder || imageIndex < 0}
               onclick={() => stepImage(1)}
             >
               <span class="icon-[lucide--chevron-right] shrink-0 size-4"></span>
             </Button>
             {#if onaddimage}
-              <Button size="icon-sm" variant="outline" title="Add image" onclick={onaddimage}>
+              <Button
+                size="icon-sm"
+                variant="outline"
+                title="Add image"
+                aria-label="Add image"
+                onclick={() => (showAddPlaceholder = true)}
+              >
                 <span class="icon-[lucide--image-plus] shrink-0 size-4"></span>
               </Button>
             {/if}
           </div>
         {/if}
+        <Dialog.Title>{showAddPlaceholder ? "Add image" : featureName || "Image"}</Dialog.Title>
       </div>
     </Dialog.Header>
 
-    {#if image && imageData}
+    {#if showAddPlaceholder}
+      <div class="flex min-h-80 flex-col items-center justify-center gap-3 rounded-md border border-dashed bg-muted/30 p-6 text-center">
+        <span class="icon-[lucide--image-plus] size-10 text-muted-foreground" aria-hidden="true"></span>
+        <p class="font-medium">Add another image</p>
+        <p class="max-w-md text-sm text-muted-foreground">
+          Reuse an image from this area or upload a free-licensed image to Wikimedia Commons.
+        </p>
+        {#if onaddimage}
+          <Button onclick={onaddimage}>Continue</Button>
+        {/if}
+      </div>
+    {:else if image && imageData}
       <div
         class="relative flex w-full items-center justify-center overflow-hidden rounded-md bg-muted/40"
         ondragover={(e) => {
@@ -356,7 +420,7 @@
           class:cursor-grabbing={!!panningFrom}
           style:aspect-ratio={ratio}
           style:max-width={ratio ? `calc(65vh * ${ratio})` : undefined}
-          style:transform={`translate(${pan.x}%, ${pan.y}%) scale(${zoom})`}
+          style:transform={`translate(${pan.x}px, ${pan.y}px) scale(${zoom})`}
           role="application"
           aria-label="Image viewport, scroll to zoom, drag to pan"
           onpointerdown={startPan}
@@ -379,7 +443,10 @@
               paths={displayedPaths}
               {strokeScale}
               {pathOpacity}
-              onpathclick={appState.osmUser.loggedIn ? openRoutePage : undefined}
+              onpathclick={selectPath}
+              onpathenter={(slug) => (hoveredRouteSlug = slug)}
+              onpathleave={() => (hoveredRouteSlug = undefined)}
+              highlightedSlug={hoveredRouteSlug}
             />
           {/if}
           {#if editingRouteSlug && ratio}
@@ -472,19 +539,15 @@
         {/if}
       {:else if appState.osmUser.loggedIn}
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            {#if treeRoutes.some((r) => r.slug === featureSlug)}
-              <Button size="sm" variant="outline" onclick={() => startEditingRoute(featureSlug)}>
-                <span class="icon-[lucide--pencil] shrink-0 size-4"></span> Edit path
-              </Button>
-            {/if}
-          </div>
           {#if canRemoveOwnImage}
             <Button size="sm" variant="ghost" class="text-destructive hover:text-destructive" onclick={removeOwnImage}>
               <span class="icon-[lucide--trash-2] shrink-0 size-4"></span> Remove image
             </Button>
           {/if}
         </div>
+      {/if}
+      {#if editError && !editingRouteSlug}
+        <p class="text-sm text-destructive">{editError}</p>
       {/if}
       {#if appState.osmUser.loggedIn && treeRoutes.length > 0}
         <div class="flex flex-col gap-1.5 border-t pt-2">
@@ -497,6 +560,8 @@
             {#each treeRoutes as route (route.slug)}
               {@const isEditing = editingRouteSlug === route.slug}
               {@const hasPath = overlayPaths.some((p) => p.slug === route.slug && p.points.length > 0)}
+              {@const pathColor =
+                overlayPaths.find((path) => path.slug === route.slug)?.color ?? topoPathColor(route.slug)}
               <Button
                 size="xs"
                 variant={isEditing ? "default" : hasPath ? "secondary" : "outline"}
@@ -505,6 +570,10 @@
                   e.dataTransfer?.setData("text/plain", route.slug);
                 }}
                 onclick={() => startEditingRoute(route.slug)}
+                onmouseenter={() => (hoveredRouteSlug = route.slug)}
+                onmouseleave={() => (hoveredRouteSlug = undefined)}
+                style={`border-color: ${pathColor}`}
+                class={hoveredRouteSlug === route.slug ? "ring-2 ring-ring ring-offset-1" : undefined}
               >
                 <span>{route.name}</span>
                 {#if route.grade}

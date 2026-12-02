@@ -101,9 +101,8 @@ msgstr "<0/> Salva percorso"
 msgid "<0/> Remove point"
 msgstr "<0/> Rimuovi punto"
 
-#: src/lib/components/topo/topo-viewer.svelte
-msgid "<0/> Edit path"
-msgstr "<0/> Modifica percorso"
+#~ msgid "<0/> Edit path"
+#~ msgstr "<0/> Modifica percorso"
 
 #: src/lib/components/topo/topo-viewer.svelte
 msgid "Loading image…"
@@ -1029,6 +1028,8 @@ msgstr "Caricamento immagine…"
 
 #: src/lib/components/topo/add-image-dialog.svelte
 #: src/lib/components/topo/topo-viewer.svelte
+#: src/lib/components/topo/topo-viewer.svelte
+#: src/lib/components/topo/topo-viewer.svelte
 msgid "Add image"
 msgstr "Aggiungi immagine"
 
@@ -1861,6 +1862,7 @@ msgid "Redirecting..."
 msgstr "Reindirizzamento..."
 
 #: src/lib/components/atproto-login.svelte
+#: src/lib/components/topo/topo-viewer.svelte
 msgid "Continue"
 msgstr "Continua"
 
@@ -4444,4 +4446,20 @@ msgstr ""
 
 #: src/lib/components/pulse-panel.svelte
 msgid "Features by edit age"
+msgstr ""
+
+#: src/lib/components/topo/topo-viewer.svelte
+msgid "This image comes from the `image` tag. Paths can only be drawn on Wikimedia Commons images so their association can be stored safely in OpenStreetMap."
+msgstr ""
+
+#: src/lib/components/topo/topo-viewer.svelte
+msgid "Drawing needs a wikimedia_commons image; the bare image tag cannot store route paths."
+msgstr ""
+
+#: src/lib/components/topo/topo-viewer.svelte
+msgid "Add another image"
+msgstr ""
+
+#: src/lib/components/topo/topo-viewer.svelte
+msgid "Reuse an image from this area or upload a free-licensed image to Wikimedia Commons."
 msgstr ""

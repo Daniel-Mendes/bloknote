@@ -429,6 +429,7 @@ export const sharedProcessedTags: ProcessedTags = {
   "contact:email": allowAll,
   wikimedia_commons: allowAll,
   "wikimedia_commons:path": allowAll,
+  image: allowAll,
   author: allowAll,
   opening_hours: isValidOpeningHours,
   fee: feeTag,

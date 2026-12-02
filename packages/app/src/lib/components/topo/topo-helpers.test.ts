@@ -9,6 +9,7 @@ import {
   layoutLabelYs,
   normalizeCommonsTitle,
   parsePath,
+  topoPathColor,
 } from "./topo-helpers.js";
 
 describe("topo-helpers", () => {
@@ -30,6 +31,20 @@ describe("topo-helpers", () => {
     expect(findMatchingImageTag(tags, "file:Crag B.jpg")?.key).toBe("wikimedia_commons:1");
     expect(findNextImageTagKey(tags)).toBe("wikimedia_commons:2");
     expect(findNextImageTagKey({})).toBe("wikimedia_commons");
+    expect(getImagesFromTags({ image: "https://example.com/crag.jpg" })).toEqual([
+      {
+        key: "image",
+        pathKey: "image:path",
+        title: "https://example.com/crag.jpg",
+        normalizedTitle: "https://example.com/crag.jpg",
+        drawable: false,
+      },
+    ]);
+  });
+
+  it("assigns stable distinct route colors", () => {
+    expect(topoPathColor("route-a")).toBe(topoPathColor("route-a"));
+    expect(topoPathColor("route-a")).not.toBe(topoPathColor("route-b"));
   });
 
   it("parses and formats route paths", () => {

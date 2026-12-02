@@ -1,7 +1,5 @@
 <script lang="ts">
   import { getAppState } from "#lib/data/app-state.js";
-  import { extractRouteStyle, getGrade, ROUTE_STYLE_COLORS } from "@bloknote/osm-climbing";
-  import { getColorFromGrade } from "#lib/data/network/grade.js";
   import type { OsmFeature } from "osm-api";
   import AddImageDialog from "./topo/add-image-dialog.svelte";
   import {
@@ -14,6 +12,7 @@
     getReusableTreeImages,
     parsePath,
     resolveCommonsCategoryImage,
+    topoPathColor,
     type CommonsImage,
     type ResolvedImage,
     type RouteOverlayPath,
@@ -85,18 +84,10 @@
     };
   });
 
-  /** Route color reusing the map color scheme: grade color when known, else style color (issue #167) */
-  function routeColor(routeFeature: OsmFeature): string {
-    const routeTags = routeFeature.tags ?? {};
-    const grade = getGrade(routeTags)?.v;
-    if (grade && grade.scale !== "unknown") return getColorFromGrade(grade.v, grade.scale);
-    const style = extractRouteStyle(routeTags);
-    return ROUTE_STYLE_COLORS[style ?? ""] ?? "#2563eb";
-  }
-
   function overlayPathsFor(image: CommonsImage): RouteOverlayPath[] {
     const paths: RouteOverlayPath[] = [];
     const seenSlugs = new Set<string>();
+    if (!image.drawable) return paths;
 
     const ownPoints = parsePath(tags[image.pathKey]);
     if (ownPoints.length > 0) {
@@ -106,7 +97,7 @@
         label: feature.tags?.name ?? "",
         points: ownPoints,
         active: true,
-        color: routeColor(feature),
+        color: topoPathColor(featureSlug),
       });
     }
 
@@ -122,7 +113,7 @@
         label: route.name,
         points,
         active: route.slug === featureSlug,
-        color: routeColor(route.feature),
+        color: topoPathColor(route.slug),
       });
     }
 
@@ -143,16 +134,17 @@
   {@const paths = ratio ? overlayPathsFor(image) : []}
   <button
     type="button"
-    class="group relative flex h-40 w-52 shrink-0 snap-start items-center justify-center overflow-hidden rounded-md border bg-muted text-left transition hover:ring-2 hover:ring-ring sm:h-44 sm:w-56"
+    class="group relative flex h-40 shrink-0 snap-start items-center justify-center overflow-hidden text-left transition sm:h-44"
+    style:aspect-ratio={ratio ?? 4 / 3}
     aria-label="Expand image"
     onclick={() => (expandedImage = image)}
   >
     {#if imageData && !failedImages[image.normalizedTitle]}
-      <div class="relative inline-flex max-h-full max-w-full" style:aspect-ratio={ratio}>
+      <div class="relative h-full" style:aspect-ratio={ratio}>
         <img
           src={imageData.src}
           alt={feature.tags?.name ?? "Climbing image"}
-          class="block h-auto max-h-40 w-auto max-w-52 select-none sm:max-h-44 sm:max-w-56"
+          class="block h-full w-auto select-none"
           onload={(event) => {
             const { naturalWidth, naturalHeight } = event.currentTarget as HTMLImageElement;
             if (naturalWidth && naturalHeight) ratios[image.normalizedTitle] = naturalWidth / naturalHeight;

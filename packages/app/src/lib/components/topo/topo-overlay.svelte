@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { layoutLabelYs, LABEL_MIN_Y, type RouteOverlayPath } from "./topo-helpers.js";
+  import type { RouteOverlayPath } from "./topo-helpers.js";
 
   const {
     ratio,
@@ -8,6 +8,9 @@
     strokeScale = 1,
     pathOpacity = 1,
     onpathclick,
+    onpathenter,
+    onpathleave,
+    highlightedSlug,
   }: {
     ratio: number;
     paths: RouteOverlayPath[];
@@ -18,22 +21,12 @@
     pathOpacity?: number;
     /** Navigates to the route page of a clicked path, keeping the viewer open (issue #167) */
     onpathclick?: (slug: string) => void;
+    onpathenter?: (slug: string) => void;
+    onpathleave?: () => void;
+    highlightedSlug?: string;
   } = $props();
 
   const h = $derived(1 / ratio);
-
-  /** Non-stacking y positions of the labels, computed over all the paths of the image (issue #167) */
-  const labelYs = $derived.by(() => {
-    const labeled = paths.filter((p) => !compact && p.label && p.points[0]);
-    const anchors = labeled.map((p) => ({
-      // The x is clamped like the template does, so the layout matches what is rendered; the
-      // points are normalized to the width, the viewBox is 1 x h, hence the y * h
-      x: Math.min(0.9, Math.max(0.1, p.points[0]!.x)),
-      y: Math.min(h - 0.01, Math.max(LABEL_MIN_Y, p.points[0]!.y * h)),
-    }));
-    const widths = labeled.map((p) => 0.03 + p.label!.length * 0.014);
-    return new Map(labeled.map((p, index) => [p.slug, layoutLabelYs(anchors, h, widths)[index]!]));
-  });
 </script>
 
 {#if paths.length > 0}
@@ -41,7 +34,8 @@
     {#each paths as routePath (routePath.slug)}
       {@const points = routePath.points}
       {@const strokeColor = routePath.color ?? (routePath.active ? "#e5484d" : "#2563eb")}
-      {@const opacity = pathOpacity * (routePath.active ? 1 : 0.85)}
+      {@const highlighted = highlightedSlug === routePath.slug}
+      {@const opacity = pathOpacity * (highlighted ? 1 : highlightedSlug ? 0.25 : routePath.active ? 1 : 0.85)}
       {#if points.length > 0}
         <g {opacity}>
           {#each points.slice(1) as point, index (`${index}-${point.x}-${point.y}`)}
@@ -52,7 +46,7 @@
               x2={point.x}
               y2={point.y * h}
               stroke="white"
-              stroke-width={compact ? 0.013 : 0.0065 * strokeScale}
+              stroke-width={compact ? 0.013 : (highlighted ? 0.012 : 0.0065) * strokeScale}
               stroke-dasharray={previous.dottedAfter ? "0.018 0.012" : undefined}
             />
             <line
@@ -60,13 +54,13 @@
               y1={previous.y * h}
               x2={point.x}
               y2={point.y * h}
-              stroke={strokeColor}
-              stroke-width={compact ? 0.007 : 0.0032 * strokeScale}
+              stroke={highlighted ? "#facc15" : strokeColor}
+              stroke-width={compact ? 0.007 : (highlighted ? 0.006 : 0.0032) * strokeScale}
               stroke-dasharray={previous.dottedAfter ? "0.018 0.012" : undefined}
             />
           {/each}
 
-          {#if onpathclick}
+          {#if onpathclick || onpathenter || onpathleave}
             <!-- Transparent hit line on top of the path: clicking it navigates to the route
                  in the background while the image viewer stays open (issue #167) -->
             {#each points.slice(1) as point, index (`${index}-hit-${point.x}-${point.y}`)}
@@ -82,8 +76,10 @@
                 role="button"
                 tabindex="-1"
                 aria-label="Open {routePath.label || "route"}"
-                onkeydown={(e) => (e.key === "Enter" || e.key === " ") && onpathclick(routePath.slug)}
-                onclick={() => onpathclick(routePath.slug)}
+                onkeydown={(e) => (e.key === "Enter" || e.key === " ") && onpathclick?.(routePath.slug)}
+                onclick={() => onpathclick?.(routePath.slug)}
+                onmouseenter={() => onpathenter?.(routePath.slug)}
+                onmouseleave={() => onpathleave?.()}
               />
             {/each}
           {/if}
@@ -117,21 +113,6 @@
             {/if}
           {/each}
 
-          {#if !compact && routePath.label && points[0]}
-            <!-- The label is clamped inside the image so long route names do not overflow, and
-                 positioned by layoutLabelYs so names do not stack on top of each other (issue #167) -->
-            <text
-              x={Math.min(0.9, Math.max(0.1, points[0].x))}
-              y={labelYs.get(routePath.slug) ?? Math.min(h - 0.01, Math.max(LABEL_MIN_Y, points[0].y * h + 0.04))}
-              text-anchor="middle"
-              fill="white"
-              stroke="#111827"
-              stroke-width="0.004"
-              paint-order="stroke"
-              font-size="0.028"
-              font-weight="600">{routePath.label}</text
-            >
-          {/if}
         </g>
       {/if}
     {/each}
