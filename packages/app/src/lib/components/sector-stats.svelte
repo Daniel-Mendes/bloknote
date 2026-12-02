@@ -17,7 +17,15 @@
   import { gradingScales } from "#lib/data/grading-scales.svelte.js";
   import type { DataTree } from "#lib/types.js";
 
-  let { item: _item, slug, compact = false }: { item: DataTree; slug: string; compact?: boolean } = $props();
+  let {
+    item: _item,
+    slug,
+    compact = false,
+  }: {
+    item: DataTree;
+    slug: string;
+    compact?: boolean;
+  } = $props();
 
   const appState = getAppState();
   const defaults = $derived(getDefaultGradingScales(slug));
@@ -71,7 +79,7 @@
   }
 
   $effect(() => {
-    sectorChartFilter.setScope(slug);
+    if (!compact) sectorChartFilter.setScope(slug);
     const revision = appState.osmUser.statsRevision;
     if (building || !localDb.ready) {
       stats = undefined;
@@ -106,7 +114,7 @@
   $effect(() => {
     const currentSlug = slug;
     return () => {
-      if (sectorChartFilter.selection?.slug === currentSlug) sectorChartFilter.clear();
+      if (!compact && sectorChartFilter.selection?.slug === currentSlug) sectorChartFilter.clear();
     };
   });
 </script>
