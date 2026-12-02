@@ -45,6 +45,13 @@
   });
 
   let collapseVersion = $state(0);
+  let handledClearRevision = searchState.clearRevision;
+  $effect(() => {
+    const revision = searchState.clearRevision;
+    if (revision === handledClearRevision) return;
+    handledClearRevision = revision;
+    collapseVersion++;
+  });
 
   /** Whether the search dialog with all the options is open (issue #166) */
   let searchDialogOpen = $state(false);
@@ -321,14 +328,20 @@
         <Input
           placeholder={localDb.status === "downloading" ? "Search (preparing all data...)" : "Search..."}
           class="w-full pr-8"
-          bind:value={searchState.filters.text}
+          bind:value={
+            () => (searchState.clearPending ? "" : searchState.filters.text),
+            (value) => {
+              searchState.clearPending = false;
+              searchState.filters.text = value;
+            }
+          }
         />
-        {#if searchState.filters.text}
+        {#if searchState.filters.text && !searchState.clearPending}
           <button
             type="button"
             aria-label="Clear search"
             class="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-            onclick={() => (searchState.filters.text = "")}
+            onclick={() => searchState.clearText()}
           >
             <span class="icon-[lucide--x] shrink-0 size-4"></span>
           </button>

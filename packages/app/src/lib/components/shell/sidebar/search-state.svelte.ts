@@ -66,6 +66,10 @@ class SearchState {
   result = $state.raw<SearchResult>();
   /** Continues a paused search: set while a search is streaming, undefined when done */
   loadMore: (() => void) | undefined = $state(undefined);
+  /** Lets the sidebar collapse search-expanded branches before the filters are removed */
+  clearRevision = $state(0);
+  clearPending = $state(false);
+  #clearTimer: ReturnType<typeof setTimeout> | undefined;
 
   get hasFilters(): boolean {
     return (
@@ -89,8 +93,8 @@ class SearchState {
 
   get activeFilters(): ActiveSearchFilter[] {
     const filters: ActiveSearchFilter[] = [];
-    if (this.filters.text.trim()) {
-      filters.push({ id: "text", label: `“${this.filters.text.trim()}”`, clear: () => (this.filters.text = "") });
+    if (!this.clearPending && this.filters.text.trim()) {
+      filters.push({ id: "text", label: `“${this.filters.text.trim()}”`, clear: () => this.clearText() });
     }
     for (const type of this.filters.types) {
       filters.push({
@@ -261,21 +265,39 @@ class SearchState {
   }
 
   clear() {
-    this.filters = {
-      text: "",
-      types: [],
-      styles: [],
-      tags: [],
-      gradeMin: undefined,
-      gradeMax: undefined,
-      discipline: undefined,
-      within: undefined,
-      ungraded: undefined,
-      gyms: undefined,
-    };
-    this.gradeText = { min: "", max: "" };
-    this.premades = [];
-    this.minLengthText = "";
+    this.#clearAfterCollapse(() => {
+      this.filters = {
+        text: "",
+        types: [],
+        styles: [],
+        tags: [],
+        gradeMin: undefined,
+        gradeMax: undefined,
+        discipline: undefined,
+        within: undefined,
+        ungraded: undefined,
+        gyms: undefined,
+      };
+      this.gradeText = { min: "", max: "" };
+      this.premades = [];
+      this.minLengthText = "";
+    });
+  }
+
+  clearText() {
+    this.#clearAfterCollapse(() => (this.filters.text = ""));
+  }
+
+  #clearAfterCollapse(clear: () => void) {
+    this.clearPending = true;
+    clearTimeout(this.#clearTimer);
+    this.#clearTimer = setTimeout(() => {
+      this.clearRevision++;
+      requestAnimationFrame(() => {
+        clear();
+        this.clearPending = false;
+      });
+    }, 25);
   }
 }
 
