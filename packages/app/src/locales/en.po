@@ -116,6 +116,7 @@ msgstr "Loading image…"
 msgid "Opening hours: {0}"
 msgstr "Opening hours: {0}"
 
+#: src/lib/components/geo-heatmap.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
@@ -131,19 +132,19 @@ msgstr "Opening hours: {0}"
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
-#: src/routes/settings/logbook/logbook-map.svelte
 msgid "FeatureCollection"
 msgstr "FeatureCollection"
 
+#: src/lib/components/geo-heatmap.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
-#: src/routes/settings/logbook/logbook-map.svelte
 msgid "Feature"
 msgstr "Feature"
 
+#: src/lib/components/geo-heatmap.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
@@ -152,7 +153,6 @@ msgstr "Feature"
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
-#: src/routes/settings/logbook/logbook-map.svelte
 msgid "Point"
 msgstr "Point"
 
@@ -193,6 +193,7 @@ msgstr "Ice"
 #: src/lib/components/sector-stats.svelte
 #: src/lib/components/sector-stats.svelte
 #: src/lib/components/shell/sidebar/search-dialog.svelte
+#: src/routes/explore/+page.svelte
 #: src/routes/grade-comparison/+layout.svelte
 msgid "Aid"
 msgstr "Aid"
@@ -486,6 +487,7 @@ msgid "No children"
 msgstr "No children"
 
 #: src/lib/components/shell/sidebar/search-dialog.svelte
+#: src/lib/components/shell/sidebar/search-state.svelte.ts
 #: src/routes/world/[...slug]/children-table.svelte
 msgid "Areas"
 msgstr "Areas"
@@ -597,12 +599,15 @@ msgstr "Load more results"
 #: src/lib/components/map-legend.svelte
 #: src/lib/components/sector-stats.svelte
 #: src/lib/components/shell/sidebar/search-dialog.svelte
+#: src/lib/components/shell/sidebar/search-state.svelte.ts
 #: src/routes/print/+page.svelte
 msgid "Routes"
 msgstr "Routes"
 
 #: src/lib/components/map-legend.svelte
 #: src/lib/components/shell/sidebar/search-dialog.svelte
+#: src/lib/components/shell/sidebar/search-state.svelte.ts
+#: src/lib/components/shell/sidebar/search-state.svelte.ts
 msgid "Gyms"
 msgstr "Gyms"
 
@@ -837,7 +842,7 @@ msgid "Map Legend"
 msgstr "Map Legend"
 
 #: src/lib/components/map-legend.svelte
-#: src/lib/components/shell/sidebar/app-sidebar.svelte
+#: src/lib/components/shell/sidebar/search-state.svelte.ts
 msgid "Ungraded"
 msgstr "Ungraded"
 
@@ -851,7 +856,7 @@ msgstr "Both"
 
 #: src/lib/components/map-legend.svelte
 #: src/lib/components/map-legend.svelte
-#: src/lib/components/shell/sidebar/app-sidebar.svelte
+#: src/lib/components/shell/sidebar/search-state.svelte.ts
 #: src/routes/settings/logbook/ticks-list.svelte
 msgid "Grade"
 msgstr "Grade"
@@ -2249,7 +2254,7 @@ msgstr "Logbook"
 #: src/lib/components/climbing-styles.svelte
 #: src/lib/components/climbing-styles.svelte
 #: src/lib/components/sector-stats.svelte
-#: src/lib/components/shell/sidebar/app-sidebar.svelte
+#: src/routes/explore/+page.svelte
 #: src/routes/grade-comparison/+layout.svelte
 msgid "Via ferrata"
 msgstr "Via ferrata"
@@ -2847,6 +2852,7 @@ msgstr "Bloknote defines open AT Protocol Lexicon schemas under <0/> so personal
 #~ msgid "'Amran Governorate"
 #~ msgstr "'Amran Governorate"
 
+#: src/routes/explore/+page.svelte
 #: src/routes/grade-comparison/GradeComparisonChart.svelte
 msgid "Huesler"
 msgstr "Huesler"
@@ -3905,8 +3911,8 @@ msgstr "Show all {0} climbs in this place"
 msgid "Filter by {0}"
 msgstr "Filter by {0}"
 
-#. 0: searchState.filters.within.split("/").at(-1)?.replaceAll("-", " ") ?? "place"
-#: src/lib/components/shell/sidebar/app-sidebar.svelte
+#. 0: slug.split("/").at(-1)?.replaceAll("-", " ") ?? "place"
+#: src/lib/components/shell/sidebar/search-state.svelte.ts
 msgid "Within {0}"
 msgstr "Within {0}"
 
@@ -3936,8 +3942,10 @@ msgstr "No {0} climbs in this place."
 msgid "Filter for gyms"
 msgstr "Filter for gyms"
 
-#~ msgid "{0} gyms"
-#~ msgstr "{0} gyms"
+#. 0: stats.gyms
+#: src/routes/explore/+page.svelte
+msgid "{0} gyms"
+msgstr "{0} gyms"
 
 #: src/lib/components/sector-stats.svelte
 msgid "Filter for ungraded climbs"
@@ -4222,7 +4230,7 @@ msgstr "Your ticks ({0}{1})"
 msgid "No ticks match this chart filter."
 msgstr "No ticks match this chart filter."
 
-#: src/routes/settings/logbook/logbook-map.svelte
+#: src/routes/settings/logbook/user-stats-panel.svelte
 msgid "Map heatmap of climbing ticks"
 msgstr "Map heatmap of climbing ticks"
 
@@ -4383,3 +4391,44 @@ msgid "Show image"
 msgid_plural "Show # images"
 msgstr[0] "Show image"
 msgstr[1] "Show # images"
+
+#: src/lib/components/shell/sidebar/search-state.svelte.ts
+msgid "Ticked by me"
+msgstr "Ticked by me"
+
+#: src/lib/components/shell/sidebar/search-state.svelte.ts
+msgid "Bookmarked by me"
+msgstr "Bookmarked by me"
+
+#: src/lib/components/shell/sidebar/search-state.svelte.ts
+msgid "Commented by me"
+msgstr "Commented by me"
+
+#: src/lib/components/shell/sidebar/search-state.svelte.ts
+msgid "Rated by me"
+msgstr "Rated by me"
+
+#. 0: this.minLength
+#: src/lib/components/shell/sidebar/search-state.svelte.ts
+msgid "Longer than {0} m"
+msgstr "Longer than {0} m"
+
+#: src/routes/explore/+page.svelte
+msgid "Could not search the climbing data."
+msgstr "Could not search the climbing data."
+
+#: src/routes/explore/+page.svelte
+msgid "Could not load search results."
+msgstr "Could not load search results."
+
+#: src/routes/explore/+page.svelte
+msgid "Search result heatmap"
+msgstr "Search result heatmap"
+
+#: src/routes/explore/+page.svelte
+msgid "Result heatmap"
+msgstr "Result heatmap"
+
+#: src/lib/components/geo-heatmap.svelte
+msgid "Climbing activity heatmap"
+msgstr "Climbing activity heatmap"

@@ -3,6 +3,7 @@ import { formatTagFilter, parseTagFilter } from "#lib/data/db/tag-filter.js";
 import type { SearchFilters, TagFilter } from "#lib/data/db/types.js";
 import { atproto } from "#lib/data/network/atproto.svelte.js";
 import type { StatGradeType } from "@bloknote/osm-climbing";
+import { ROUTE_STYLE_LABELS } from "@bloknote/osm-climbing";
 
 export type PremadeFilterKind = "ticked" | "bookmarked" | "commented" | "rated";
 
@@ -30,6 +31,12 @@ export interface SearchResult {
   visible: Set<string>;
   expand: Set<string>;
   status: "searching" | "paused" | "done";
+}
+
+export interface ActiveSearchFilter {
+  id: string;
+  label: string;
+  clear: () => void;
 }
 
 /** Kinds of premade "from your logbook" filters (issue #166); labels live in the search dialog */
@@ -78,6 +85,90 @@ class SearchState {
 
   get active(): boolean {
     return this.filters.text.trim() !== "" || this.hasFilters;
+  }
+
+  get activeFilters(): ActiveSearchFilter[] {
+    const filters: ActiveSearchFilter[] = [];
+    if (this.filters.text.trim()) {
+      filters.push({ id: "text", label: `“${this.filters.text.trim()}”`, clear: () => (this.filters.text = "") });
+    }
+    for (const type of this.filters.types) {
+      filters.push({
+        id: `type:${type}`,
+        label: type === "route" ? "Routes" : type === "area" ? "Areas" : "Gyms",
+        clear: () => (this.filters.types = this.filters.types.filter((value) => value !== type)),
+      });
+    }
+    for (const style of this.filters.styles) {
+      filters.push({
+        id: `style:${style}`,
+        label: ROUTE_STYLE_LABELS[style as keyof typeof ROUTE_STYLE_LABELS] ?? style,
+        clear: () => (this.filters.styles = this.filters.styles.filter((value) => value !== style)),
+      });
+    }
+    if (this.gradeText.min || this.gradeText.max) {
+      filters.push({
+        id: "grade",
+        label: [this.gradeText.min, this.gradeText.max].filter(Boolean).join("–") || "Grade",
+        clear: () => {
+          this.gradeText = { min: "", max: "" };
+          this.filters.gradeMin = undefined;
+          this.filters.gradeMax = undefined;
+        },
+      });
+    }
+    for (const tag of this.filters.tags) {
+      const label = formatTagFilter(tag);
+      filters.push({
+        id: `tag:${label}`,
+        label,
+        clear: () => (this.filters.tags = this.filters.tags.filter((value) => value !== tag)),
+      });
+    }
+    for (const premade of this.premades) {
+      const label =
+        premade === "ticked"
+          ? "Ticked by me"
+          : premade === "bookmarked"
+            ? "Bookmarked by me"
+            : premade === "commented"
+              ? "Commented by me"
+              : "Rated by me";
+      filters.push({
+        id: `mine:${premade}`,
+        label,
+        clear: () => (this.premades = this.premades.filter((value) => value !== premade)),
+      });
+    }
+    if (this.minLength !== undefined) {
+      filters.push({
+        id: "length",
+        label: `Longer than ${this.minLength} m`,
+        clear: () => (this.minLengthText = ""),
+      });
+    }
+    if (this.filters.discipline) {
+      filters.push({
+        id: "discipline",
+        label: this.filters.discipline,
+        clear: () => (this.filters.discipline = undefined),
+      });
+    }
+    if (this.filters.within) {
+      const slug = this.filters.within;
+      filters.push({
+        id: "within",
+        label: `Within ${slug.split("/").at(-1)?.replaceAll("-", " ") ?? "place"}`,
+        clear: () => (this.filters.within = undefined),
+      });
+    }
+    if (this.filters.ungraded) {
+      filters.push({ id: "ungraded", label: "Ungraded", clear: () => (this.filters.ungraded = undefined) });
+    }
+    if (this.filters.gyms) {
+      filters.push({ id: "gyms", label: "Gyms", clear: () => (this.filters.gyms = undefined) });
+    }
+    return filters;
   }
 
   /** Minimum length in meters parsed from the raw text, undefined when empty or invalid */
@@ -142,6 +233,8 @@ class SearchState {
       PREMADE_KINDS.includes(kind as PremadeFilterKind),
     );
     this.gradeText = { min: params.get("gmin") ?? "", max: params.get("gmax") ?? "" };
+    this.filters.gradeMin = gradeTextToReference(this.gradeText.min);
+    this.filters.gradeMax = gradeTextToReference(this.gradeText.max);
     this.minLengthText = params.get("minlen") ?? "";
     return true;
   }

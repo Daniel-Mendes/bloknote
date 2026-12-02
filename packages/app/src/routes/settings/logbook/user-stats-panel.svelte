@@ -242,10 +242,13 @@
       {#if mappedTicks > 0}
         <div class="lg:col-span-2">
           <LogbookChartCard title="Climbing heatmap">
-            {#await import("./logbook-map.svelte")}
+            {#await import("#lib/components/geo-heatmap.svelte")}
               <div class="h-72 rounded-md bg-muted/40"></div>
-            {:then { default: LogbookMap }}
-              <LogbookMap data={tickData} />
+            {:then { default: GeoHeatmap }}
+              <GeoHeatmap
+                points={heatPoints(tickData)}
+                label="Map heatmap of climbing ticks"
+              />
             {/await}
           </LogbookChartCard>
         </div>

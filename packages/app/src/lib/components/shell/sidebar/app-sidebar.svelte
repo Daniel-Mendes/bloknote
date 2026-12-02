@@ -37,55 +37,7 @@
 
   const appState = getAppState();
   const sidebar = Sidebar.useSidebar();
-  const activeFilters = $derived.by(() => {
-    const filters: { id: string; label: string; clear: () => void }[] = [];
-    if (searchState.filters.text.trim()) {
-      filters.push({
-        id: "text",
-        label: `“${searchState.filters.text.trim()}”`,
-        clear: () => (searchState.filters.text = ""),
-      });
-    }
-    if (searchState.filters.styles.length > 0) {
-      for (const style of searchState.filters.styles) {
-        filters.push({
-          id: `style:${style}`,
-          label: ROUTE_STYLE_LABELS[style as keyof typeof ROUTE_STYLE_LABELS] ?? style,
-          clear: () => (searchState.filters.styles = searchState.filters.styles.filter((value) => value !== style)),
-        });
-      }
-    }
-    if (searchState.gradeText.min || searchState.gradeText.max) {
-      filters.push({
-        id: "grade",
-        label: [searchState.gradeText.min, searchState.gradeText.max].filter(Boolean).join("–") || "Grade",
-        clear: () => (searchState.gradeText = { min: "", max: "" }),
-      });
-    }
-    if (searchState.filters.ungraded) {
-      filters.push({
-        id: "ungraded",
-        label: "Ungraded",
-        clear: () => (searchState.filters.ungraded = undefined),
-      });
-    }
-    if (searchState.filters.discipline) {
-      const label = searchState.filters.discipline === "viaFerrata" ? "Via ferrata" : searchState.filters.discipline;
-      filters.push({
-        id: "discipline",
-        label,
-        clear: () => (searchState.filters.discipline = undefined),
-      });
-    }
-    if (searchState.filters.within) {
-      filters.push({
-        id: "within",
-        label: `Within ${searchState.filters.within.split("/").at(-1)?.replaceAll("-", " ") ?? "place"}`,
-        clear: () => (searchState.filters.within = undefined),
-      });
-    }
-    return filters;
-  });
+  const activeFilters = $derived(searchState.activeFilters);
 
   // Reveal the current position when navigating: reopen the sidebar if it was collapsed.
   afterNavigate(() => {
