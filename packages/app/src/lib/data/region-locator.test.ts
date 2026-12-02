@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { IndexNode } from "@bloknote/reverse-geocoding-data";
-import { findCandidateRegionSlugs, pickBestRegionSlug } from "./region-locator.js";
+import { findCandidateRegionSlugs, pickBestParentSlug, pickBestRegionSlug } from "./region-locator.js";
 
 const mockIndex: IndexNode = {
   _bbox: { x0: -180, x1: 180, y0: -90, y1: 90 },
@@ -37,5 +37,35 @@ describe("region-locator", () => {
       "europe/france/seine-et-marne",
     );
     expect(pickBestRegionSlug(candidates, mockIndex)).toBe("europe/france/essonne");
+  });
+
+  it("uses the nearby area's common ancestor as the route parent", () => {
+    const options = [
+      { slug: "leaf", label: "Leaf", depth: 0 },
+      { slug: "leaf/crag", label: "Crag", depth: 1, coordinates: { lat: 48.4, lon: 2.7 } },
+      {
+        slug: "leaf/crag/north",
+        label: "North",
+        depth: 2,
+        coordinates: { lat: 48.401, lon: 2.701 },
+      },
+      {
+        slug: "leaf/crag/south",
+        label: "South",
+        depth: 2,
+        coordinates: { lat: 48.399, lon: 2.699 },
+      },
+    ];
+    expect(pickBestParentSlug(options, "leaf", { lat: 48.4, lon: 2.7 })).toBe("leaf/crag");
+    options[1] = { slug: "leaf/another-crag", label: "Another crag", depth: 1, coordinates: { lat: 48.4, lon: 2.7 } };
+    expect(pickBestParentSlug(options, "leaf", { lat: 48.4, lon: 2.7 })).toBe("leaf");
+  });
+
+  it("falls back to the leaf geographic region when no sector is nearby", () => {
+    const options = [
+      { slug: "leaf", label: "Leaf", depth: 0 },
+      { slug: "leaf/crag", label: "Crag", depth: 1, coordinates: { lat: 0, lon: 0 } },
+    ];
+    expect(pickBestParentSlug(options, "leaf", { lat: 48.4, lon: 2.7 })).toBe("leaf");
   });
 });

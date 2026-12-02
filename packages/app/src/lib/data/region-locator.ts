@@ -4,12 +4,15 @@ import type { IndexNode } from "@bloknote/reverse-geocoding-data";
 import type { AppState } from "./app-state.js";
 import { featureToType } from "./parse/data.js";
 import { getLocalizedName } from "./parse/localized-name.js";
+import { getTreeCenter } from "./route-location.js";
 import type { DataTree } from "#lib/types.js";
+import type { Coordinates } from "@bloknote/climbing-data-gen";
 
 export interface ParentOption {
   slug: string;
   label: string;
   depth: number;
+  coordinates?: Coordinates;
 }
 
 let hierarchyIndexPromise: Promise<IndexNode | undefined> | undefined;
@@ -83,6 +86,42 @@ export function pickBestRegionSlug(
   )[0];
 }
 
+const NEARBY_PARENT_RADIUS_METERS = 500;
+
+function distanceMeters(a: Coordinates, b: Coordinates): number {
+  const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
+  const latDelta = toRadians(b.lat - a.lat);
+  const lonDelta = toRadians(b.lon - a.lon);
+  const value =
+    Math.sin(latDelta / 2) ** 2 +
+    Math.cos(toRadians(a.lat)) * Math.cos(toRadians(b.lat)) * Math.sin(lonDelta / 2) ** 2;
+  return 6_371_000 * 2 * Math.atan2(Math.sqrt(value), Math.sqrt(1 - value));
+}
+
+function commonSlug(slugs: string[]): string | undefined {
+  if (slugs.length === 0) return undefined;
+  const common = slugs[0]!.split("/");
+  for (const slug of slugs.slice(1)) {
+    const segments = slug.split("/");
+    while (common.length > 0 && !common.every((segment, index) => segment === segments[index])) common.pop();
+  }
+  return common.join("/");
+}
+
+/** Selects the common nearby crag/sector, falling back to the detected leaf geographic region. */
+export function pickBestParentSlug(
+  options: ParentOption[],
+  regionSlug: string,
+  coordinates: Coordinates,
+): string {
+  const nearby = options
+    .filter((option) => option.depth > 0 && option.coordinates)
+    .filter((option) => distanceMeters(coordinates, option.coordinates!) <= NEARBY_PARENT_RADIUS_METERS)
+    .map((option) => option.slug);
+  const ancestor = commonSlug(nearby);
+  return ancestor && options.some((option) => option.slug === ancestor) ? ancestor : nearby[0] ?? regionSlug;
+}
+
 /**
  * Ensures `regionSlug` and all its geographic ancestor nodes exist in `appState.tree`,
  * synthesizing missing geographic folders from `hierarchy-index.json` when a region had no prior climbs.
@@ -143,12 +182,14 @@ export async function collectRegionParentOptions(appState: AppState, regionSlug:
       if (child.feature.type === "way") continue;
       if (featureToType(child.feature) !== "area") continue;
       visited.add(childSlug);
-      options.push({
+      const option: ParentOption = {
         slug: childSlug,
         label: getLocalizedName(child.feature) || "Unnamed sector",
         depth,
-      });
+      };
+      options.push(option);
       await walk(child, childSlug, depth + 1);
+      option.coordinates = getTreeCenter(child);
     }
   };
 

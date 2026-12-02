@@ -11,9 +11,12 @@
     ensureRegionLoaded,
     findCandidateRegionSlugs,
     loadHierarchyIndex,
+    pickBestParentSlug,
     pickBestRegionSlug,
     type ParentOption,
   } from "#lib/data/region-locator.js";
+  import { getParentSlug } from "#lib/helpers/slug.js";
+  import { getLocalizedName } from "#lib/data/parse/localized-name.js";
   import { setFallbackCoordinates } from "#lib/data/route-location.js";
   import { untrack } from "svelte";
   import type { OsmFeature } from "osm-api";
@@ -38,6 +41,26 @@
   let parentOptions = $state<ParentOption[]>([]);
   let selectedParentSlug = $state("");
   let name = $state("");
+  let childSelection = $state("");
+  let addingSector = $state(false);
+  let sectorName = $state("");
+
+  const childOptions = $derived(
+    parentOptions.filter((option) => getParentSlug(option.slug) === selectedParentSlug),
+  );
+  const breadcrumbs = $derived.by(() => {
+    if (!regionSlug || !selectedParentSlug) return [];
+    const segments = selectedParentSlug.split("/");
+    return segments.map((_, index) => {
+      const slug = segments.slice(0, index + 1).join("/");
+      const feature = appState.tree.getReactiveNode(slug)?.feature;
+      return {
+        slug,
+        label: feature ? getLocalizedName(feature) || segments[index]! : segments[index]!,
+        selectable: slug === regionSlug || slug.startsWith(`${regionSlug}/`),
+      };
+    });
+  });
 
   $effect(() => {
     if (!open || !coordinates) return;
@@ -49,6 +72,9 @@
     regionSlug = undefined;
     parentOptions = [];
     selectedParentSlug = "";
+    childSelection = "";
+    addingSector = false;
+    sectorName = "";
     name = "";
 
     let cancelled = false;
@@ -82,7 +108,7 @@
 
       regionSlug = bestRegion;
       parentOptions = options;
-      selectedParentSlug = bestRegion;
+      selectedParentSlug = pickBestParentSlug(options, bestRegion, coords);
       loading = false;
     })();
 
@@ -91,9 +117,22 @@
     };
   });
 
-  function formatOptionLabel(option: ParentOption): string {
-    if (option.depth === 0) return option.label;
-    return `${"\u00a0\u00a0".repeat(option.depth)}↳ ${option.label}`;
+  function selectParent(slug: string) {
+    selectedParentSlug = slug;
+    childSelection = "";
+    addingSector = false;
+  }
+
+  function createSector() {
+    if (!sectorName.trim() || !coordinates) return;
+    const parent = appState.tree.getReactiveNode(selectedParentSlug);
+    if (!parent) return;
+    const slug = appState.createArea(parent, selectedParentSlug, sectorName.trim());
+    setFallbackCoordinates(slug, coordinates);
+    const depth = parentOptions.find((option) => option.slug === selectedParentSlug)?.depth ?? 0;
+    parentOptions = [...parentOptions, { slug, label: sectorName.trim(), depth: depth + 1, coordinates }];
+    selectParent(slug);
+    sectorName = "";
   }
 
   function submit(event: SubmitEvent) {
@@ -143,17 +182,58 @@
             <Input bind:value={name} placeholder={kind === "route" ? "Route name" : "Sector name"} autofocus />
           </label>
 
-          <label class="flex flex-col gap-1 text-sm">
+          <div class="flex flex-col gap-2 text-sm">
             <span class="font-medium">Parent</span>
-            <Select bind:value={selectedParentSlug}>
-              {#each parentOptions as option (option.slug)}
-                <option value={option.slug}>{formatOptionLabel(option)}</option>
+            <nav aria-label="Parent hierarchy" class="flex flex-wrap items-center gap-1">
+              {#each breadcrumbs as breadcrumb, index (breadcrumb.slug)}
+                {#if index > 0}<span aria-hidden="true" class="text-muted-foreground">›</span>{/if}
+                {#if breadcrumb.selectable}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    class="h-auto px-1"
+                    onclick={() => selectParent(breadcrumb.slug)}
+                  >
+                    {breadcrumb.label}
+                  </Button>
+                {:else}
+                  <span>{breadcrumb.label}</span>
+                {/if}
               {/each}
-            </Select>
+              {#if childOptions.length > 0}
+                <span aria-hidden="true" class="text-muted-foreground">›</span>
+                <Select
+                  aria-label="Select child"
+                  class="w-auto"
+                  bind:value={childSelection}
+                  onchange={(event) => event.currentTarget.value && selectParent(event.currentTarget.value)}
+                >
+                  <option value="">Select child</option>
+                  {#each childOptions as option (option.slug)}
+                    <option value={option.slug}>{option.label}</option>
+                  {/each}
+                </Select>
+              {/if}
+            </nav>
+            {#if kind === "route"}
+              {#if addingSector}
+                <div class="flex items-center gap-2">
+                  <Input bind:value={sectorName} placeholder="New sector name" autofocus />
+                  <Button type="button" size="sm" disabled={!sectorName.trim()} onclick={createSector}>Add</Button>
+                  <Button type="button" size="sm" variant="ghost" onclick={() => (addingSector = false)}>Cancel</Button>
+                </div>
+              {:else}
+                <Button type="button" size="xs" variant="outline" class="self-start" onclick={() => (addingSector = true)}>
+                  + Add sector
+                </Button>
+              {/if}
+            {/if}
             <span class="text-xs text-muted-foreground">
-              Automatically placed in the detected region. You can choose any child or sub-sector of this region.
+              The closest crag or sector is selected automatically. Use the breadcrumbs or select a child to
+              change it.
             </span>
-          </label>
+          </div>
         </div>
       {/if}
 

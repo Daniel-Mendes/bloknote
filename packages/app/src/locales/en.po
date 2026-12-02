@@ -397,10 +397,12 @@ msgid "Key"
 msgstr "Key"
 
 #: src/lib/components/editable/editable-tags.svelte
+#: src/lib/components/map-add-dialog.svelte
 msgid "Add"
 msgstr "Add"
 
 #: src/lib/components/editable/editable-tags.svelte
+#: src/lib/components/map-add-dialog.svelte
 #: src/lib/components/map-add-dialog.svelte
 #: src/lib/components/shell/osm-changes.svelte
 #: src/lib/components/shell/sidebar/sidebar-bulk-dialogs.svelte
@@ -1196,9 +1198,8 @@ msgstr "Name (optional)"
 msgid "Parent"
 msgstr "Parent"
 
-#: src/lib/components/map-add-dialog.svelte
-msgid "Automatically placed in the detected region. You can choose any child or sub-sector of this region."
-msgstr "Automatically placed in the detected region. You can choose any child or sub-sector of this region."
+#~ msgid "Automatically placed in the detected region. You can choose any child or sub-sector of this region."
+#~ msgstr "Automatically placed in the detected region. You can choose any child or sub-sector of this region."
 
 #: src/lib/components/map-add-dialog.svelte
 msgid "Create route"
@@ -4000,3 +4001,24 @@ msgstr "Mixed ice"
 #: src/lib/components/diagnostics-panel.svelte
 msgid "Feature name"
 msgstr "Feature name"
+
+#: src/lib/components/map-add-dialog.svelte
+msgid "Parent hierarchy"
+msgstr "Parent hierarchy"
+
+#: src/lib/components/map-add-dialog.svelte
+#: src/lib/components/map-add-dialog.svelte
+msgid "Select child"
+msgstr "Select child"
+
+#: src/lib/components/map-add-dialog.svelte
+msgid "New sector name"
+msgstr "New sector name"
+
+#: src/lib/components/map-add-dialog.svelte
+msgid "+ Add sector"
+msgstr "+ Add sector"
+
+#: src/lib/components/map-add-dialog.svelte
+msgid "The closest crag or sector is selected automatically. Use the breadcrumbs or select a child to change it."
+msgstr "The closest crag or sector is selected automatically. Use the breadcrumbs or select a child to change it."
