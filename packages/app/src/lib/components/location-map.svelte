@@ -71,6 +71,7 @@
   /** Set while a lasso drag just finished, so the click that follows does not navigate */
   let suppressNextClick = false;
   let allElementsLoaded = $state(false);
+  let mapElementsLoad: Promise<void> | undefined;
   let cachedCollection: MapElementFeatureCollection = { type: "FeatureCollection", features: [] };
   const loadedSlugs = new Set<string>();
   let sharedColorMode: "grade" | "type" | "both" = "both";
@@ -539,48 +540,46 @@
     if (shared?.map) applyHighlightFilters(shared.map, slug);
   }
 
-  async function loadMapElements(map: MapLibreMap) {
-    if (allElementsLoaded) return;
-
-    if (localDb.ready) {
-      const data = await localDb.getAllMapElements();
-      if (data && data.features.length > 0) {
-        for (const f of data.features) {
-          f.properties.href = resolve("/world/[...slug]", { slug: f.properties.slug });
-          loadedSlugs.add(f.properties.slug);
-        }
-        cachedCollection = data;
-        allElementsLoaded = true;
+  function loadMapElements(map: MapLibreMap): Promise<void> {
+    if (allElementsLoaded) return Promise.resolve();
+    mapElementsLoad ??= (async () => {
+      const points = await dataClient.getTopLevelPoints();
+      if (points.length > 0 && cachedCollection.features.length === 0) {
+        cachedCollection = {
+          type: "FeatureCollection",
+          features: points.map((point) => {
+            loadedSlugs.add(point.slug);
+            return {
+              type: "Feature",
+              geometry: { type: "Point", coordinates: [point.lon, point.lat] },
+              properties: {
+                slug: point.slug,
+                name: point.name ?? "Unnamed",
+                elementType: "area",
+                fillColor: FEATURE_COLORS.area.fill,
+                strokeColor: FEATURE_COLORS.area.stroke,
+                href: resolve("/world/[...slug]", { slug: point.slug }),
+              },
+            };
+          }),
+        };
         setElementsSourceData(map, cachedCollection);
-        // The collection was replaced: reapply the search dimming flags (issue #215)
         applySearchDimming(map);
-        return;
       }
-    }
 
-    const points = await dataClient.getTopLevelPoints();
-    if (points.length > 0 && cachedCollection.features.length === 0) {
-      cachedCollection = {
-        type: "FeatureCollection",
-        features: points.map((p) => {
-          loadedSlugs.add(p.slug);
-          return {
-            type: "Feature",
-            geometry: { type: "Point", coordinates: [p.lon, p.lat] },
-            properties: {
-              slug: p.slug,
-              name: p.name ?? "Unnamed",
-              elementType: "area",
-              fillColor: FEATURE_COLORS.area.fill,
-              strokeColor: FEATURE_COLORS.area.stroke,
-              href: resolve("/world/[...slug]", { slug: p.slug }),
-            },
-          };
-        }),
-      };
+      if (!localDb.ready) return;
+      const data = await localDb.getAllMapElements();
+      if (data.features.length === 0) return;
+      for (const feature of data.features) {
+        feature.properties.href = resolve("/world/[...slug]", { slug: feature.properties.slug });
+        loadedSlugs.add(feature.properties.slug);
+      }
+      cachedCollection = data;
+      allElementsLoaded = true;
       setElementsSourceData(map, cachedCollection);
       applySearchDimming(map);
-    }
+    })().finally(() => (mapElementsLoad = undefined));
+    return mapElementsLoad;
   }
 
   function updateOrAddElement(
@@ -1154,6 +1153,9 @@
 
     const onMapReady = () => {
       void loadMapElements(map);
+      if (currentFeature && currentFeature.type !== "geographic") {
+        updateOrAddElement(map, currentSlug, currentFeature as OsmFeature, fallbackCoordinates);
+      }
       moveToTarget();
       updateActiveHighlight(currentSlug);
       updateDraggableMarker();
