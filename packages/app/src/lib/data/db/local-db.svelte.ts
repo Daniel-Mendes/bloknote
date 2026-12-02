@@ -220,6 +220,8 @@ class LocalDb {
   }
 
   async getSubtreeStats(slug: string): Promise<{ stats: SectorStats; children: Record<string, SectorStats> }> {
+    const cached = this.#subtreeStats.get(slug);
+    if (cached) return cached;
     const data = (await this.send({ type: "getSubtreeStats", slug }, "subtreeStats")).data;
     this.#subtreeStats.set(slug, data);
     for (const [childSlug, stats] of Object.entries(data.children)) {

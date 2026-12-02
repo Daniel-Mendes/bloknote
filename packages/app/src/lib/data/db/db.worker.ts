@@ -29,8 +29,10 @@ const SCHEMA = 8;
 
 let dbPromise: Promise<{ db: Database; persistent: boolean; opfsUsable: boolean }> | undefined;
 const subtreeStatsCache = new Map<string, SectorStats>();
+let statsRevision = 0;
 
 function invalidateStats(slug: string) {
+  statsRevision++;
   let current: string | undefined = slug;
   while (current !== undefined) {
     subtreeStatsCache.delete(current);
@@ -247,30 +249,53 @@ function getSubtreeRows(db: Database, slug: string) {
   }));
 }
 
-function computeSubtreeStats(db: Database, rootSlug: string) {
+async function computeSubtreeStats(
+  db: Database,
+  rootSlug: string,
+): Promise<{ stats: SectorStats; children: Record<string, SectorStats> }> {
+  const revision = statsRevision;
   const rows = getSubtreeRows(db, rootSlug);
-  const rowsBySlug = new Map(rows.map((row) => [row.slug, row]));
   const childSlugs = new Map<string, string[]>();
   for (const row of rows) {
     childSlugs.set(row.parentSlug, (childSlugs.get(row.parentSlug) ?? []).concat(row.slug));
   }
 
-  const compute = (slug: string): SectorStats => {
+  const ownStats = new Map<string, SectorStats>();
+  for (let index = 0; index < rows.length; index++) {
+    const row = rows[index]!;
+    const feature = JSON.parse(row.data) as DataJSON;
+    ownStats.set(
+      row.slug,
+      feature.type === "geographic" ? emptySectorStats() : computeClimbStats(feature as OsmFeature),
+    );
+    if (index > 0 && index % 500 === 0) await new Promise((resolve) => setTimeout(resolve));
+  }
+
+  let computations = 0;
+  const compute = async (slug: string): Promise<SectorStats> => {
     const cached = subtreeStatsCache.get(slug);
     if (cached) return cached;
     const children = childSlugs.get(slug) ?? [];
-    const row = rowsBySlug.get(slug);
-    const feature = row ? (JSON.parse(row.data) as DataJSON) : undefined;
-    const own = feature && feature.type !== "geographic" ? computeClimbStats(feature as OsmFeature) : emptySectorStats();
-    const aggregate = mergeSectorStats([own, ...children.map(compute)]);
-    if (children.length > 0 || slug === rootSlug) subtreeStatsCache.set(slug, aggregate);
+    const childStats: SectorStats[] = [];
+    for (const child of children) childStats.push(await compute(child));
+    const aggregate = mergeSectorStats([ownStats.get(slug) ?? emptySectorStats(), ...childStats]);
+    if (revision === statsRevision && (children.length > 0 || slug === rootSlug)) {
+      subtreeStatsCache.set(slug, aggregate);
+    }
+    if (++computations % 500 === 0) await new Promise((resolve) => setTimeout(resolve));
     return aggregate;
   };
 
-  return {
-    stats: compute(rootSlug),
-    children: Object.fromEntries((childSlugs.get(rootSlug) ?? []).map((slug) => [slug, compute(slug)])),
+  const stats = await compute(rootSlug);
+  const result = {
+    stats,
+    children: Object.fromEntries(
+      await Promise.all(
+        (childSlugs.get(rootSlug) ?? []).map(async (slug) => [slug, await compute(slug)] as const),
+      ),
+    ),
   };
+  return revision === statsRevision ? result : computeSubtreeStats(db, rootSlug);
 }
 
 function toMatchQuery(query: string): string | undefined {
@@ -723,7 +748,7 @@ async function handle(req: DbRequest): Promise<DbResponse> {
       return { id: req.id, type: "subtreeElements", data, truncated };
     }
     case "getSubtreeStats":
-      return { id: req.id, type: "subtreeStats", data: computeSubtreeStats(db, req.slug) };
+      return { id: req.id, type: "subtreeStats", data: await computeSubtreeStats(db, req.slug) };
     case "getElements": {
       const data: Record<string, DataJSON> = {};
       for (let i = 0; i < req.slugs.length; i += 500) {

@@ -53,12 +53,10 @@ export const load: LayoutLoad<LayoutLoadType> = async ({ params, fetch, url }) =
   return result;
 
   async function getParents(breadcrumbSlugs: string[]): Promise<DataJSONRecord> {
-    const parents: DataJSONRecord = {};
-    for (const slug of breadcrumbSlugs) {
-      const parent = await fetchData(slug);
-      if (parent) parents[slug] = parent;
-    }
-    return parents;
+    const entries = await Promise.all(
+      breadcrumbSlugs.map(async (slug) => [slug, await fetchData(slug)] as const),
+    );
+    return Object.fromEntries(entries.filter((entry): entry is [string, DataJSON] => entry[1] !== undefined));
   }
 
   async function fetchChildren(slug: string): Promise<DataJSONRecord | undefined> {
