@@ -354,6 +354,7 @@ msgstr "This tag already exists"
 #: src/routes/settings/logbook/logbook-calendar.svelte
 #: src/routes/settings/logbook/logbook-progression-chart.svelte
 #: src/routes/settings/logbook/logbook-style-bar.svelte
+#: src/routes/world/[...slug]/children-table.svelte
 msgid "Enter"
 msgstr "Enter"
 
@@ -601,6 +602,7 @@ msgstr "Load more results"
 #: src/lib/components/shell/sidebar/search-dialog.svelte
 #: src/lib/components/shell/sidebar/search-state.svelte.ts
 #: src/routes/print/+page.svelte
+#: src/routes/world/[...slug]/children-table.svelte
 msgid "Routes"
 msgstr "Routes"
 
@@ -856,7 +858,6 @@ msgstr "Both"
 
 #: src/lib/components/map-legend.svelte
 #: src/lib/components/map-legend.svelte
-#: src/lib/components/shell/sidebar/search-state.svelte.ts
 #: src/routes/settings/logbook/ticks-list.svelte
 msgid "Grade"
 msgstr "Grade"
@@ -4432,3 +4433,11 @@ msgstr "Result heatmap"
 #: src/lib/components/geo-heatmap.svelte
 msgid "Climbing activity heatmap"
 msgstr "Climbing activity heatmap"
+
+#: src/routes/world/[...slug]/children-table.svelte
+msgid "This area contains both sectors and routes. Move routes into their appropriate sectors where possible."
+msgstr "This area contains both sectors and routes. Move routes into their appropriate sectors where possible."
+
+#: src/routes/world/[...slug]/children-table.svelte
+msgid "Other places"
+msgstr "Other places"

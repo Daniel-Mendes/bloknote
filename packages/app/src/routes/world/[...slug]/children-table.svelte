@@ -15,6 +15,7 @@
   import MiniSectorStats from "./mini-sector-stats.svelte";
   import { atproto, sameElementRef } from "#lib/data/network/atproto.svelte.js";
   import { localDb } from "#lib/data/db/local-db.svelte.js";
+  import { goto } from "$app/navigation";
 
   const {
     item = $bindable(),
@@ -52,16 +53,54 @@
     feature.type !== "geographic" &&
     (atproto.ticks.some((tick) => sameElementRef(tick.subject, { type: feature.type, id: feature.id })) ||
       tickedSlugs.some((tickedSlug) => tickedSlug.startsWith(`${slug}/`)));
+
+  const areaSlugs = $derived([...(allChildren?.geographic ?? []), ...(allChildren?.area ?? [])]);
+  const routeSlugs = $derived(allChildren?.route ?? []);
+  const gymSlugs = $derived(allChildren?.gym ?? []);
+  const otherSlugs = $derived(allChildren?.other ?? []);
+  const hasChildren = $derived(
+    areaSlugs.length > 0 || routeSlugs.length > 0 || gymSlugs.length > 0 || otherSlugs.length > 0,
+  );
+  const mixedContents = $derived(
+    item.feature.type !== "geographic" && (allChildren?.area.length ?? 0) > 0 && routeSlugs.length > 0,
+  );
+
+  function openRow(slug: string) {
+    void goto(resolve("/world/[...slug]", { slug }));
+  }
+
+  function clickRow(slug: string, event: MouseEvent) {
+    if ((event.target as HTMLElement).closest("a")) return;
+    openRow(slug);
+  }
+
+  function keyRow(slug: string, event: KeyboardEvent) {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    openRow(slug);
+  }
 </script>
 
-<h2 class="text-lg font-semibold">Areas</h2>
-<Table.Root>
-  <Table.Body>
-    {#if allChildren}
-      {#each [...allChildren?.geographic, ...allChildren?.area] as slug (slug)}
+{#if mixedContents}
+  <p class="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-800 dark:text-amber-200">
+    This area contains both sectors and routes. Move routes into their appropriate sectors where possible.
+  </p>
+{/if}
+
+{#if areaSlugs.length > 0}
+  <h2 class="text-lg font-semibold">Areas</h2>
+  <Table.Root>
+    <Table.Body>
+      {#each areaSlugs as slug (slug)}
         {#if visible(slug)}
         {const child = $derived(itemChildren[slug]!)}
-        <Table.Row class="even:bg-muted/30">
+        <Table.Row
+          class="cursor-pointer even:bg-muted/30"
+          tabindex={0}
+          role="link"
+          onclick={(event) => clickRow(slug, event)}
+          onkeydown={(event) => keyRow(slug, event)}
+        >
           <Table.Cell class="font-medium">
             <a href={resolve("/world/[...slug]", { slug })}>
               {getLocalizedName(child.feature) || "No Name"}
@@ -89,30 +128,29 @@
         </Table.Row>
         {/if}
       {/each}
-      {#each allChildren?.gym as slug (slug)}
-        {#if visible(slug)}
-        {const child = $derived(itemChildren[slug]!)}
-        <Table.Row class="even:bg-muted/30">
-          <Table.Cell class="font-medium">
-            <a href={resolve("/world/[...slug]", { slug })} class="flex gap-1 items-center">
-              <span class="icon-[lucide--building] shrink-0 size-5"></span>
-              {getLocalizedName(child.feature) || "No Name"}
-            </a>
-          </Table.Cell>
-          <Table.Cell class="text-xs text-muted-foreground">Gym</Table.Cell>
-          <Table.Cell class="w-8"></Table.Cell>
-        </Table.Row>
-        {/if}
-      {/each}
-      {#each allChildren?.route as slug (slug)}
+    </Table.Body>
+  </Table.Root>
+{/if}
+
+{#if routeSlugs.length > 0}
+  <h2 class="text-lg font-semibold">Routes</h2>
+  <Table.Root>
+    <Table.Body>
+      {#each routeSlugs as slug (slug)}
         {#if visible(slug)}
         {const child = $derived(itemChildren[slug]!)}
         {const routeTags = $derived((child.feature as OsmFeature).tags || {})}
         {const grade = $derived(getGrade(routeTags))}
         {const routeStyle = $derived(extractRouteStyle(routeTags))}
-        <Table.Row class="even:bg-muted/30">
+        <Table.Row
+          class="cursor-pointer even:bg-muted/30"
+          tabindex={0}
+          role="link"
+          onclick={(event) => clickRow(slug, event)}
+          onkeydown={(event) => keyRow(slug, event)}
+        >
           <Table.Cell>
-            <a href={resolve("/world/[...slug]", { slug })} class="font-medium underline underline-offset-2">
+            <a href={resolve("/world/[...slug]", { slug })} class="font-medium">
               {getLocalizedName(child.feature) || "No Name"}
             </a>
           </Table.Cell>
@@ -129,7 +167,7 @@
               {#if isIceRoute(routeTags)}
                 <span
                   aria-label="Ice / dry-tooling route"
-                  class="icon-[lucide--snowflake] shrink-0 size-3.5 shrink-0 text-cyan-500"
+                  class="icon-[lucide--snowflake] shrink-0 size-3.5 text-cyan-500"
                 ></span>
               {/if}
               {#if routeStyle}
@@ -147,10 +185,45 @@
         </Table.Row>
         {/if}
       {/each}
-      {#each allChildren.other as slug (slug)}
+    </Table.Body>
+  </Table.Root>
+{/if}
+
+{#if gymSlugs.length > 0 || otherSlugs.length > 0}
+  <h2 class="text-lg font-semibold">Other places</h2>
+  <Table.Root>
+    <Table.Body>
+      {#each gymSlugs as slug (slug)}
         {#if visible(slug)}
         {const child = $derived(itemChildren[slug]!)}
-        <Table.Row class="even:bg-muted/30">
+        <Table.Row
+          class="cursor-pointer even:bg-muted/30"
+          tabindex={0}
+          role="link"
+          onclick={(event) => clickRow(slug, event)}
+          onkeydown={(event) => keyRow(slug, event)}
+        >
+          <Table.Cell class="font-medium">
+            <a href={resolve("/world/[...slug]", { slug })} class="flex gap-1 items-center">
+              <span class="icon-[lucide--building] shrink-0 size-5"></span>
+              {getLocalizedName(child.feature) || "No Name"}
+            </a>
+          </Table.Cell>
+          <Table.Cell class="text-xs text-muted-foreground">Gym</Table.Cell>
+          <Table.Cell class="w-8"></Table.Cell>
+        </Table.Row>
+        {/if}
+      {/each}
+      {#each otherSlugs as slug (slug)}
+        {#if visible(slug)}
+        {const child = $derived(itemChildren[slug]!)}
+        <Table.Row
+          class="cursor-pointer even:bg-muted/30"
+          tabindex={0}
+          role="link"
+          onclick={(event) => clickRow(slug, event)}
+          onkeydown={(event) => keyRow(slug, event)}
+        >
           <Table.Cell class="font-medium">
             <a href={resolve("/world/[...slug]", { slug })}>
               {getLocalizedName(child.feature) || "No Name"}
@@ -161,10 +234,10 @@
         </Table.Row>
         {/if}
       {/each}
-    {:else}
-      <Table.Row>
-        <Table.Cell colspan={2}>No children</Table.Cell>
-      </Table.Row>
-    {/if}
-  </Table.Body>
-</Table.Root>
+    </Table.Body>
+  </Table.Root>
+{/if}
+
+{#if !hasChildren}
+  <p class="text-sm text-muted-foreground">No children</p>
+{/if}
