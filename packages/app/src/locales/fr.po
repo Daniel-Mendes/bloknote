@@ -173,26 +173,20 @@ msgstr "Sans nom"
 msgid "Route"
 msgstr "Voie"
 
-#: src/lib/components/climbing-styles.svelte
 #: src/lib/components/map-legend.svelte
-#: src/lib/components/shell/sidebar/search-dialog.svelte
 #: src/routes/grade-comparison/+layout.svelte
 #: src/routes/world/[...slug]/area-kind-picker.svelte
 msgid "Boulder"
 msgstr "Bloc"
 
-#: src/lib/components/climbing-styles.svelte
 #: src/lib/components/map-legend.svelte
-#: src/lib/components/shell/sidebar/search-dialog.svelte
 #: src/routes/grade-comparison/+layout.svelte
 msgid "Ice"
 msgstr "Glace"
 
-#: src/lib/components/climbing-styles.svelte
 #: src/lib/components/map-legend.svelte
 #: src/lib/components/sector-stats.svelte
 #: src/lib/components/sector-stats.svelte
-#: src/lib/components/shell/sidebar/search-dialog.svelte
 #: src/routes/explore/+page.svelte
 #: src/routes/grade-comparison/+layout.svelte
 msgid "Aid"
@@ -545,7 +539,6 @@ msgid "Search..."
 msgstr "Rechercher..."
 
 #: src/lib/components/shell/sidebar/app-sidebar.svelte
-#: src/lib/components/shell/sidebar/search-dialog.svelte
 msgid "Clear search"
 msgstr "Effacer la recherche"
 
@@ -613,21 +606,15 @@ msgstr "Voies"
 msgid "Gyms"
 msgstr "Salles d'escalade"
 
-#: src/lib/components/climbing-styles.svelte
 #: src/lib/components/map-legend.svelte
-#: src/lib/components/shell/sidebar/search-dialog.svelte
 msgid "Sport"
 msgstr "Sportive"
 
-#: src/lib/components/climbing-styles.svelte
 #: src/lib/components/map-legend.svelte
-#: src/lib/components/shell/sidebar/search-dialog.svelte
 msgid "Trad"
 msgstr "Trad"
 
-#: src/lib/components/climbing-styles.svelte
 #: src/lib/components/map-legend.svelte
-#: src/lib/components/shell/sidebar/search-dialog.svelte
 msgid "Top rope"
 msgstr "Moulinette"
 
@@ -639,19 +626,14 @@ msgstr "Vitesse"
 msgid "Multi-pitch"
 msgstr "Grande voie"
 
-#: src/lib/components/shell/sidebar/search-dialog.svelte
-msgid "Mixed"
-msgstr "Mixte"
+#~ msgid "Mixed"
+#~ msgstr "Mixte"
 
-#: src/lib/components/climbing-styles.svelte
-#: src/lib/components/shell/sidebar/search-dialog.svelte
-msgid "Dry tooling"
-msgstr "Dry-tooling"
+#~ msgid "Dry tooling"
+#~ msgstr "Dry-tooling"
 
-#: src/lib/components/climbing-styles.svelte
-#: src/lib/components/shell/sidebar/search-dialog.svelte
-msgid "Deep-water solo"
-msgstr "Deep-water solo"
+#~ msgid "Deep-water solo"
+#~ msgstr "Deep-water solo"
 
 #: src/lib/components/shell/sidebar/search-dialog.svelte
 msgid "Any style"
@@ -2256,7 +2238,6 @@ msgstr ""
 #~ msgstr ""
 
 #: src/lib/components/climbing-styles.svelte
-#: src/lib/components/climbing-styles.svelte
 #: src/lib/components/sector-stats.svelte
 #: src/routes/explore/+page.svelte
 #: src/routes/grade-comparison/+layout.svelte
@@ -2770,9 +2751,8 @@ msgstr ""
 msgid "Results"
 msgstr ""
 
-#: src/lib/components/shell/sidebar/search-dialog.svelte
-msgid "Show results"
-msgstr ""
+#~ msgid "Show results"
+#~ msgstr ""
 
 #: src/lib/components/shell/sidebar/app-sidebar.svelte
 #: src/lib/components/shell/sidebar/app-sidebar.svelte
@@ -2907,9 +2887,8 @@ msgstr ""
 #~ msgid "Tick the scales you understand: grades in them are shown as written. Grades in the others are translated to the preferred scale of their discipline, which is also used wherever a single scale is needed (charts, comparisons). Without any preference, the scale of your location is used, falling back to French and Fontainebleau."
 #~ msgstr ""
 
-#: src/lib/components/shell/sidebar/search-dialog.svelte
-msgid "<0/> Explore this data"
-msgstr ""
+#~ msgid "<0/> Explore this data"
+#~ msgstr ""
 
 #~ msgid "Overview plots of the current search results."
 #~ msgstr ""
@@ -4006,9 +3985,8 @@ msgstr ""
 msgid "Mixed rock"
 msgstr ""
 
-#: src/lib/components/climbing-styles.svelte
-msgid "Mixed ice"
-msgstr ""
+#~ msgid "Mixed ice"
+#~ msgstr ""
 
 #: src/lib/components/diagnostics-panel.svelte
 msgid "Feature name"
@@ -4446,4 +4424,20 @@ msgstr ""
 
 #: src/routes/world/[...slug]/children-table.svelte
 msgid "Other places"
+msgstr ""
+
+#: src/routes/explore/+page.svelte
+msgid "<0/> Edit search"
+msgstr ""
+
+#: src/lib/components/shell/sidebar/search-dialog.svelte
+msgid "<0/> Explore"
+msgstr ""
+
+#: src/lib/components/shell/sidebar/search-dialog.svelte
+msgid "<0/> Clear search"
+msgstr ""
+
+#: src/lib/components/shell/sidebar/search-dialog.svelte
+msgid "<0/> Show results"
 msgstr ""

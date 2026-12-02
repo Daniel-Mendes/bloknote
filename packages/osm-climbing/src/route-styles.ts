@@ -28,6 +28,19 @@ export const ROUTE_STYLE_LABELS: Record<string, string> = {
   other: "Other",
 };
 
+export const CLIMBING_STYLE_OPTIONS = [
+  ["sport", "Sport"],
+  ["trad", "Trad"],
+  ["boulder", "Boulder"],
+  ["toprope", "Top rope"],
+  ["aid", "Aid"],
+  ["ice", "Ice"],
+  ["mixed", "Mixed ice"],
+  ["dry", "Dry tooling"],
+  ["deepwater", "Deep-water solo"],
+  ["viaferrata", "Via ferrata"],
+] as const;
+
 export function extractRouteStyle(tags: Record<string, string>): string {
   if (isViaFerrata(tags)) {
     return "viaferrata";

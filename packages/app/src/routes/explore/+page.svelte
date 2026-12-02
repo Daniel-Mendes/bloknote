@@ -29,11 +29,13 @@
   import { sectorChartFilter } from "#lib/data/sector-chart-filter.svelte.js";
   import { dataClient } from "#lib/data/network/data-client.js";
   import Loader from "#components/ui/loader.svelte";
+  import SearchDialog from "#lib/components/shell/sidebar/search-dialog.svelte";
 
   const RETURN_STORAGE_KEY = "bloknote:explore-return";
   const ROW_HEIGHT = 34;
   const LIST_VIEWPORT = 323;
   let loadError = $state<string>();
+  let searchDialogOpen = $state(false);
 
   onMount(() => searchState.restoreFromUrl(new URLSearchParams(page.url.search)));
 
@@ -226,10 +228,16 @@
 <div class="mx-auto flex w-full max-w-6xl flex-col gap-4 p-4 text-sm sm:p-8">
   <div class="flex items-center justify-between gap-2">
     <h1 class="text-lg font-medium">Explore search results</h1>
-    <Button variant="ghost" onclick={goBack}>
-      <span class="icon-[lucide--arrow-left] shrink-0 size-4"></span>
-      Back
-    </Button>
+    <div class="flex gap-1">
+      <Button variant="outline" onclick={() => (searchDialogOpen = true)}>
+        <span class="icon-[lucide--list-filter] size-4" aria-hidden="true"></span>
+        Edit search
+      </Button>
+      <Button variant="ghost" onclick={goBack}>
+        <span class="icon-[lucide--arrow-left] shrink-0 size-4"></span>
+        Back
+      </Button>
+    </div>
   </div>
 
   {#if !searchState.active}
@@ -249,6 +257,8 @@
         <span class="text-xs text-muted-foreground">Paused — continue from the sidebar to load more.</span>
       {/if}
     </div>
+
+    <SearchDialog bind:open={searchDialogOpen} onShowResults={() => (searchDialogOpen = false)} />
 
     {#if searchState.activeFilters.length > 0}
       <div class="flex flex-wrap gap-1.5">

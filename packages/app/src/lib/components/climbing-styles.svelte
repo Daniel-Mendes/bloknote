@@ -1,7 +1,12 @@
 <script lang="ts">
   import type { Key, OsmFeature } from "osm-api";
   import { getAppState } from "#lib/data/app-state.js";
-  import { getClimbingStyles, isMultipitchRoute, isViaFerrata } from "@bloknote/osm-climbing";
+  import {
+    CLIMBING_STYLE_OPTIONS,
+    getClimbingStyles,
+    isMultipitchRoute,
+    isViaFerrata,
+  } from "@bloknote/osm-climbing";
   import * as Popover from "#components/ui/popover/index.js";
   import { Button } from "#components/ui/button/index.js";
   import { Input } from "#components/ui/input/index.js";
@@ -40,18 +45,10 @@
 
   /** Primary climbing styles that can be set on a feature, as OSM tags */
   const STYLE_OPTIONS = [
-    ["sport", "Sport"],
-    ["trad", "Trad"],
-    ["mixedrock", "Mixed rock"],
-    ["boulder", "Boulder"],
-    ["toprope", "Top rope"],
-    ["aid", "Aid"],
-    ["ice", "Ice"],
-    ["mixed", "Mixed ice"],
-    ["dry", "Dry tooling"],
-    ["deepwater", "Deep-water solo"],
-    ["viaferrata", "Via ferrata"],
-  ] as const;
+    ...CLIMBING_STYLE_OPTIONS.slice(0, 2),
+    ["mixedrock", "Mixed rock"] as const,
+    ...CLIMBING_STYLE_OPTIONS.slice(2),
+  ];
 
   const selected = $derived(
     viaFerrata

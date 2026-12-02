@@ -13,6 +13,8 @@
   import { searchState, type PremadeFilterKind } from "./search-state.svelte.js";
   import { atproto } from "#lib/data/network/atproto.svelte.js";
   import { untrack } from "svelte";
+  import { page } from "$app/state";
+  import { CLIMBING_STYLE_OPTIONS } from "@bloknote/osm-climbing";
 
   let { open = $bindable(false), onShowResults }: { open?: boolean; onShowResults: () => void } = $props();
 
@@ -23,18 +25,11 @@
   ] as const;
 
   const STYLES = [
-    ["sport", "Sport"],
-    ["trad", "Trad"],
-    ["boulder", "Boulder"],
-    ["toprope", "Top rope"],
-    ["speed", "Speed"],
-    ["multipitch", "Multi-pitch"],
-    ["ice", "Ice"],
-    ["mixed", "Mixed"],
-    ["dry", "Dry tooling"],
-    ["aid", "Aid"],
-    ["deepwater", "Deep-water solo"],
-  ] as const;
+    ...CLIMBING_STYLE_OPTIONS,
+    ["speed", "Speed"] as const,
+    ["multipitch", "Multi-pitch"] as const,
+  ];
+  const onExplorePage = $derived(page.url.pathname === resolve("/explore"));
 
   /** The premade "from your logbook" filters the user can toggle (issue #166) */
   const PREMADE_FILTERS = [
@@ -361,10 +356,6 @@
             {/if}
           </div>
 
-          <Button variant="outline" onclick={exploreResults}>
-            <span class="icon-[lucide--chart-column] shrink-0 size-3.5"></span>
-            Explore this data
-          </Button>
         {/if}
       </section>
     </div>
@@ -378,14 +369,22 @@
           tagRows = [emptyRow()];
         }}
       >
+        <span class="icon-[lucide--x] size-4" aria-hidden="true"></span>
         Clear search
       </Button>
+      {#if !onExplorePage}
+        <Button variant="outline" onclick={exploreResults}>
+          <span class="icon-[lucide--chart-column] size-4" aria-hidden="true"></span>
+          Explore
+        </Button>
+      {/if}
       <Button
         onclick={() => {
           flushTagRows();
           onShowResults();
         }}
       >
+        <span class="icon-[lucide--search] size-4" aria-hidden="true"></span>
         Show results
       </Button>
     </Dialog.Footer>
