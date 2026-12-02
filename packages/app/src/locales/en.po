@@ -4260,18 +4260,14 @@ msgstr "Search on {0}"
 msgid "Climbing providers"
 msgstr "Climbing providers"
 
-#: src/lib/components/commons-topo.svelte
-msgid "Show all images"
-msgstr "Show all images"
+#~ msgid "Show all images"
+#~ msgstr "Show all images"
 
-#. 0: carouselImages.length
-#: src/lib/components/commons-topo.svelte
-msgid "Show all images ({0})"
-msgstr "Show all images ({0})"
+#~ msgid "Show all images ({0})"
+#~ msgstr "Show all images ({0})"
 
-#: src/lib/components/commons-topo.svelte
-msgid "Compact view"
-msgstr "Compact view"
+#~ msgid "Compact view"
+#~ msgstr "Compact view"
 
 #: src/routes/world/[...slug]/area-kind-picker.svelte
 #: src/routes/world/[...slug]/overview-card.svelte
@@ -4380,3 +4376,10 @@ msgstr "Download all data to see"
 #: src/routes/grade-comparison/GradeComparisonChart.svelte
 msgid "In downloaded OSM data"
 msgstr "In downloaded OSM data"
+
+#: src/lib/components/commons-topo.svelte
+#: src/lib/components/commons-topo.svelte
+msgid "Show image"
+msgid_plural "Show # images"
+msgstr[0] "Show image"
+msgstr[1] "Show # images"

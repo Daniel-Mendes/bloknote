@@ -24,7 +24,6 @@
 
   const route = $derived(featureToType(feature) === "route");
   const tags = $derived(feature.tags ?? {});
-  let imagesExpanded = $state(false);
   let weatherExpanded = $state(false);
   let previousSlug = $state<string>();
 
@@ -36,24 +35,15 @@
     }
     if (slug === previousSlug) return;
     previousSlug = slug;
-    imagesExpanded = false;
     weatherExpanded = false;
   });
 </script>
 
 <section class="overflow-hidden rounded-md border" aria-label="{route ? 'Route' : 'Area'} overview">
-  {#if imagesExpanded}
-    <div class="border-b p-3.5">
-      <CommonsTopo {feature} {featureSlug} embedded bind:expanded={imagesExpanded} />
-    </div>
-  {/if}
-
   <div class="grid sm:grid-cols-[12rem_minmax(0,1fr)_auto]">
-    {#if !imagesExpanded}
-      <div class="min-h-44 border-b sm:border-b-0 sm:border-r">
-        <CommonsTopo {feature} {featureSlug} embedded bind:expanded={imagesExpanded} />
-      </div>
-    {/if}
+    <div class="border-b sm:border-b-0 sm:border-r">
+      <CommonsTopo {feature} {featureSlug} embedded />
+    </div>
 
     <div class="flex min-w-0 flex-col gap-3 p-3.5">
       <EditableDescription {feature} {featureSlug} />

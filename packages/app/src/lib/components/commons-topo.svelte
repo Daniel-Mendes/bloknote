@@ -20,17 +20,17 @@
   } from "./topo/topo-helpers.js";
   import TopoOverlay from "./topo/topo-overlay.svelte";
   import TopoViewer from "./topo/topo-viewer.svelte";
+  import plural from "../../locales/plural.js";
+  import { i18n } from "#lib/i18n.svelte.js";
 
   let {
     feature,
     featureSlug,
     embedded = false,
-    expanded = $bindable(false),
   }: {
     feature: OsmFeature;
     featureSlug: string;
     embedded?: boolean;
-    expanded?: boolean;
   } = $props();
   const appState = getAppState();
   const tags = $derived(feature.tags ?? {});
@@ -171,15 +171,15 @@
   </button>
 {/snippet}
 
-{#if embedded && !expanded}
+{#if embedded}
   {@const image = carouselImages[0]}
   {#if image}
     {@const imageData = directCommonsImage(image, resolvedCategories)}
     <button
       type="button"
-      class="group relative flex h-full min-h-44 w-full items-center justify-center overflow-hidden bg-muted text-left"
-      aria-label="Show all images"
-      onclick={() => (expanded = true)}
+      class="group relative flex aspect-square w-full items-center justify-center overflow-hidden bg-muted text-left"
+      aria-label={plural(carouselImages.length, ["Show image", "Show # images"], i18n.locale)}
+      onclick={() => (expandedImage = image)}
     >
       {#if imageData && !failedImages[image.normalizedTitle]}
         <img
@@ -195,14 +195,16 @@
       {:else}
         <span class="text-xs text-muted-foreground">Image unavailable</span>
       {/if}
-      <span class="absolute bottom-2 left-1/2 -translate-x-1/2 rounded-md bg-background/90 px-2.5 py-1 text-xs font-medium shadow">
-        Show all images ({carouselImages.length})
+      <span
+        class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-md bg-background/90 px-2.5 py-1 text-xs font-medium opacity-0 shadow transition group-hover:opacity-100 group-focus-visible:opacity-100"
+      >
+        {plural(carouselImages.length, ["Show image", "Show # images"], i18n.locale)}
       </span>
     </button>
   {:else}
     <button
       type="button"
-      class="flex h-full min-h-44 w-full flex-col items-center justify-center gap-2 bg-muted/30 text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+      class="flex aspect-square w-full flex-col items-center justify-center gap-2 bg-muted/30 text-muted-foreground hover:bg-muted/50 hover:text-foreground"
       onclick={() => (addOpen = true)}
     >
       <span class="icon-[lucide--image-plus] size-7" aria-hidden="true"></span>
@@ -213,11 +215,6 @@
   <section class="flex flex-col gap-2" aria-label="Images">
     <div class="flex items-center justify-between gap-2">
       <h2 class="text-sm font-semibold">Images</h2>
-      {#if embedded}
-        <button type="button" class="text-xs text-muted-foreground hover:text-foreground" onclick={() => (expanded = false)}>
-          Compact view
-        </button>
-      {/if}
     </div>
 
     <div class="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2">
