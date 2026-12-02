@@ -4037,3 +4037,17 @@ msgstr ""
 #: src/routes/docs/+page.svelte
 msgid "<0>Join the Bloknote chat on Colibri</0> to ask questions, share feedback, or follow development."
 msgstr ""
+
+#: src/lib/components/charts/grade-histogram.svelte
+#: src/lib/components/charts/grade-histogram.svelte
+#: src/lib/components/sector-stats.svelte
+msgid "# climb"
+msgid_plural "# climbs"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#. 0: plural(segment.count, ['# climb', '# climbs'], i18n.locale); 1: STAT_STYLE_LABELS[ segment.style ]; 2: segment.bin.label
+#: src/lib/components/charts/grade-histogram.svelte
+msgid "{0} · {1} at {2}"
+msgstr ""

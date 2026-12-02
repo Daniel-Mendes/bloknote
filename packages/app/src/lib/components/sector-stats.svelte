@@ -16,6 +16,8 @@
   import { sectorChartFilter } from "#lib/data/sector-chart-filter.svelte.js";
   import { gradingScales } from "#lib/data/grading-scales.svelte.js";
   import type { DataTree } from "#lib/types.js";
+  import plural from "../../locales/plural.js";
+  import { i18n } from "#lib/i18n.svelte.js";
 
   let {
     item: _item,
@@ -131,7 +133,9 @@
 {:else if stats?.total || stats?.gyms}
   <section class={compact ? "flex flex-col gap-3" : "flex flex-col gap-4 rounded-md border p-3.5"} aria-label="Climbing statistics">
     <div class="flex items-center gap-2 text-xs text-muted-foreground">
-      <span class="text-sm font-semibold text-foreground">{stats.total} climbs</span>
+      <span class="text-sm font-semibold text-foreground">
+        {plural(stats.total, ["# climb", "# climbs"], i18n.locale)}
+      </span>
       {#if stats.gyms > 0}
         <Button
           size="xs"

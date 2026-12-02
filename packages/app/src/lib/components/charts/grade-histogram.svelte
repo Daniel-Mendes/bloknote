@@ -12,6 +12,8 @@
   } from "@bloknote/osm-climbing";
   import type { ScaleId } from "@bloknote/holy-grade";
   import { Button } from "#components/ui/button/index.js";
+  import plural from "../../../locales/plural.js";
+  import { i18n } from "#lib/i18n.svelte.js";
 
   let {
     stats,
@@ -127,7 +129,7 @@
     >
       <span class="font-semibold">{label}</span>
       <span class="text-xs text-muted-foreground">
-        {stats.total} climbs · {scale}
+        {plural(stats.total, ["# climb", "# climbs"], i18n.locale)} · {scale}
       </span>
     </Button>
   </figcaption>
@@ -246,9 +248,9 @@
               <g
                 role="button"
                 tabindex="0"
-                aria-label="{segment.count} {STAT_STYLE_LABELS[
+                aria-label="{plural(segment.count, ['# climb', '# climbs'], i18n.locale)} · {STAT_STYLE_LABELS[
                   segment.style
-                ]} climbs at {segment.bin.label}"
+                ]} at {segment.bin.label}"
                 aria-pressed={selected}
                 class="group cursor-pointer outline-none"
                 onclick={() =>
