@@ -1,7 +1,5 @@
 <script module lang="ts">
   import "maplibre-gl/dist/maplibre-gl.css";
-  import "@maptoolkit/maplibre-logo-control/style.css";
-  import { LogoControl } from "@maptoolkit/maplibre-logo-control";
   import { mount, unmount } from "svelte";
   import {
     Map as MapLibreMap,
@@ -802,12 +800,9 @@
       zoom: 1.5,
       maxZoom: 22,
       maxTileCacheSize: 200,
-      // Maptoolkit's terms require its credit to stay fully visible (issue #290)
-      attributionControl: { compact: false },
+      attributionControl: { compact: true },
     });
     if (typeof window !== "undefined") (window as any).__maplibre = map;
-    // Maptoolkit's terms also require its logo on every map (issue #290)
-    map.addControl(new LogoControl());
     // The compass doubles as a north arrow (issue #213): always visible in 3D, and whenever the
     // map is rotated so north is not up. `map-3d` is toggled by the terrain control above.
     const syncRotated = () => element.classList.toggle("map-rotated", map.getBearing() !== 0);
