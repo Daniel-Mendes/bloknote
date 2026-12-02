@@ -36,7 +36,7 @@ class SectorChartFilter {
     if (this.selection && this.selection.slug !== slug) this.clear();
   }
 
-  async toggle(selection: SectorChartSelection, count?: number) {
+  async toggle(selection: SectorChartSelection, count?: number, navigateToScope = false) {
     if (this.isSelected(selection)) {
       this.clear();
       return;
@@ -77,6 +77,12 @@ class SectorChartFilter {
     searchState.filters.ungraded = selection.ungraded || undefined;
     searchState.filters.types = selection.gyms ? ["gym"] : this.#previous.types;
     searchState.filters.gyms = selection.gyms || undefined;
+    if (navigateToScope) {
+      const url = new URL(resolve("/world/[...slug]", { slug: selection.slug }), window.location.href);
+      searchState.writeToUrl(url);
+      await goto(url);
+      return;
+    }
     if (count === 1) {
       const only = await localDb.getOnlyFilterMatch(searchState.dbFilters());
       if (only) {

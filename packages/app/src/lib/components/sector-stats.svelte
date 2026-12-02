@@ -47,11 +47,12 @@
     void sectorChartFilter.toggle(
       { slug, scale: displayScale("route"), ungraded: true },
       stats?.ungraded,
+      compact,
     );
   }
 
   function selectGyms() {
-    void sectorChartFilter.toggle({ slug, scale: displayScale("route"), gyms: true }, stats?.gyms);
+    void sectorChartFilter.toggle({ slug, scale: displayScale("route"), gyms: true }, stats?.gyms, compact);
   }
 
   const disciplineLabels: Record<StatGradeType, string> = {
@@ -77,7 +78,7 @@
   }
 
   function selection(type: StatGradeType, bin: GradeBin, style?: StatStyleKey, count?: number) {
-    void sectorChartFilter.toggle({ slug, gradeType: type, scale: displayScale(type), bin, style }, count);
+    void sectorChartFilter.toggle({ slug, gradeType: type, scale: displayScale(type), bin, style }, count, compact);
   }
 
   $effect(() => {
@@ -179,16 +180,19 @@
               sectorChartFilter.toggle(
                 { slug, gradeType: discipline.type, scale: displayScale(discipline.type) },
                 count,
+                compact,
               )}
             onselectstyle={(style, count) =>
               sectorChartFilter.toggle(
                 { slug, gradeType: discipline.type, scale: displayScale(discipline.type), style },
                 count,
+                compact,
               )}
             onselectungraded={(count) =>
               sectorChartFilter.toggle(
                 { slug, gradeType: discipline.type, scale: displayScale(discipline.type), ungraded: true },
                 count,
+                compact,
               )}
             onselect={(bin, style, count) => selection(discipline.type, bin, style, count)}
             onempty={showNotice}
