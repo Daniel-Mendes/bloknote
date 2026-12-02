@@ -50,7 +50,6 @@
       {#if route}
         <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
           <span class="inline-flex items-center gap-1.5">
-            <span class="icon-[lucide--circle-dot] size-4" aria-hidden="true"></span>
             <EditableTag
               {feature}
               {featureSlug}
@@ -63,7 +62,6 @@
             <span>bolts</span>
           </span>
           <span class="inline-flex items-center gap-1.5">
-            <span class="icon-[lucide--flag] size-4" aria-hidden="true"></span>
             <EditableTag
               {feature}
               {featureSlug}
