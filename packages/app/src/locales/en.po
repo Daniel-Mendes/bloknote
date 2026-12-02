@@ -3667,9 +3667,7 @@ msgid "{0} m"
 msgstr "{0} m"
 
 #. 0: tags["climbing:bolts"]
-#. 0: tags["climbing:bolts"]
 #: src/routes/print/+page.svelte
-#: src/routes/world/[...slug]/overview-card.svelte
 msgid "{0} bolts"
 msgstr "{0} bolts"
 
@@ -4306,13 +4304,11 @@ msgstr "Log in with OpenStreetMap to change this area type."
 msgid "{0} overview"
 msgstr "{0} overview"
 
-#: src/routes/world/[...slug]/overview-card.svelte
-msgid "Bolt count unknown"
-msgstr "Bolt count unknown"
+#~ msgid "Bolt count unknown"
+#~ msgstr "Bolt count unknown"
 
-#: src/routes/world/[...slug]/overview-card.svelte
-msgid "First ascensionist unknown"
-msgstr "First ascensionist unknown"
+#~ msgid "First ascensionist unknown"
+#~ msgstr "First ascensionist unknown"
 
 #: src/routes/world/[...slug]/overview-card.svelte
 msgid "<0/> Show on map"
@@ -4326,3 +4322,16 @@ msgstr "{0} climbs by difficulty"
 #: src/routes/world/[...slug]/children-table.svelte
 msgid "Region"
 msgstr "Region"
+
+#: src/routes/world/[...slug]/overview-card.svelte
+msgid "Number of bolts"
+msgstr "Number of bolts"
+
+#: src/routes/world/[...slug]/overview-card.svelte
+msgid "bolts"
+msgstr "bolts"
+
+#: src/routes/world/[...slug]/overview-card.svelte
+#: src/routes/world/[...slug]/overview-card.svelte
+msgid "First ascensionist"
+msgstr "First ascensionist"

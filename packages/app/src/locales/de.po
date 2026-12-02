@@ -3667,9 +3667,7 @@ msgid "{0} m"
 msgstr ""
 
 #. 0: tags["climbing:bolts"]
-#. 0: tags["climbing:bolts"]
 #: src/routes/print/+page.svelte
-#: src/routes/world/[...slug]/overview-card.svelte
 msgid "{0} bolts"
 msgstr ""
 
@@ -4306,13 +4304,11 @@ msgstr ""
 msgid "{0} overview"
 msgstr ""
 
-#: src/routes/world/[...slug]/overview-card.svelte
-msgid "Bolt count unknown"
-msgstr ""
+#~ msgid "Bolt count unknown"
+#~ msgstr ""
 
-#: src/routes/world/[...slug]/overview-card.svelte
-msgid "First ascensionist unknown"
-msgstr ""
+#~ msgid "First ascensionist unknown"
+#~ msgstr ""
 
 #: src/routes/world/[...slug]/overview-card.svelte
 msgid "<0/> Show on map"
@@ -4325,4 +4321,17 @@ msgstr ""
 
 #: src/routes/world/[...slug]/children-table.svelte
 msgid "Region"
+msgstr ""
+
+#: src/routes/world/[...slug]/overview-card.svelte
+msgid "Number of bolts"
+msgstr ""
+
+#: src/routes/world/[...slug]/overview-card.svelte
+msgid "bolts"
+msgstr ""
+
+#: src/routes/world/[...slug]/overview-card.svelte
+#: src/routes/world/[...slug]/overview-card.svelte
+msgid "First ascensionist"
 msgstr ""
