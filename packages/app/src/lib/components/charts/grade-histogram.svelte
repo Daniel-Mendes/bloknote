@@ -54,20 +54,38 @@
       for (const style of stats.styles) {
         const count = countInGradeBin(stats, bin, style.style);
         if (count === 0) continue;
-        result.push({ bin, binId: bin.id, style: style.style, count, bottom, top: bottom + count });
+        result.push({
+          bin,
+          binId: bin.id,
+          style: style.style,
+          count,
+          bottom,
+          top: bottom + count,
+        });
         bottom += count;
       }
     }
     return result;
   });
-  const maximum = $derived(Math.max(1, ...bins.map((bin) => countInGradeBin(stats, bin))));
+  const maximum = $derived(
+    Math.max(1, ...bins.map((bin) => countInGradeBin(stats, bin))),
+  );
   const height = $derived(compact ? 140 : 170);
-  const padding = $derived(compact ? { top: 4, right: 4, bottom: 32, left: 24 } : { top: 8, right: 6, bottom: 36, left: 28 });
+  const padding = $derived(
+    compact
+      ? { top: 4, right: 4, bottom: 32, left: 24 }
+      : { top: 8, right: 6, bottom: 36, left: 28 },
+  );
   const xDomain = $derived(bins.map((bin) => bin.id));
   const labelById = $derived(new Map(bins.map((bin) => [bin.id, bin.label])));
   let width = $state(0);
 
-  function choose(bin: GradeBin, style?: StatStyleKey, count = 0, event?: KeyboardEvent) {
+  function choose(
+    bin: GradeBin,
+    style?: StatStyleKey,
+    count = 0,
+    event?: KeyboardEvent,
+  ) {
     if (count === 0) {
       onempty(bin.label);
       return;
@@ -78,7 +96,10 @@
   }
 </script>
 
-<figure class="flex min-w-0 flex-col gap-2" aria-label="{label} grade distribution">
+<figure
+  class="flex min-w-0 flex-col gap-2"
+  aria-label="{label} grade distribution"
+>
   <figcaption class="flex items-baseline justify-between gap-2">
     <Button
       variant="ghost"
@@ -89,7 +110,9 @@
       title="Filter all {label.toLowerCase()}"
     >
       <span class="font-semibold">{label}</span>
-      <span class="text-xs text-muted-foreground">{stats.total} climbs · {scale}</span>
+      <span class="text-xs text-muted-foreground">
+        {stats.total} climbs · {scale}
+      </span>
     </Button>
   </figcaption>
   <div class="flex w-full max-w-md flex-wrap gap-1">
@@ -97,13 +120,21 @@
       <Button
         variant="ghost"
         size="xs"
-        class={selectedBin === undefined && selectedStyle === style.style ? "bg-muted" : ""}
-        aria-pressed={selectedBin === undefined && selectedStyle === style.style}
+        class={selectedBin === undefined && selectedStyle === style.style
+          ? "bg-muted"
+          : ""}
+        aria-pressed={selectedBin === undefined &&
+          selectedStyle === style.style}
         onclick={() => onselectstyle(style.style, style.total)}
         title="Filter by {STAT_STYLE_LABELS[style.style]}"
       >
-        <span class="size-2.5 rounded-xs" style:background-color={STAT_STYLE_COLORS[style.style]}></span>
-        <span class="text-muted-foreground">{STAT_STYLE_LABELS[style.style]}:</span>
+        <span
+          class="size-2.5 rounded-xs"
+          style:background-color={STAT_STYLE_COLORS[style.style]}
+        ></span>
+        <span class="text-muted-foreground">
+          {STAT_STYLE_LABELS[style.style]}:
+        </span>
         <span class="font-medium">{style.total}</span>
       </Button>
     {/each}
@@ -119,14 +150,17 @@
       </Button>
     {/if}
   </div>
-  <div class={compact ? "w-full max-w-72 min-w-0" : "w-full max-w-md min-w-0"} bind:clientWidth={width}>
+  <div
+    class={compact ? "w-full max-w-72 min-w-0" : "w-full max-w-md min-w-0"}
+    bind:clientWidth={width}
+  >
     {#if width > 0}
       <Chart
         data={segments}
         x="binId"
         y="top"
         yDomain={[0, maximum]}
-        xDomain={xDomain}
+        {xDomain}
         xScale={scaleBand().paddingInner(0.24).paddingOuter(0.12)}
         yScale={scaleLinear()}
         {height}
@@ -135,29 +169,40 @@
       >
         {#snippet children({ context })}
           <Layer role="img" aria-label="{label} climbs by {scale} grade">
-            <Axis placement="left" ticks={maximum <= 5 ? maximum + 1 : 5} grid rule={false} />
+            <Axis
+              placement="left"
+              ticks={maximum <= 5 ? maximum + 1 : 5}
+              grid
+              rule={false}
+            />
             <Axis placement="bottom" format={() => ""} rule />
             {#each bins as bin (bin.id)}
               {@const x = context.xScale(bin.id) ?? 0}
               {@const barWidth = context.xScale.bandwidth?.() ?? 0}
               {@const binCount = countInGradeBin(stats, bin)}
-              {@const allSelected = selectedBin === bin.id && selectedStyle === undefined}
+              {@const allSelected =
+                selectedBin === bin.id && selectedStyle === undefined}
               <g
                 role="button"
                 tabindex={binCount > 0 ? 0 : -1}
                 aria-disabled={binCount === 0}
-                aria-label="Filter all {labelById.get(bin.id)} {label.toLowerCase()}"
+                aria-label="Filter all {labelById.get(
+                  bin.id,
+                )} {label.toLowerCase()}"
                 aria-pressed={allSelected}
                 class="group cursor-pointer outline-none"
                 onclick={() => choose(bin, undefined, binCount)}
                 onkeydown={(event) => choose(bin, undefined, binCount, event)}
               >
-                <title>Show all {labelById.get(bin.id)} climbs in this place</title>
+                <title>
+                  Show all {labelById.get(bin.id)} climbs in this place
+                </title>
                 <Rect
                   x={x - 4}
                   y={context.yScale(maximum) ?? 0}
                   width={barWidth + 8}
-                  height={(context.yScale(0) ?? 0) - (context.yScale(maximum) ?? 0)}
+                  height={(context.yScale(0) ?? 0) -
+                    (context.yScale(maximum) ?? 0)}
                   rx={3}
                   class={allSelected
                     ? "fill-accent/50"
@@ -179,17 +224,25 @@
               {@const barWidth = context.xScale.bandwidth?.() ?? 0}
               {@const y = context.yScale(segment.top) ?? 0}
               {@const segmentBottom = context.yScale(segment.bottom) ?? y}
-              {@const selected = selectedBin === segment.bin.id && selectedStyle === segment.style}
+              {@const selected =
+                selectedBin === segment.bin.id &&
+                selectedStyle === segment.style}
               <g
                 role="button"
                 tabindex="0"
-                aria-label="{segment.count} {STAT_STYLE_LABELS[segment.style]} climbs at {segment.bin.label}"
+                aria-label="{segment.count} {STAT_STYLE_LABELS[
+                  segment.style
+                ]} climbs at {segment.bin.label}"
                 aria-pressed={selected}
                 class="group cursor-pointer outline-none"
-                onclick={() => choose(segment.bin, segment.style, segment.count)}
-                onkeydown={(event) => choose(segment.bin, segment.style, segment.count, event)}
+                onclick={() =>
+                  choose(segment.bin, segment.style, segment.count)}
+                onkeydown={(event) =>
+                  choose(segment.bin, segment.style, segment.count, event)}
               >
-                <title>{segment.count} {STAT_STYLE_LABELS[segment.style]} · {segment.bin.label}</title>
+                <title>
+                  {`${segment.count} ${STAT_STYLE_LABELS[segment.style]} · ${segment.bin.label}`}
+                </title>
                 <Rect
                   {x}
                   {y}
