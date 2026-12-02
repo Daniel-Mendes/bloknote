@@ -163,4 +163,3 @@ export const FEATURE_COLORS = {
   area: { fill: "#ea580c", stroke: "#ffffff", label: "Area / Crag" },
   gym: { fill: "#059669", stroke: "#ffffff", label: "Gym" },
 } as const;
-
