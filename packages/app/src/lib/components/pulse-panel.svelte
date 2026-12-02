@@ -9,6 +9,7 @@
   import { loadNodeHistories } from "#lib/data/parse/node-history.js";
   import {
     computePulseStats,
+    editAgeHistogram,
     formatAge,
     historyVersions,
     type ItemVersion,
@@ -17,6 +18,8 @@
   import { getParentSlug } from "#lib/helpers/slug.js";
   import { getItemUrl } from "#components/shell/sidebar/utils.js";
   import type { DataTree } from "#lib/types.js";
+  import { Axis, Chart, Layer, Rect, Text } from "layerchart/svg";
+  import { scaleBand, scaleLinear } from "d3-scale";
 
   let { item, slug }: { item: DataTree; slug: string } = $props();
 
@@ -73,6 +76,9 @@
       now,
     ),
   );
+  const ageBins = $derived(editAgeHistogram(entries.map((entry) => entry.feature), now));
+  const maxAgeCount = $derived(Math.max(1, ...ageBins.map((bin) => bin.count)));
+  let ageChartWidth = $state(0);
 
   const recentEntries = $derived.by(() =>
     entries
@@ -291,10 +297,60 @@
         </span>
       </div>
 
-      <!-- The charts were removed; they will be redone from scratch in a future release -->
-      <div class="flex items-center gap-2 rounded-md border border-dashed p-4 text-sm text-muted-foreground">
-        <span class="icon-[lucide--chart-column] size-4 shrink-0" aria-hidden="true"></span>
-        Charts are coming in a future release.
+      <div class="w-full" bind:clientWidth={ageChartWidth}>
+        {#if ageChartWidth > 0}
+          <Chart
+            data={ageBins}
+            x="key"
+            y="count"
+            xDomain={ageBins.map((bin) => bin.key)}
+            yDomain={[0, maxAgeCount]}
+            xScale={scaleBand().padding(0.25)}
+            yScale={scaleLinear()}
+            width={ageChartWidth}
+            height={170}
+            padding={{ top: 8, right: 8, bottom: 34, left: 28 }}
+          >
+            {#snippet children({ context })}
+              <Layer role="img" aria-label="Features by edit age">
+                <Axis placement="left" ticks={maxAgeCount <= 5 ? maxAgeCount + 1 : 5} grid rule={false} />
+                <Axis placement="bottom" format={() => ""} rule={false} />
+                {#each ageBins as bin (bin.key)}
+                  {@const x = context.xScale(bin.key) ?? 0}
+                  {@const width = context.xScale.bandwidth?.() ?? 0}
+                  {@const y = context.yScale(bin.count) ?? 0}
+                  <Rect
+                    {x}
+                    {y}
+                    {width}
+                    height={Math.max(0, (context.yScale(0) ?? 0) - y)}
+                    rx={2}
+                    class="fill-primary/80"
+                  />
+                  {#if bin.count > 0}
+                    <Text
+                      x={x + width / 2}
+                      y={y + 3}
+                      verticalAnchor="start"
+                      textAnchor="middle"
+                      fontSize={10}
+                      value={String(bin.count)}
+                      class="fill-background font-semibold"
+                    />
+                  {/if}
+                  <text
+                    x={x + width / 2}
+                    y={(context.yScale(0) ?? 0) + 18}
+                    text-anchor="middle"
+                    class="fill-muted-foreground text-[9px]"
+                  >
+                    {bin.label}
+                  </text>
+                {/each}
+              </Layer>
+            {/snippet}
+          </Chart>
+        {/if}
       </div>
     </section>
 

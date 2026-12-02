@@ -36,6 +36,32 @@ export function computePulseStats(features: OsmFeature[], now: number = Date.now
   };
 }
 
+export interface EditAgeBin {
+  key: string;
+  label: string;
+  count: number;
+}
+
+export function editAgeHistogram(features: OsmFeature[], now: number = Date.now()): EditAgeBin[] {
+  const day = 86_400_000;
+  const bins = [
+    { key: "day", label: "<1 day", max: day },
+    { key: "week", label: "<1 week", max: 7 * day },
+    { key: "month", label: "<1 month", max: 30 * day },
+    { key: "quarter", label: "<3 months", max: 90 * day },
+    { key: "year", label: "<1 year", max: 365 * day },
+    { key: "older", label: "1+ year", max: Infinity },
+  ];
+  const counts = bins.map((bin) => ({ ...bin, count: 0 }));
+  for (const feature of features) {
+    const timestamp = feature.timestamp ? Date.parse(feature.timestamp) : NaN;
+    if (!Number.isFinite(timestamp)) continue;
+    const age = Math.max(0, now - timestamp);
+    counts.find((bin) => age < bin.max)!.count++;
+  }
+  return counts.map(({ key, label, count }) => ({ key, label, count }));
+}
+
 export interface ItemTagChange {
   key: string;
   /** Previous value, `undefined` when the tag was added */

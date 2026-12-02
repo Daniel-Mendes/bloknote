@@ -2124,20 +2124,18 @@ msgctxt "Tab label: interactive map showing the location of the climbing item"
 msgid "Map"
 msgstr ""
 
-#: src/routes/world/[...slug]/+page.svelte
-msgctxt "Tab label: raw OpenStreetMap tags of the climbing item"
-msgid "OSM Data"
-msgstr ""
+#~ msgctxt "Tab label: raw OpenStreetMap tags of the climbing item"
+#~ msgid "OSM Data"
+#~ msgstr ""
 
 #: src/routes/world/[...slug]/+page.svelte
 msgctxt "Tab label: problems found in the OpenStreetMap data of the climbing item"
 msgid "Diagnostics"
 msgstr ""
 
-#: src/routes/world/[...slug]/+page.svelte
-msgctxt "Tab label: Pulse, the activity panel with stars, comments and ticks from the community"
-msgid "Pulse"
-msgstr ""
+#~ msgctxt "Tab label: Pulse, the activity panel with stars, comments and ticks from the community"
+#~ msgid "Pulse"
+#~ msgstr ""
 
 #: src/lib/components/shell/edit-button.svelte
 msgid "Edit this page"
@@ -3818,9 +3816,8 @@ msgstr ""
 msgid "Grade distributions, sessions and edit history rendered as interactive charts."
 msgstr ""
 
-#: src/lib/components/pulse-panel.svelte
-msgid "<0/> Charts are coming in a future release."
-msgstr ""
+#~ msgid "<0/> Charts are coming in a future release."
+#~ msgstr ""
 
 #: src/routes/explore/+page.svelte
 msgid "Overview of the current search results."
@@ -4432,4 +4429,13 @@ msgstr ""
 
 #: src/lib/components/shell/sidebar/search-dialog.svelte
 msgid "Your changes are ready. Choose Show results to run the search."
+msgstr ""
+
+#: src/routes/world/[...slug]/+page.svelte
+msgctxt "Tab label: OpenStreetMap tags and edit history"
+msgid "OSM Data"
+msgstr ""
+
+#: src/lib/components/pulse-panel.svelte
+msgid "Features by edit age"
 msgstr ""

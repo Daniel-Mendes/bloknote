@@ -49,9 +49,10 @@
   import { moveCliffNode } from "#lib/data/cliffs.svelte.js";
   import AreaKindPicker from "./area-kind-picker.svelte";
 
-  type PageTab = "overview" | "map" | "osm" | "diagnostics" | "pulse";
+  type PageTab = "overview" | "map" | "osm" | "diagnostics";
   function parseTab(value: string | null): PageTab | undefined {
-    return value === "overview" || value === "map" || value === "osm" || value === "diagnostics" || value === "pulse"
+    if (value === "pulse") return "osm";
+    return value === "overview" || value === "map" || value === "osm" || value === "diagnostics"
       ? value
       : undefined;
   }
@@ -84,18 +85,11 @@
   let item = $derived(queriedItem?.item ?? appState.currentNode.current);
   const itemSlug = $derived(queriedItem?.slug ?? resolvedSlug);
   const itemType = $derived(featureToType(item.feature));
-  const hasOsmData = $derived(item.feature.type !== "geographic");
 
   let activeTab = $state<PageTab>(
     building ? "overview" : (parseTab(getBrowserUrl().searchParams.get("tab")) ?? "overview"),
   );
-  const effectiveTab = $derived<PageTab>(activeTab === "osm" && !hasOsmData ? "overview" : activeTab);
-
-  $effect(() => {
-    if (!hasOsmData && activeTab === "osm") {
-      activeTab = "overview";
-    }
-  });
+  const effectiveTab = $derived<PageTab>(activeTab);
 
   function onTabChange(value: string) {
     const next = parseTab(value) ?? "overview";
@@ -124,11 +118,9 @@
         activeTab = urlTab ?? "overview";
       } else if (urlTab) {
         activeTab = urlTab;
-      } else if (activeTab === "osm" && targetFeature.type === "geographic") {
-        activeTab = "overview";
       }
 
-      const tabForUrl = activeTab === "osm" && targetFeature.type === "geographic" ? "overview" : activeTab;
+      const tabForUrl = activeTab;
       let changed = false;
 
       if (targetFeature.type !== "geographic") {
@@ -387,7 +379,7 @@
 
 <Tabs.Root value={effectiveTab} onValueChange={onTabChange} class="gap-4">
   <div class="border-b">
-    <!-- On phones the five tabs overflow one row: wrap onto several rows instead (issue #81) -->
+    <!-- On phones the tabs can overflow one row: wrap onto several rows instead (issue #81) -->
     <Tabs.List variant="line" class="max-md:h-fit max-md:w-full max-md:flex-wrap max-md:justify-start">
       <Tabs.Trigger value="overview">
         <span class="icon-[lucide--file-text] shrink-0 size-4"></span>
@@ -399,13 +391,11 @@
         <!-- @wc-context: Tab label: interactive map showing the location of the climbing item -->
         Map
       </Tabs.Trigger>
-      {#if hasOsmData}
-        <Tabs.Trigger value="osm">
-          <span class="icon-[lucide--database] shrink-0 size-4"></span>
-          <!-- @wc-context: Tab label: raw OpenStreetMap tags of the climbing item -->
-          OSM Data
-        </Tabs.Trigger>
-      {/if}
+      <Tabs.Trigger value="osm">
+        <span class="icon-[lucide--database] shrink-0 size-4"></span>
+        <!-- @wc-context: Tab label: OpenStreetMap tags and edit history -->
+        OSM Data
+      </Tabs.Trigger>
       <Tabs.Trigger value="diagnostics">
         <span
           class={[
@@ -425,13 +415,6 @@
         <span>
           <!-- @wc-context: Tab label: problems found in the OpenStreetMap data of the climbing item -->
           Diagnostics
-        </span>
-      </Tabs.Trigger>
-      <Tabs.Trigger value="pulse">
-        <span class="icon-[lucide--activity] shrink-0 size-4"></span>
-        <span>
-          <!-- @wc-context: Tab label: Pulse, the activity panel with stars, comments and ticks from the community -->
-          Pulse
         </span>
       </Tabs.Trigger>
     </Tabs.List>
@@ -509,8 +492,8 @@
     {/if}
   </Tabs.Content>
 
-  {#if item.feature.type !== "geographic"}
-    <Tabs.Content value="osm" class="flex flex-col gap-4">
+  <Tabs.Content value="osm" class="flex flex-col gap-4">
+    {#if item.feature.type !== "geographic"}
       <div class="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
         <span>{item.feature.type}/{item.feature.id}</span>
         {#if coordinates}
@@ -541,17 +524,8 @@
         <!-- A way mapped as a route shows the data of all its nodes too (issue #280) -->
         <WayOsmData way={item.feature} />
       {/if}
-    </Tabs.Content>
-  {/if}
-
-  <Tabs.Content value="diagnostics" class="flex flex-col gap-4">
-    {#if effectiveTab === "diagnostics"}
-      <DiagnosticsPanel {item} slug={itemSlug} />
     {/if}
-  </Tabs.Content>
-
-  <Tabs.Content value="pulse" class="flex flex-col gap-4">
-    {#if effectiveTab === "pulse"}
+    {#if effectiveTab === "osm"}
       {#await import("#lib/components/pulse-panel.svelte")}
         <Loader class="h-32" />
       {:then { default: PulsePanel }}
@@ -559,4 +533,11 @@
       {/await}
     {/if}
   </Tabs.Content>
+
+  <Tabs.Content value="diagnostics" class="flex flex-col gap-4">
+    {#if effectiveTab === "diagnostics"}
+      <DiagnosticsPanel {item} slug={itemSlug} />
+    {/if}
+  </Tabs.Content>
+
 </Tabs.Root>

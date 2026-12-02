@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { OsmFeature } from "osm-api";
-import { computePulseStats, formatAge, historyVersions } from "./pulse.js";
+import { computePulseStats, editAgeHistogram, formatAge, historyVersions } from "./pulse.js";
 
 function feature(timestamp?: string): OsmFeature {
   return {
@@ -25,6 +25,28 @@ describe("computePulseStats", () => {
     const stats = computePulseStats([], NOW);
     expect(stats.total).toBe(0);
     expect(stats.lastEditAgeMs).toBeUndefined();
+  });
+
+  it("groups features into edit-age bins", () => {
+    const bins = editAgeHistogram(
+      [
+        feature("2026-05-31T23:00:00Z"),
+        feature("2026-05-28T00:00:00Z"),
+        feature("2026-04-20T00:00:00Z"),
+        feature("2026-01-01T00:00:00Z"),
+        feature("2025-01-01T00:00:00Z"),
+        feature(),
+      ],
+      NOW,
+    );
+    expect(bins.map(({ key, count }) => [key, count])).toEqual([
+      ["day", 1],
+      ["week", 1],
+      ["month", 0],
+      ["quarter", 1],
+      ["year", 1],
+      ["older", 1],
+    ]);
   });
 
   it("counts items without timestamps as untimed", () => {
