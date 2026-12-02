@@ -18,7 +18,7 @@
   import { untrack } from "svelte";
   import MapAddDialog from "#lib/components/map-add-dialog.svelte";
   import DiagnosticsPanel from "#lib/components/diagnostics-panel.svelte";
-  import { collectSubtreeDiagnostics } from "#lib/data/parse/diagnostics.js";
+  import { getFeatureDiagnostics, type DiagnosticStatus } from "#lib/data/parse/diagnostics.js";
   import { localDb } from "#lib/data/db/local-db.svelte.js";
   import type { DataJSON } from "@bloknote/climbing-data-gen";
   import { Button } from "#components/ui/button/index.js";
@@ -243,43 +243,40 @@
     if (!feature || feature.type === "geographic") return undefined;
     return { slug: companionSlug!, feature };
   });
-  let diagDbElements = $state.raw<Record<string, DataJSON>>({});
-  let diagDbTruncated = $state(false);
-  let loadingDiagnostics = $state(false);
+  let diagnosticsStatus = $state<DiagnosticStatus>();
 
   $effect(() => {
     const targetSlug = itemSlug;
-    if (building || !isAreaLike || !localDb.ready) {
-      diagDbElements = {};
-      diagDbTruncated = false;
-      loadingDiagnostics = false;
+    const dbReady = localDb.ready;
+    appState.osmUser.statsRevision;
+    diagnosticsStatus = undefined;
+    if (building) return;
+
+    if (!isAreaLike) {
+      const diagnostics = getFeatureDiagnostics(item.feature as OsmFeature);
+      diagnosticsStatus = diagnostics.some((diagnostic) => diagnostic.severity === "error")
+        ? "error"
+        : diagnostics.length > 0
+          ? "warning"
+          : "clean";
       return;
     }
+    if (!dbReady) return;
 
     let cancelled = false;
-    loadingDiagnostics = true;
     localDb
-      .getSubtreeElements(targetSlug, 2000)
-      .then((res) => {
+      .getDiagnosticsStatus(targetSlug)
+      .then((status) => {
         if (cancelled) return;
-        diagDbElements = res.data;
-        diagDbTruncated = res.truncated;
+        diagnosticsStatus = status;
       })
-      .finally(() => {
-        if (!cancelled) loadingDiagnostics = false;
+      .catch((error) => {
+        console.error("Failed to check diagnostics:", error);
       });
     return () => {
       cancelled = true;
     };
   });
-
-  const diagnosticsCount = $derived.by(() => {
-    const entries = collectSubtreeDiagnostics(item, itemSlug, diagDbElements, (s) => appState.tree.getReactiveNode(s));
-    return entries.reduce((sum, entry) => sum + entry.diagnostics.length, 0);
-  });
-  const diagnosticsKnownClean = $derived(
-    !loadingDiagnostics && diagnosticsCount === 0 && (!isAreaLike || localDb.ready),
-  );
 
   let placementMode = $state<"route" | "sector" | null>(null);
   let addDialogOpen = $state(false);
@@ -406,23 +403,25 @@
         </Tabs.Trigger>
       {/if}
       <Tabs.Trigger value="diagnostics">
-        <span class="icon-[lucide--stethoscope] shrink-0 size-4"></span>
+        <span
+          class={[
+            "icon-[lucide--stethoscope] shrink-0 size-4",
+            diagnosticsStatus === "error" && "text-destructive",
+            diagnosticsStatus === "warning" && "text-amber-600 dark:text-amber-400",
+            diagnosticsStatus === "clean" && "text-emerald-600 dark:text-emerald-400",
+          ]}
+          aria-label={diagnosticsStatus === "error"
+            ? "Has errors"
+            : diagnosticsStatus === "warning"
+              ? "Has warnings"
+              : diagnosticsStatus === "clean"
+                ? "No issues"
+                : undefined}
+        ></span>
         <span>
           <!-- @wc-context: Tab label: problems found in the OpenStreetMap data of the climbing item -->
           Diagnostics
         </span>
-        {#if diagnosticsCount > 0}
-          <span
-            class="rounded-full bg-amber-500/20 px-1.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300"
-          >
-            {diagnosticsCount}{diagDbTruncated ? "+" : ""}
-          </span>
-        {:else if diagnosticsKnownClean}
-          <span
-            aria-label="No issues"
-            class="icon-[lucide--check-circle-2] shrink-0 size-3.5 text-emerald-600 dark:text-emerald-400"
-          ></span>
-        {/if}
       </Tabs.Trigger>
       <Tabs.Trigger value="pulse">
         <span class="icon-[lucide--activity] shrink-0 size-4"></span>

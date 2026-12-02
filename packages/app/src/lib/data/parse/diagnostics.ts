@@ -14,8 +14,10 @@ import {
 } from "@bloknote/osm-climbing";
 import { findDuplicatedRoutePartNames } from "./route-parts.js";
 import { getLocalizedName } from "./localized-name.js";
+import { getParentSlug } from "#lib/helpers/slug.js";
 
 export type DiagnosticSeverity = "error" | "warning";
+export type DiagnosticStatus = "clean" | DiagnosticSeverity;
 
 export interface DiagnosticPatch {
   set?: Partial<Record<Key, string>>;
@@ -315,6 +317,37 @@ export interface DiagnosticEntry {
   slug: string;
   feature: OsmFeature;
   diagnostics: TagDiagnostic[];
+}
+
+export function getSubtreeDiagnosticStatus(features: Record<string, DataJSON>): DiagnosticStatus {
+  const elements = new Map(
+    Object.entries(features)
+      .filter((entry): entry is [string, OsmFeature] => entry[1].type !== "geographic")
+      .map(([slug, feature]) => [slug, feature]),
+  );
+  const childrenByParent = new Map<string, OsmFeature[]>();
+  const routeOccurrences = new Map<string, number>();
+
+  for (const [slug, feature] of elements) {
+    const parentSlug = getParentSlug(slug) ?? "";
+    const children = childrenByParent.get(parentSlug) ?? [];
+    children.push(feature);
+    childrenByParent.set(parentSlug, children);
+    if (featureToTypeOSM(feature) !== "route") continue;
+    const key = `${feature.type}-${feature.id}`;
+    routeOccurrences.set(key, (routeOccurrences.get(key) ?? 0) + 1);
+  }
+
+  let status: DiagnosticStatus = "clean";
+  for (const [slug, feature] of elements) {
+    const diagnostics = getFeatureDiagnostics(feature, childrenByParent.get(slug));
+    if (diagnostics.some((diagnostic) => diagnostic.severity === "error")) return "error";
+    if (diagnostics.length > 0) status = "warning";
+    if (featureToTypeOSM(feature) === "route" && (routeOccurrences.get(`${feature.type}-${feature.id}`) ?? 0) > 1) {
+      status = "warning";
+    }
+  }
+  return status;
 }
 
 export function collectLoadedOsmNodes(root: DataTree, rootSlug: string): Map<string, OsmFeature> {

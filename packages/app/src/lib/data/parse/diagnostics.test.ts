@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { OsmFeature } from "osm-api";
 import type { DataJSON } from "@bloknote/climbing-data-gen";
 import type { DataTree } from "#lib/types.js";
-import { collectSubtreeDiagnostics, getFeatureDiagnostics } from "./diagnostics.js";
+import { collectSubtreeDiagnostics, getFeatureDiagnostics, getSubtreeDiagnosticStatus } from "./diagnostics.js";
 
 function route(tags: Record<string, string>): OsmFeature {
   return { type: "node", id: 1, lat: 0, lon: 0, tags } as OsmFeature;
@@ -285,5 +285,34 @@ describe("collectSubtreeDiagnostics", () => {
     const entries = collectSubtreeDiagnostics(root, "world/crag", dbElements, () => undefined);
     const routeA = entries.find((e) => e.slug === "world/crag/sector-a/route");
     expect(routeA?.diagnostics.some((d) => d.id === "duplicate:parents")).toBe(false);
+  });
+
+  it("summarizes subtree diagnostic severity without counts", () => {
+    const clean = {
+      "world/crag/route": route({
+        sport: "climbing",
+        climbing: "route_bottom",
+        "climbing:sport": "yes",
+        name: "Clean",
+        "climbing:grade:french": "6a",
+      }),
+    };
+    expect(getSubtreeDiagnosticStatus(clean)).toBe("clean");
+    expect(getSubtreeDiagnosticStatus({ ...clean, "world/crag/missing": route({ climbing: "route" }) })).toBe(
+      "warning",
+    );
+    expect(
+      getSubtreeDiagnosticStatus({
+        ...clean,
+        "world/crag/invalid": route({
+          sport: "climbing",
+          climbing: "route_bottom",
+          "climbing:sport": "yes",
+          name: "Invalid",
+          "climbing:grade:french": "6a",
+          "climbing:grade:yds": "5.10a",
+        }),
+      }),
+    ).toBe("error");
   });
 });

@@ -1,6 +1,7 @@
 import type { DataJSON } from "@bloknote/climbing-data-gen";
 import type { OsmFeature } from "osm-api";
 import type { SectorStats, StatGradeType } from "@bloknote/osm-climbing";
+import type { DiagnosticStatus } from "#lib/data/parse/diagnostics.js";
 
 export interface TagFilter {
   key: string;
@@ -83,6 +84,7 @@ export type DbRequest =
   | { id: number; type: "getNode"; slug: string }
   | { id: number; type: "getChildren"; slug: string }
   | { id: number; type: "getSubtreeElements"; slug: string; limit?: number }
+  | { id: number; type: "getDiagnosticsStatus"; slug: string }
   | { id: number; type: "getSubtreeStats"; slug: string }
   | { id: number; type: "getElements"; slugs: string[] }
   | { id: number; type: "getOnlyFilterMatch"; filters: SearchFilters }
@@ -133,6 +135,7 @@ export type DbResponse =
   | { id: number; type: "node"; data: DataJSON | undefined }
   | { id: number; type: "children"; data: Record<string, DataJSON> }
   | { id: number; type: "subtreeElements"; data: Record<string, DataJSON>; truncated: boolean }
+  | { id: number; type: "diagnosticsStatus"; status: DiagnosticStatus | undefined }
   | {
       id: number;
       type: "subtreeStats";

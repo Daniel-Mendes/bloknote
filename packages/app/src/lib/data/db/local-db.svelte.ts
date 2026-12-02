@@ -3,6 +3,7 @@ import { apiUrl } from "../network/api-url";
 import type { DataJSON } from "@bloknote/climbing-data-gen";
 import type { OsmFeature } from "osm-api";
 import type { SectorStats } from "@bloknote/osm-climbing";
+import type { DiagnosticStatus } from "#lib/data/parse/diagnostics.js";
 import type {
   DbRequest,
   DbResponse,
@@ -217,6 +218,10 @@ class LocalDb {
   ): Promise<{ data: Record<string, DataJSON>; truncated: boolean }> {
     const res = await this.send({ type: "getSubtreeElements", slug, limit }, "subtreeElements");
     return { data: res.data, truncated: res.truncated };
+  }
+
+  async getDiagnosticsStatus(slug: string): Promise<DiagnosticStatus | undefined> {
+    return (await this.send({ type: "getDiagnosticsStatus", slug }, "diagnosticsStatus")).status;
   }
 
   async getSubtreeStats(slug: string): Promise<{ stats: SectorStats; children: Record<string, SectorStats> }> {

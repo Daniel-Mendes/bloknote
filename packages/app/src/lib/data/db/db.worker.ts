@@ -23,12 +23,14 @@ import type {
   SearchFilters,
   TickRouteMatch,
 } from "./types";
+import { getSubtreeDiagnosticStatus, type DiagnosticStatus } from "#lib/data/parse/diagnostics.js";
 
 /** Bump when the tables change: the database is then downloaded again */
 const SCHEMA = 8;
 
 let dbPromise: Promise<{ db: Database; persistent: boolean; opfsUsable: boolean }> | undefined;
 const subtreeStatsCache = new Map<string, SectorStats>();
+const diagnosticsStatusCache = new Map<string, DiagnosticStatus | undefined>();
 let statsRevision = 0;
 
 function invalidateStats(slug: string) {
@@ -36,6 +38,7 @@ function invalidateStats(slug: string) {
   let current: string | undefined = slug;
   while (current !== undefined) {
     subtreeStatsCache.delete(current);
+    diagnosticsStatusCache.delete(current);
     current = getParentSlug(current);
   }
 }
@@ -122,6 +125,7 @@ async function installPool(sqlite3: Awaited<ReturnType<typeof sqlite3InitModule>
 
 function createSchema(db: Database) {
   subtreeStatsCache.clear();
+  diagnosticsStatusCache.clear();
   db.exec(`
     DROP TABLE IF EXISTS elements;
     DROP TABLE IF EXISTS places;
@@ -746,6 +750,24 @@ async function handle(req: DbRequest): Promise<DbResponse> {
         (truncated ? rows.slice(0, limit) : rows).map(([slug, json]) => [slug as string, JSON.parse(json as string)]),
       );
       return { id: req.id, type: "subtreeElements", data, truncated };
+    }
+    case "getDiagnosticsStatus": {
+      if (diagnosticsStatusCache.has(req.slug)) {
+        return { id: req.id, type: "diagnosticsStatus", status: diagnosticsStatusCache.get(req.slug) };
+      }
+      const rows = req.slug
+        ? db.selectArrays(
+            "SELECT slug, data FROM elements WHERE type != 'geographic' AND (slug = ? OR substr(slug, 1, ?) = ?) LIMIT ?",
+            [req.slug, req.slug.length + 1, `${req.slug}/`, 2001],
+          )
+        : db.selectArrays("SELECT slug, data FROM elements WHERE type != 'geographic' LIMIT 2001");
+      const features = Object.fromEntries(
+        rows.slice(0, 2000).map(([slug, json]) => [slug as string, JSON.parse(json as string) as DataJSON]),
+      );
+      const status = getSubtreeDiagnosticStatus(features);
+      const cached = rows.length <= 2000 || status !== "clean" ? status : undefined;
+      diagnosticsStatusCache.set(req.slug, cached);
+      return { id: req.id, type: "diagnosticsStatus", status: cached };
     }
     case "getSubtreeStats":
       return { id: req.id, type: "subtreeStats", data: await computeSubtreeStats(db, req.slug) };

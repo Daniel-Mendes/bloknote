@@ -11,6 +11,7 @@
   "scripts": {
     "dev": "vite dev",
     "build": "vite build",
+    "benchmark:map-styles": "bun run scripts/benchmark-map-styles.ts",
     "preview": "vite preview",
     "check": "wuchale && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "check:watch": "wuchale && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
