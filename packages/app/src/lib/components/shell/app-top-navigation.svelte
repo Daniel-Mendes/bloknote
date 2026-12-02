@@ -190,10 +190,13 @@
             </Button>
           {/snippet}
         </DropdownMenu.Trigger>
-        <DropdownMenu.Content align="start" class="max-h-72 overflow-y-auto">
+        <DropdownMenu.Content
+          align="start"
+          class="max-h-72 w-max min-w-48 max-w-[min(24rem,calc(100vw-2rem))] overflow-y-auto"
+        >
           {#each getOrderedChildren(breadcrumb.slug) as child (child.slug)}
             <DropdownMenu.Item class={child.slug === nextSlug ? "bg-accent font-medium" : undefined}>
-              <a href={resolve("/world/[...slug]", { slug: child.slug })} class="size-full truncate">
+              <a href={resolve("/world/[...slug]", { slug: child.slug })} class="block max-w-full truncate">
                 {child.name}
               </a>
             </DropdownMenu.Item>
