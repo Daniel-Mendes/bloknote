@@ -1,5 +1,6 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
+  import { onMount } from "svelte";
   import { ascentFromStyle, type TickStyle } from "@bloknote/common";
   import type { OsmFeature } from "osm-api";
   import { Button } from "#components/ui/button/index.js";
@@ -20,8 +21,8 @@
     class?: string;
   } = $props();
 
-  const resumeTicking = getBrowserUrl().searchParams.has("ticking");
-  let open = $state(resumeTicking);
+  let resumeTicking = $state(false);
+  let open = $state(false);
   let busy = $state(false);
   let error = $state<string>();
   let resumed = $state(false);
@@ -33,6 +34,11 @@
 
   const ref = $derived({ type: feature.type, id: feature.id });
   const routeTicks = $derived(atproto.ticks.filter((t) => sameElementRef(t.subject, ref)));
+
+  onMount(() => {
+    resumeTicking = getBrowserUrl().searchParams.has("ticking");
+    open = resumeTicking;
+  });
 
   $effect(() => {
     if (!resumeTicking || resumed || atproto.initializing || !atproto.configured || routeTicks.length > 0) return;
