@@ -111,9 +111,15 @@ class SearchState {
       });
     }
     if (this.gradeText.min || this.gradeText.max) {
+      const label =
+        this.gradeText.min && this.gradeText.max
+          ? `${this.gradeText.min}–${this.gradeText.max}`
+          : this.gradeText.min
+            ? `≥ ${this.gradeText.min}`
+            : `≤ ${this.gradeText.max}`;
       filters.push({
         id: "grade",
-        label: [this.gradeText.min, this.gradeText.max].filter(Boolean).join("–") || "Grade",
+        label,
         clear: () => {
           this.gradeText = { min: "", max: "" };
           this.filters.gradeMin = undefined;
