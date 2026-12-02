@@ -74,7 +74,7 @@ describe("getFeatureDiagnostics", () => {
         "climbing:grade:french": "6a",
       }),
     );
-    expect(diags.some((d) => d.id === "missing:climbing-style")).toBe(true);
+    expect(diags.find((d) => d.id === "missing:climbing-style")?.resolver).toBe("climbing-style");
     expect(
       getFeatureDiagnostics(
         route({
@@ -107,6 +107,7 @@ describe("getFeatureDiagnostics", () => {
     expect(diags.map((d) => d.id)).toEqual(
       expect.arrayContaining(["invalid:climbing:length", "missing:sport", "missing:name", "missing:grade"]),
     );
+    expect(diags.find((d) => d.id === "missing:grade")?.resolver).toBe("grade");
   });
 
   it("flags climbing=crag containing sub-areas and suggests changing to climbing=area", () => {

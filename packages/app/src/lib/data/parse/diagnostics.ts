@@ -32,6 +32,8 @@ export interface DiagnosticFix {
   patch: DiagnosticPatch;
 }
 
+export type DiagnosticResolver = "climbing-style" | "grade";
+
 export interface TagDiagnostic {
   id: string;
   severity: DiagnosticSeverity;
@@ -39,6 +41,7 @@ export interface TagDiagnostic {
   description: string;
   tags: Key[];
   fixes?: DiagnosticFix[];
+  resolver?: DiagnosticResolver;
 }
 
 const GRADE_KEYS: Key[] = ["climbing:grade", ...gradeTags.map(([key]) => key)];
@@ -153,11 +156,7 @@ export function getFeatureDiagnostics(feature: OsmFeature, children?: OsmFeature
       description:
         "This route is neither sport, trad, top-rope, deep-water, boulder, ice, mixed, dry-tooling, aid, nor via ferrata. Add its climbing style so it can be filtered accurately.",
       tags: ["climbing:sport", "climbing:trad"],
-      fixes: [
-        { label: "Set sport climbing", patch: { set: { "climbing:sport": "yes" } } },
-        { label: "Set trad climbing", patch: { set: { "climbing:trad": "yes" } } },
-        { label: "Set top-rope", patch: { set: { "climbing:toprope": "yes" } } },
-      ],
+      resolver: "climbing-style",
     });
   }
 
@@ -217,6 +216,7 @@ export function getFeatureDiagnostics(feature: OsmFeature, children?: OsmFeature
         title: "Missing grade",
         description: "This route does not have a grade tag.",
         tags: [],
+        resolver: "grade",
       });
     }
   }

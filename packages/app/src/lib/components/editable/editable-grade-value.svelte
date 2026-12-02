@@ -8,18 +8,20 @@
   import { Button } from "#components/ui/button/index.js";
   import * as Popover from "#components/ui/popover/index.js";
   import { convertGrade, getGradeFromReference, getScale, type ScaleId } from "@bloknote/holy-grade";
-  import type { OsmFeature } from "osm-api";
+  import type { Key, OsmFeature } from "osm-api";
 
   const {
     grade,
     feature,
     featureSlug,
     gradedProject = false,
+    onpatch,
   }: {
     grade: WithSourceTag<Grade> | undefined;
     feature: OsmFeature;
     featureSlug: string;
     gradedProject?: boolean;
+    onpatch?: (patch: { set?: Partial<Record<Key, string>>; remove?: Key[] }) => void;
   } = $props();
 
   const appState = getAppState();
@@ -51,7 +53,12 @@
   const currentGradeValue = $derived(grade ? (tags[gradeTagKey] ?? grade.v.v) : undefined);
 
   function selectGrade(value: string) {
-    appState.setTag(featureSlug, gradeTagKey, value);
+    applyPatch({ set: { [gradeTagKey]: value } });
+  }
+
+  function applyPatch(patch: { set?: Partial<Record<Key, string>>; remove?: Key[] }) {
+    if (onpatch) onpatch(patch);
+    else appState.applyTagPatch(featureSlug, patch);
   }
 
   function changeGradingScale(targetScaleId: ScaleId) {
@@ -69,16 +76,17 @@
         : convertGrade(grade.v.v, grade.v.scale, scaleToConvertTo);
     if (!newGrade) return;
 
-    appState.deleteTag(featureSlug, grade.source);
-    appState.setTag(featureSlug, newGradeKey, newGrade);
+    applyPatch({ set: { [newGradeKey]: newGrade }, remove: [grade.source] });
   }
 
   function deleteGrade() {
     if (!grade) return;
-    appState.deleteTag(featureSlug, grade.source);
-    if (grade.source !== "climbing:grade" && tags["climbing:grade"]) {
-      appState.deleteTag(featureSlug, "climbing:grade");
-    }
+    applyPatch({
+      remove: [
+        grade.source,
+        ...(grade.source !== "climbing:grade" && tags["climbing:grade"] ? ["climbing:grade" as const] : []),
+      ],
+    });
     open = false;
   }
 

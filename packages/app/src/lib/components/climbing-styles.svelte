@@ -11,7 +11,13 @@
     feature,
     featureSlug,
     editable = false,
-  }: { feature: OsmFeature; featureSlug?: string; editable?: boolean } = $props();
+    onpatch,
+  }: {
+    feature: OsmFeature;
+    featureSlug?: string;
+    editable?: boolean;
+    onpatch?: (patch: { set?: Partial<Record<Key, string>>; remove?: Key[] }) => void;
+  } = $props();
   const appState = getAppState();
 
   const styles = $derived(feature.tags ? getClimbingStyles(feature.tags) : []);
@@ -49,28 +55,33 @@
       if (feature.tags?.["climbing:pitches"] !== undefined) remove.push("climbing:pitches");
     }
     if (remove.length > 0) patch.remove = remove;
-    appState.applyTagPatch(featureSlug, patch);
+    if (onpatch) onpatch(patch);
+    else appState.applyTagPatch(featureSlug, patch);
   }
 
   /** Toggles the multipitch flag, clearing the pitch count when the route is no longer one */
   function setMultipitch(multipitch: boolean) {
     if (!featureSlug) return;
-    appState.undoStack.beginGroup();
-    if (multipitch) {
-      appState.setTag(featureSlug, "climbing:multipitch", "yes");
-    } else {
-      appState.deleteTag(featureSlug, "climbing:multipitch");
-      appState.deleteTag(featureSlug, "climbing:pitches");
+    const patch: { set?: Partial<Record<Key, string>>; remove?: Key[] } = multipitch
+      ? { set: { "climbing:multipitch": "yes" } }
+      : { remove: ["climbing:multipitch", "climbing:pitches"] };
+    if (onpatch) {
+      onpatch(patch);
+      return;
     }
-    appState.undoStack.endGroup();
+    appState.applyTagPatch(featureSlug, patch);
   }
 
   function setPitches(input: string) {
     if (!featureSlug) return;
     const value = input.trim();
     if (value && !/^[1-9]\d*$/.test(value)) return;
-    appState.setTag(featureSlug, "climbing:pitches", value || undefined);
-    if (value && Number(value) > 1) appState.setTag(featureSlug, "climbing:multipitch", "yes");
+    const patch: { set?: Partial<Record<Key, string>>; remove?: Key[] } = value
+      ? { set: { "climbing:pitches": value } }
+      : { remove: ["climbing:pitches"] };
+    if (value && Number(value) > 1) patch.set!["climbing:multipitch"] = "yes";
+    if (onpatch) onpatch(patch);
+    else appState.applyTagPatch(featureSlug, patch);
   }
 </script>
 

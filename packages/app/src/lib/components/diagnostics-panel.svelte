@@ -6,9 +6,12 @@
   import { getItemUrl } from "#components/shell/sidebar/utils.js";
   import { Button } from "#components/ui/button/index.js";
   import { Select } from "#components/ui/select/index.js";
+  import ClimbingStyles from "#components/climbing-styles.svelte";
+  import EditableGrade from "#components/editable/editable-grade.svelte";
   import { getAppState } from "#lib/data/app-state.js";
   import { localDb } from "#lib/data/db/local-db.svelte.js";
   import { featureToType } from "#lib/data/parse/data.js";
+  import { getGrade } from "@bloknote/osm-climbing";
   import {
     collectSubtreeDiagnostics,
     getAreaKindLabel,
@@ -80,7 +83,7 @@
           (d) =>
             (severityFilter === "all" || d.severity === severityFilter) &&
             (categoryFilter === "all" || d.id === categoryFilter) &&
-            (!fixableOnly || (d.fixes && d.fixes.length > 0)),
+            (!fixableOnly || (d.fixes && d.fixes.length > 0) || d.resolver),
         ),
       }))
       .filter((entry) => entry.diagnostics.length > 0),
@@ -94,7 +97,7 @@
       for (const d of entry.diagnostics) {
         if (d.severity === "error") errors++;
         else warnings++;
-        if (d.fixes && d.fixes.length > 0) fixable++;
+        if ((d.fixes && d.fixes.length > 0) || d.resolver) fixable++;
       }
     }
     return { errors, warnings, fixable, total: errors + warnings };
@@ -312,7 +315,25 @@
                   <span>{diag.title}</span>
                 </div>
                 <p class="text-xs text-muted-foreground">{diag.description}</p>
-                {#if appState.osmUser.loggedIn && diag.fixes && diag.fixes.length > 0}
+                {#if appState.osmUser.loggedIn && diag.resolver}
+                  <div class="pt-1">
+                    {#if diag.resolver === "climbing-style"}
+                      <ClimbingStyles
+                        feature={entry.feature}
+                        featureSlug={entry.slug}
+                        editable
+                        onpatch={(patch) => applyFix(entry.slug, patch, entry.feature)}
+                      />
+                    {:else if diag.resolver === "grade"}
+                      <EditableGrade
+                        feature={entry.feature}
+                        featureSlug={entry.slug}
+                        grade={getGrade(entry.feature.tags ?? {})}
+                        onpatch={(patch) => applyFix(entry.slug, patch, entry.feature)}
+                      />
+                    {/if}
+                  </div>
+                {:else if appState.osmUser.loggedIn && diag.fixes && diag.fixes.length > 0}
                   <div class="flex flex-wrap gap-1.5 pt-1">
                     {#each diag.fixes as fix (fix.label)}
                       <Button
