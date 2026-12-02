@@ -62,14 +62,17 @@
   integrateSelfIntoTree();
   $effect(() => integrateSelfIntoTree());
 
-  // Re-apply the pending edit of the current item after a page reload (issue #177): the tree was
-  // rebuilt from the dataset, but the saved change still holds the pending version
+  // Re-apply every pending edit to every page tree: ancestors, children and already-open sibling
+  // pages all need the same version after navigation or reload (issues #177 and #351).
   $effect(() => {
     if (!browser) return;
-    const node = appDataTree.getReactiveNode(slug);
-    if (!node || node.feature.type === "geographic") return;
-    const pending = untrack(() => appState.osmUser.changes.get(slug)?.final);
-    if (pending && node.feature !== pending) node.feature = pending;
+    const changes = [...appState.osmUser.changes];
+    void slug;
+    untrack(() => {
+      for (const [changedSlug, change] of changes) {
+        appDataTree.applyFeatureChange(changedSlug, change.final);
+      }
+    });
   });
 
   // When navigating to a page, load it directly from OSM to see if it has changed.

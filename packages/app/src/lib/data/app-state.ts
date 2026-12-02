@@ -93,8 +93,11 @@ export class AppState {
     // children show their pending version, and locally created children are added back even
     // though the dataset does not know them yet
     for (const [childSlug, change] of this.osmUser.changes) {
-      if (getParentSlug(childSlug) === targetSlug && change.final) {
+      if (getParentSlug(childSlug) !== targetSlug) continue;
+      if (change.final) {
         childrenData[childSlug] = change.final as DataJSON;
+      } else {
+        delete childrenData[childSlug];
       }
     }
 

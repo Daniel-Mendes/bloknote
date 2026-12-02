@@ -141,6 +141,9 @@ export class OsmUser {
       this.#restorePersistedChanges();
       if (browser) {
         $effect(() => this.#persistChanges());
+        window.addEventListener("storage", (event) => {
+          if (event.key === PENDING_EDITS_KEY) this.#restorePersistedChanges();
+        });
       }
 
       // // See note on beforeunload on mdn: https://developer.mozilla.org/en-US/docs/Web/API/Window/beforeunload_event#usage_notes
@@ -174,6 +177,7 @@ export class OsmUser {
       return;
     }
     if (!Array.isArray(stored)) return;
+    this.changes.clear();
     const createdNodes = new Map<string, DataTree>();
     for (const entry of stored) {
       if (!Array.isArray(entry) || entry.length !== 3 || typeof entry[0] !== "string") continue;

@@ -114,4 +114,20 @@ export class AppDataTree {
     const s = getParentSlug(slug);
     if (s) return this.getReactiveNode(s);
   }
+
+  /** Replays a persisted OSM change onto this page's tree, including pending deletions. */
+  applyFeatureChange(slug: string, feature: DataTree["feature"] | undefined) {
+    const node = this.#parentMap.get(slug);
+    if (feature) {
+      if (node) node.feature = feature;
+      return;
+    }
+    const parentSlug = getParentSlug(slug);
+    if (parentSlug === undefined) return;
+    const parent = this.#parentMap.get(parentSlug);
+    if (parent?.children) delete parent.children[slug];
+    for (const candidate of this.#parentMap.keys()) {
+      if (candidate === slug || candidate.startsWith(`${slug}/`)) this.#parentMap.delete(candidate);
+    }
+  }
 }
