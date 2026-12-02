@@ -96,6 +96,31 @@ jobs:
             test -f "packages/app/build/api/world/$continent/data.json"
           done
 
+      - name: Check static site size
+        if: steps.check_data.outputs.should_deploy == 'true'
+        run: |
+          SITE_BYTES=$(du -sb packages/app/build | cut -f1)
+          SITE_HUMAN=$(numfmt --to=iec --suffix=B "$SITE_BYTES")
+          LIMIT_BYTES=1000000000
+          WARNING_BYTES=900000000
+          echo "Static site size: $SITE_HUMAN ($SITE_BYTES bytes)"
+          {
+            echo "## Static site size"
+            echo
+            echo "**$SITE_HUMAN** / 954 MiB GitHub Pages limit"
+            echo
+            echo "### Largest build entries"
+            echo '```text'
+            du -ah packages/app/build | sort -hr | head -n 20
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if (( SITE_BYTES >= LIMIT_BYTES )); then
+            echo "::error::Static site exceeds the 1 GB GitHub Pages limit."
+            exit 1
+          elif (( SITE_BYTES >= WARNING_BYTES )); then
+            echo "::warning::Static site is above 900 MB."
+          fi
+
       - name: Upload Artifacts
         if: steps.check_data.outputs.should_deploy == 'true'
         uses: actions/upload-pages-artifact@v5
