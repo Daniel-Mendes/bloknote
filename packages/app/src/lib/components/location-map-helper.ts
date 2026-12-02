@@ -284,6 +284,7 @@ export const CLIMBING_LAYERS: LayerSpecification[] = [
     id: "sectors-contour",
     type: "line",
     source: "climbing-elements",
+    minzoom: 11,
     filter: ["==", ["get", "elementType"], "sector"],
     paint: {
       "line-color": "#64748b",
@@ -296,6 +297,7 @@ export const CLIMBING_LAYERS: LayerSpecification[] = [
     id: "sectors-label",
     type: "symbol",
     source: "climbing-elements",
+    minzoom: 11,
     filter: ["==", ["get", "elementType"], "sector"],
     layout: {
       "symbol-placement": "line",

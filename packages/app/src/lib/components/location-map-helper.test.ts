@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { featureToMapElement, partitionMapElements } from "./location-map-helper.js";
+import { CLIMBING_LAYERS, featureToMapElement, partitionMapElements } from "./location-map-helper.js";
 import { ROUTE_STYLE_COLORS } from "@bloknote/osm-climbing";
 import type { OsmFeature } from "osm-api";
 import type { MapElementFeature } from "#lib/data/db/types.js";
@@ -97,5 +97,12 @@ describe("location-map-helper", () => {
       "gym",
     ]);
     expect(partitioned.other).toEqual([contour]);
+  });
+
+  it("shows crag contours only when individual route markers can be seen", () => {
+    const contour = CLIMBING_LAYERS.find((layer) => layer.id === "sectors-contour");
+    const route = CLIMBING_LAYERS.find((layer) => layer.id === "routes");
+    expect(contour?.minzoom).toBe(route?.minzoom);
+    expect(CLIMBING_LAYERS.find((layer) => layer.id === "sectors-label")?.minzoom).toBe(route?.minzoom);
   });
 });
