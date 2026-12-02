@@ -32,6 +32,19 @@ export function partitionMapElements(features: MapElementFeature[]): {
   return { clustered, other };
 }
 
+/** Resolves referenced node objects in the explicit order stored on an OSM way. */
+export function orderedWayCoordinates(
+  way: Extract<OsmFeature, { type: "way" }>,
+  features: OsmFeature[],
+): [number, number][] {
+  const nodes = new Map(
+    features
+      .filter((feature) => feature.type === "node")
+      .map((node) => [node.id, [node.lon, node.lat] as [number, number]]),
+  );
+  return (way.nodes ?? []).flatMap((id) => (nodes.has(id) ? [nodes.get(id)!] : []));
+}
+
 export function featureToMapElement(
   slug: string,
   feature: OsmFeature,

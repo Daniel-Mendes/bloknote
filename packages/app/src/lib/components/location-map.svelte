@@ -21,7 +21,7 @@
   import type { MapElementFeature, MapElementFeatureCollection } from "#lib/data/db/types.js";
   import type { FeatureCollection } from "geojson";
   import { FEATURE_COLORS } from "@bloknote/osm-climbing";
-  import type { OsmFeature, OsmNode } from "osm-api";
+  import type { OsmFeature } from "osm-api";
   import { getFeature } from "osm-api";
   import { featureToType } from "#lib/data/parse/data.js";
   import { setMapCenterProvider } from "./map-center.js";
@@ -34,6 +34,7 @@
     cliffPopupHtml,
     featureToMapElement,
     formatPopupHtml,
+    orderedWayCoordinates,
     partitionMapElements,
     VECTOR_STYLE,
   } from "./location-map-helper.js";
@@ -1288,9 +1289,7 @@
     getFeature("way", feature.id, true)
       .then((features) => {
         if (cancelled) return;
-        const coordinates = features
-          .filter((f): f is OsmNode => f.type === "node")
-          .map((node) => [node.lon, node.lat] as [number, number]);
+        const coordinates = orderedWayCoordinates(feature, features);
         source.setData({
           type: "FeatureCollection",
           features:

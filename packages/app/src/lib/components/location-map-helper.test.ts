@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { CLIMBING_LAYERS, featureToMapElement, partitionMapElements } from "./location-map-helper.js";
+import {
+  CLIMBING_LAYERS,
+  featureToMapElement,
+  orderedWayCoordinates,
+  partitionMapElements,
+} from "./location-map-helper.js";
 import { ROUTE_STYLE_COLORS } from "@bloknote/osm-climbing";
 import type { OsmFeature } from "osm-api";
 import type { MapElementFeature } from "#lib/data/db/types.js";
@@ -64,6 +69,21 @@ describe("location-map-helper", () => {
     expect(el?.geometry.type).toBe("Point");
     expect(el?.geometry.coordinates).toEqual([5.2, 45.2]);
     expect(el?.properties.grade).toBe("6b");
+  });
+
+  it("orders way geometry by the way node list instead of API response order", () => {
+    const way = { type: "way", id: 10, nodes: [2, 1, 3] } as Extract<OsmFeature, { type: "way" }>;
+    const nodes = [
+      { type: "node", id: 1, lat: 45.1, lon: 5.1 },
+      { type: "node", id: 3, lat: 45.3, lon: 5.3 },
+      { type: "node", id: 2, lat: 45.2, lon: 5.2 },
+      way,
+    ] as unknown as OsmFeature[];
+    expect(orderedWayCoordinates(way, nodes)).toEqual([
+      [5.2, 45.2],
+      [5.1, 45.1],
+      [5.3, 45.3],
+    ]);
   });
 
   it("clusters marker areas and gyms but leaves line contours in the regular source", () => {
