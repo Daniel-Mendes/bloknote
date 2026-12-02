@@ -5,6 +5,32 @@
   import UserStatsPanel from "./user-stats-panel.svelte";
   import TickImport from "./tick-import.svelte";
   import TicksList from "./ticks-list.svelte";
+  import { page } from "$app/state";
+  import { goto } from "$app/navigation";
+  import {
+    parseLogbookFilter,
+    serializeLogbookFilter,
+    toggleLogbookFilter,
+    type LogbookFilter,
+  } from "./logbook-filter.js";
+
+  let filter = $state<LogbookFilter | undefined>(
+    parseLogbookFilter(page.url.searchParams.get("tickFilter")),
+  );
+
+  $effect(() => {
+    const next = parseLogbookFilter(page.url.searchParams.get("tickFilter"));
+    if (serializeLogbookFilter(next) !== serializeLogbookFilter(filter)) filter = next;
+  });
+
+  function setFilter(next: LogbookFilter) {
+    filter = toggleLogbookFilter(filter, next);
+    const url = new URL(window.location.href);
+    const value = serializeLogbookFilter(filter);
+    if (value) url.searchParams.set("tickFilter", value);
+    else url.searchParams.delete("tickFilter");
+    void goto(url, { replace: true, shallow: true });
+  }
 </script>
 
 <Tabs.Content value="logbook" class="flex flex-col gap-4">
@@ -22,7 +48,7 @@
     </section>
   {:else}
     <TickImport />
-    <UserStatsPanel />
-    <TicksList />
+    <UserStatsPanel {filter} onfilter={setFilter} />
+    <TicksList {filter} onclear={() => filter && setFilter(filter)} />
   {/if}
 </Tabs.Content>

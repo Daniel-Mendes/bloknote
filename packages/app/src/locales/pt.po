@@ -47,6 +47,7 @@ msgstr "Há uma nova versão do Bloknote disponível"
 
 #: src/lib/components/climbing-styles.svelte
 #: src/lib/components/climbing-styles.svelte
+#: src/routes/settings/logbook/logbook-style-bar.svelte
 msgid "Climbing styles"
 msgstr "Estilos de escalada"
 
@@ -130,6 +131,7 @@ msgstr "Horário de funcionamento: {0}"
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
+#: src/routes/settings/logbook/logbook-map.svelte
 msgid "FeatureCollection"
 msgstr "FeatureCollection"
 
@@ -138,6 +140,7 @@ msgstr "FeatureCollection"
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
+#: src/routes/settings/logbook/logbook-map.svelte
 msgid "Feature"
 msgstr "Feature"
 
@@ -149,6 +152,7 @@ msgstr "Feature"
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
+#: src/routes/settings/logbook/logbook-map.svelte
 msgid "Point"
 msgstr "Point"
 
@@ -348,6 +352,10 @@ msgstr "Esta tag já existe"
 #: src/lib/components/opening-hours.svelte
 #: src/lib/components/shell/sidebar/app-sidebar-node.svelte
 #: src/lib/components/topo/topo-overlay.svelte
+#: src/routes/settings/logbook/logbook-bar-chart.svelte
+#: src/routes/settings/logbook/logbook-calendar.svelte
+#: src/routes/settings/logbook/logbook-progression-chart.svelte
+#: src/routes/settings/logbook/logbook-style-bar.svelte
 msgid "Enter"
 msgstr "Enter"
 
@@ -1640,9 +1648,7 @@ msgid "<0/> Post comment"
 msgstr "<0/> Publicar comentário"
 
 #. 0: routeTicks.length
-#. 0: sortedTicks.length
 #: src/lib/components/tick-button.svelte
-#: src/routes/settings/logbook/ticks-list.svelte
 msgid "Your ticks ({0})"
 msgstr "Suas ascensões ({0})"
 
@@ -3407,8 +3413,10 @@ msgstr ""
 msgid "Remove this filter"
 msgstr ""
 
-#~ msgid "Share this page on Bluesky"
-#~ msgstr ""
+#: src/lib/components/share-bsky-button.svelte
+#: src/lib/components/share-bsky-button.svelte
+msgid "Share this page on Bluesky"
+msgstr ""
 
 #: src/lib/components/way-osm-data.svelte
 msgid "Could not load the way nodes."
@@ -3830,7 +3838,6 @@ msgid "Grade distributions, sessions and edit history rendered as interactive ch
 msgstr ""
 
 #: src/lib/components/pulse-panel.svelte
-#: src/routes/settings/logbook/user-stats-panel.svelte
 msgid "<0/> Charts are coming in a future release."
 msgstr ""
 
@@ -4086,3 +4093,136 @@ msgid_plural "# gyms"
 msgstr[0] ""
 msgstr[1] ""
 msgstr[2] ""
+
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "Distance climbed"
+msgstr ""
+
+#. 0: (distance.meters / 1000).toFixed(distance.meters >= 10_000 ? 0 \\: 1)
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "{0} km"
+msgstr ""
+
+#. 0: distance.missingRoutes
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "{0} routes without a length"
+msgstr ""
+
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "Longest streak"
+msgstr ""
+
+#. 0: streak
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "{0} days"
+msgstr ""
+
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "Consecutive climbing days"
+msgstr ""
+
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "Mapped sends"
+msgstr ""
+
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "Unique climbed locations"
+msgstr ""
+
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "Climbs by difficulty"
+msgstr ""
+
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "Tick count by grade"
+msgstr ""
+
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "Maximum grade over time"
+msgstr ""
+
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "Sends by weekday"
+msgstr ""
+
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "Ticks by weekday"
+msgstr ""
+
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "Tick types"
+msgstr ""
+
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "Ticks by ascent style"
+msgstr ""
+
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "Activity"
+msgstr ""
+
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "Climber type"
+msgstr ""
+
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "Climbing heatmap"
+msgstr ""
+
+#. 0: datum.label; 1: datum.count
+#. 0: segment.label; 1: segment.count
+#: src/routes/settings/logbook/logbook-bar-chart.svelte
+#: src/routes/settings/logbook/logbook-style-bar.svelte
+msgid "Filter {0}: {1}"
+msgstr ""
+
+#: src/routes/settings/logbook/logbook-progression-chart.svelte
+msgid "Progression interval"
+msgstr ""
+
+#: src/routes/settings/logbook/logbook-progression-chart.svelte
+msgid "Monthly"
+msgstr ""
+
+#: src/routes/settings/logbook/logbook-progression-chart.svelte
+msgid "Yearly"
+msgstr ""
+
+#: src/routes/settings/logbook/logbook-progression-chart.svelte
+msgid "Maximum grade progression"
+msgstr ""
+
+#. 0: point.grade; 1: style; 2: point.period
+#: src/routes/settings/logbook/logbook-progression-chart.svelte
+msgid "Filter {0} {1} ticks in {2}"
+msgstr ""
+
+#: src/routes/settings/logbook/logbook-calendar.svelte
+msgid "Climbing activity over the last year"
+msgstr ""
+
+#. 0: day.key; 1: day.count
+#: src/routes/settings/logbook/logbook-calendar.svelte
+msgid "Filter {0}: {1} ticks"
+msgstr ""
+
+#: src/routes/settings/logbook/logbook-calendar.svelte
+msgid "Scroll to browse the last year. Darker squares mean more ticks."
+msgstr ""
+
+#: src/routes/settings/logbook/ticks-list.svelte
+msgid "Clear filter <0/>"
+msgstr ""
+
+#. 0: visibleTicks.length; 1: filter ? ` of ${sortedTicks.length}` \\: ""
+#: src/routes/settings/logbook/ticks-list.svelte
+msgid "Your ticks ({0}{1})"
+msgstr ""
+
+#: src/routes/settings/logbook/ticks-list.svelte
+msgid "No ticks match this chart filter."
+msgstr ""
+
+#: src/routes/settings/logbook/logbook-map.svelte
+msgid "Map heatmap of climbing ticks"
+msgstr ""

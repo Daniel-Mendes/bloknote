@@ -15,6 +15,19 @@
   import { ascentFromStyle, type TickStyle } from "@bloknote/common";
   import { getFeature, type OsmFeature, type Tags } from "osm-api";
   import TickOsmDialog from "#lib/components/tick-osm-dialog.svelte";
+  import {
+    matchesLogbookFilter,
+    type LogbookFilter,
+  } from "./logbook-filter.js";
+  import { displayLogbookGrade } from "./logbook-grade.js";
+
+  let {
+    filter,
+    onclear,
+  }: {
+    filter?: LogbookFilter;
+    onclear: () => void;
+  } = $props();
 
   type SortMode = "places" | "recent" | "name" | "grade";
   const sortModes: { value: SortMode; label: string }[] = [
@@ -225,6 +238,17 @@
         return ticks.sort((a, b) => (b.climbedAt ?? "").localeCompare(a.climbedAt ?? ""));
     }
   });
+  const visibleTicks = $derived(
+    sortedTicks.filter((tick) => {
+      const info = tick.subject ? resolved[`${tick.subject.type}-${tick.subject.id}`] : undefined;
+      const parsed = info?.grade ?? getGrade({ "climbing:grade": tick.grade } as Tags)?.v;
+      return matchesLogbookFilter(
+        tick,
+        { grade: parsed ? displayLogbookGrade(parsed) : undefined, style: info?.style },
+        filter,
+      );
+    }),
+  );
 
   /** Names of the places along the resolved slugs, for the "Places" tree */
   let placeNames = $state<Record<string, string>>({});
@@ -264,7 +288,7 @@
       ensure(slug.includes("/") ? slug.slice(0, slug.lastIndexOf("/")) : "").children.push(node);
       return node;
     };
-    for (const tick of sortedTicks) {
+    for (const tick of visibleTicks) {
       const info = tick.subject ? resolved[`${tick.subject.type}-${tick.subject.id}`] : undefined;
       if (info?.slug) {
         // Ticks hang under the place holding their route, not under the route itself: otherwise
@@ -403,8 +427,16 @@
 
 <section class="flex flex-col gap-3 rounded-md border p-3.5" aria-label="Your ticks">
   <div class="flex flex-wrap items-center justify-between gap-2">
-    <h2 class="text-sm font-semibold">Your ticks ({sortedTicks.length})</h2>
+    <h2 class="text-sm font-semibold">
+      Your ticks ({visibleTicks.length}{filter ? ` of ${sortedTicks.length}` : ""})
+    </h2>
     <div class="flex items-center gap-2">
+      {#if filter}
+        <Button size="xs" variant="outline" onclick={onclear}>
+          Clear filter
+          <span class="icon-[lucide--x] size-3" aria-hidden="true"></span>
+        </Button>
+      {/if}
       <Select aria-label="Sort ticks" class="w-auto" bind:value={sortMode}>
         {#each sortModes as mode (mode.value)}
           <option value={mode.value}>{mode.label}</option>
@@ -556,8 +588,10 @@
     </li>
   {/snippet}
 
-  {#if sortedTicks.length === 0}
-    <p class="text-xs text-muted-foreground">No ticks yet. Log them on a route page, or import a logbook above.</p>
+  {#if visibleTicks.length === 0}
+    <p class="text-xs text-muted-foreground">
+      {filter ? "No ticks match this chart filter." : "No ticks yet. Log them on a route page, or import a logbook above."}
+    </p>
   {:else if sortMode === "places"}
     <ul class="flex flex-col gap-1 text-sm">
       {#each placeTree!.children as node (node.slug ?? node.name)}
@@ -566,7 +600,7 @@
     </ul>
   {:else}
     <ul class="flex flex-col gap-2 text-sm">
-      {#each sortedTicks as tick (tick.localId)}
+      {#each visibleTicks as tick (tick.localId)}
         {@render tickRow(tick)}
       {/each}
     </ul>

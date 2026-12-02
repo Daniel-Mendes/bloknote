@@ -4,30 +4,54 @@
   import { computeUserStats, type ClimbingGradeRef, type OsmElementRef } from "@bloknote/common";
   import PendingSyncBadge from "#lib/components/pending-sync-badge.svelte";
   import { localDb } from "#lib/data/db/local-db.svelte.js";
-  import { getGrade, getGradeReference } from "@bloknote/osm-climbing";
-  import { convertGrade, getScale } from "@bloknote/holy-grade";
-  import { gradingScales } from "#lib/data/grading-scales.svelte.js";
+  import {
+    extractRouteStyle,
+    getCoordinates,
+    getGrade,
+    getGradeReference,
+    getLength,
+  } from "@bloknote/osm-climbing";
   import type { Grade } from "#lib/types.js";
+  import type { OsmFeature, Tags } from "osm-api";
+  import { Button } from "#components/ui/button/index.js";
+  import LogbookChartCard from "./logbook-chart-card.svelte";
+  import LogbookBarChart from "./logbook-bar-chart.svelte";
+  import LogbookProgressionChart from "./logbook-progression-chart.svelte";
+  import LogbookCalendar from "./logbook-calendar.svelte";
+  import LogbookStyleBar from "./logbook-style-bar.svelte";
+  import {
+    ascentCounts,
+    distanceStats,
+    gradeHistogram,
+    heatPoints,
+    longestStreak,
+    styleCounts,
+    weekdayCounts,
+    type LogbookTickDatum,
+  } from "./logbook-stats.js";
+  import {
+    logbookFilterLabel,
+    type LogbookFilter,
+  } from "./logbook-filter.js";
+  import { displayLogbookGrade } from "./logbook-grade.js";
 
-  type ResolvedRef = { slug: string; name?: string; grade?: Grade; gradeRef?: number; style?: string };
+  let {
+    filter,
+    onfilter,
+  }: {
+    filter?: LogbookFilter;
+    onfilter: (filter: LogbookFilter) => void;
+  } = $props();
 
-  /**
-   * Converts a grade to the single display scale of its discipline: the preferred scale, falling
-   * back to the location-based and worldwide defaults (issue #188). Grades of disciplines without
-   * a preference (ice, aid, danger) are kept as written.
-   */
-  function displayGrade(grade: Grade): Grade {
-    if (grade.scale === "unknown") return grade;
-    const scale = getScale(grade.scale);
-    if (!scale || (scale.gradeType !== "route" && scale.gradeType !== "boulder" && scale.gradeType !== "viaFerrata")) {
-      return grade;
-    }
-    const targetId = gradingScales.effective(scale.gradeType);
-    if (targetId === grade.scale) return grade;
-    const target = getScale(targetId);
-    const converted = target ? convertGrade(grade.v, scale, target) : undefined;
-    return converted && target ? { v: converted, scale: target.id } : grade;
-  }
+  type ResolvedRef = {
+    slug: string;
+    name?: string;
+    grade?: Grade;
+    gradeRef?: number;
+    style?: string;
+    length?: number;
+    coordinates?: { lat: number; lon: number };
+  };
 
   /** Ticks and stars resolved against the local database: the route's slug, name, and grade */
   let resolvedRefs = $state<Record<string, ResolvedRef>>({});
@@ -53,6 +77,9 @@
               name: tags.name,
               grade: getGrade(tags)?.v,
               gradeRef: getGradeReference(tags),
+              style: extractRouteStyle(tags),
+              length: getLength(tags),
+              coordinates: getCoordinates(entry.data as OsmFeature),
             },
           ];
         }),
@@ -66,7 +93,7 @@
   function gradeLookup(subject: OsmElementRef): ClimbingGradeRef | undefined {
     const grade = resolvedRefs[refKey(subject)]?.grade;
     if (!grade || grade.scale === "unknown") return undefined;
-    const displayed = displayGrade(grade);
+    const displayed = displayLogbookGrade(grade);
     if (displayed.scale === "unknown") return undefined;
     return { scale: displayed.scale, value: displayed.v };
   }
@@ -89,6 +116,40 @@
     ).size,
   );
   const routeCount = $derived(new Set(osmTicks.map((t) => refKey(t.subject!))).size);
+  const tickData = $derived(
+    atproto.ticks.map((tick) => {
+      const resolved = tick.subject ? resolvedRefs[refKey(tick.subject)] : undefined;
+      const parsedGrade = resolved?.grade ?? getGrade({ "climbing:grade": tick.grade } as Tags)?.v;
+      const grade = parsedGrade ? displayLogbookGrade(parsedGrade) : undefined;
+      return {
+        id: tick.localId!,
+        tick,
+        grade,
+        gradeRef: resolved?.gradeRef ?? (grade ? getGradeReference({ "climbing:grade": tick.grade } as Tags) : undefined),
+        routeStyle: resolved?.style,
+        length: resolved?.length,
+        coordinates: resolved?.coordinates,
+      } satisfies LogbookTickDatum;
+    }),
+  );
+  const grades = $derived(gradeHistogram(tickData));
+  const ascents = $derived(ascentCounts(tickData));
+  const weekdays = $derived(weekdayCounts(tickData));
+  const styles = $derived(styleCounts(tickData));
+  const distance = $derived(distanceStats(tickData));
+  const streak = $derived(longestStreak(tickData));
+  const mappedTicks = $derived(heatPoints(tickData).length);
+
+  function pick(next: LogbookFilter) {
+    onfilter(next);
+  }
+
+  const ascentColor = (kind: string) =>
+    kind === "onsight" || kind === "flash"
+      ? "var(--color-emerald-500)"
+      : kind === "bailed" || kind === "hangdog"
+        ? "var(--color-red-500)"
+        : "var(--color-blue-500)";
 </script>
 
 {#if atproto.configured || atproto.ticks.length > 0 || atproto.stars.length > 0 || atproto.comments.length > 0 || atproto.ratings.length > 0}
@@ -102,12 +163,93 @@
           {atproto.ratings.length} ratings
         </p>
       </div>
+      {#if filter}
+        <Button size="xs" variant="outline" onclick={() => onfilter(filter)}>
+          {logbookFilterLabel(filter)}
+          <span class="icon-[lucide--x] size-3" aria-hidden="true"></span>
+        </Button>
+      {/if}
     </div>
 
-    <!-- The charts were removed; they will be redone from scratch in a future release -->
-    <div class="flex items-center gap-2 rounded-md border border-dashed p-4 text-sm text-muted-foreground">
-      <span class="icon-[lucide--chart-column] size-4 shrink-0" aria-hidden="true"></span>
-      Charts are coming in a future release.
+    {#snippet metric(label: string, value: string, detail: string)}
+      <div class="rounded-md border p-3">
+        <p class="text-xs text-muted-foreground">{label}</p>
+        <p class="mt-1 text-xl font-semibold">{value}</p>
+        <p class="text-[11px] text-muted-foreground">{detail}</p>
+      </div>
+    {/snippet}
+
+    <div class="grid gap-3 sm:grid-cols-3">
+      {@render metric("Distance climbed", `${(distance.meters / 1000).toFixed(distance.meters >= 10_000 ? 0 : 1)} km`, `${distance.missingRoutes} routes without a length`)}
+      {@render metric("Longest streak", `${streak} days`, "Consecutive climbing days")}
+      {@render metric("Mapped sends", String(mappedTicks), "Unique climbed locations")}
+    </div>
+
+    <div class="grid min-w-0 gap-3 lg:grid-cols-2">
+      {#if grades.length > 0}
+        <LogbookChartCard title="Climbs by difficulty">
+          <LogbookBarChart
+            data={grades}
+            label="Tick count by grade"
+            selected={filter?.kind === "grade" ? filter.value : undefined}
+            onclick={(datum) => pick({ kind: "grade", value: datum.key })}
+          />
+        </LogbookChartCard>
+        <LogbookChartCard title="Maximum grade over time">
+          <LogbookProgressionChart data={tickData} {filter} onclick={(point) =>
+            pick({ kind: "period", value: point.period, style: point.style })} />
+        </LogbookChartCard>
+      {/if}
+
+      <LogbookChartCard title="Sends by weekday">
+        <LogbookBarChart
+          data={weekdays}
+          label="Ticks by weekday"
+          selected={filter?.kind === "weekday" ? filter.value : undefined}
+          onclick={(datum) => pick({ kind: "weekday", value: datum.key })}
+        />
+      </LogbookChartCard>
+      <LogbookChartCard title="Tick types">
+        <LogbookBarChart
+          data={ascents}
+          label="Ticks by ascent style"
+          selected={filter?.kind === "ascent" ? filter.value : undefined}
+          color={(datum) => ascentColor(datum.key)}
+          onclick={(datum) => pick({ kind: "ascent", value: datum.key })}
+        />
+      </LogbookChartCard>
+
+      <div class="lg:col-span-2">
+        <LogbookChartCard title="Activity">
+          <LogbookCalendar
+            data={tickData}
+            selected={filter?.kind === "day" ? filter.value : undefined}
+            onclick={(day) => pick({ kind: "day", value: day })}
+          />
+        </LogbookChartCard>
+      </div>
+
+      <div class="lg:col-span-2">
+        <LogbookChartCard title="Climber type">
+          <LogbookStyleBar
+            data={styles}
+            selected={filter?.kind === "style" ? filter.value : undefined}
+            onclick={(datum) => pick({ kind: "style", value: datum.key })}
+          />
+        </LogbookChartCard>
+      </div>
+
+      {#if mappedTicks > 0}
+        <div class="lg:col-span-2">
+          <LogbookChartCard title="Climbing heatmap">
+            {#await import("./logbook-map.svelte")}
+              <div class="h-72 rounded-md bg-muted/40"></div>
+            {:then { default: LogbookMap }}
+              <LogbookMap data={tickData} />
+            {/await}
+          </LogbookChartCard>
+        </div>
+      {/if}
     </div>
 
     {#if atproto.stars.length > 0}

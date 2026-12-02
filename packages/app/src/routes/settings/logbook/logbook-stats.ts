@@ -1,0 +1,144 @@
+import type { TickRecord } from "@bloknote/common";
+import type { Grade } from "#lib/types.js";
+import { gradeKey, tickStyle } from "./logbook-filter.js";
+
+export interface LogbookTickDatum {
+  id: string;
+  tick: TickRecord;
+  grade?: Grade;
+  gradeRef?: number;
+  routeStyle?: string;
+  length?: number;
+  coordinates?: { lat: number; lon: number };
+}
+
+export interface CountDatum {
+  key: string;
+  label: string;
+  count: number;
+}
+
+export function gradeHistogram(data: LogbookTickDatum[]): (CountDatum & { ref: number })[] {
+  const counts = new Map<string, CountDatum & { ref: number }>();
+  for (const item of data) {
+    if (!item.grade || item.gradeRef === undefined) continue;
+    const key = gradeKey(item.grade);
+    const existing = counts.get(key);
+    if (existing) existing.count++;
+    else counts.set(key, { key, label: item.grade.v, count: 1, ref: item.gradeRef });
+  }
+  return [...counts.values()].sort((a, b) => a.ref - b.ref);
+}
+
+export function ascentCounts(data: LogbookTickDatum[]): CountDatum[] {
+  const counts = new Map<string, number>();
+  for (const item of data) counts.set(tickStyle(item.tick), (counts.get(tickStyle(item.tick)) ?? 0) + 1);
+  return [...counts].map(([key, count]) => ({ key, label: key, count }));
+}
+
+export function styleCounts(data: LogbookTickDatum[]): CountDatum[] {
+  const counts = new Map<string, number>();
+  for (const item of data) {
+    const style = item.routeStyle ?? "unknown";
+    counts.set(style, (counts.get(style) ?? 0) + 1);
+  }
+  return [...counts].map(([key, count]) => ({ key, label: key.replaceAll("_", " "), count }));
+}
+
+export function weekdayCounts(data: LogbookTickDatum[]): CountDatum[] {
+  const labels = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+  const counts = labels.map((label, i) => ({ key: String(i), label, count: 0 }));
+  for (const item of data) {
+    if (!item.tick.climbedAt || item.tick.outcome === "attempt") continue;
+    const day = (new Date(item.tick.climbedAt).getUTCDay() + 6) % 7;
+    counts[day]!.count++;
+  }
+  return counts;
+}
+
+export interface ProgressionPoint {
+  period: string;
+  style: string;
+  reference: number;
+  grade: string;
+}
+
+export function gradeProgression(
+  data: LogbookTickDatum[],
+  resolution: "month" | "year",
+): { periods: string[]; points: ProgressionPoint[] } {
+  const maximums = new Map<string, ProgressionPoint>();
+  for (const item of data) {
+    if (!item.tick.climbedAt || item.gradeRef === undefined || !item.grade) continue;
+    const period = item.tick.climbedAt.slice(0, resolution === "year" ? 4 : 7);
+    const style = item.routeStyle ?? "unknown";
+    const key = `${period}|${style}`;
+    const current = maximums.get(key);
+    if (!current || item.gradeRef > current.reference) {
+      maximums.set(key, { period, style, reference: item.gradeRef, grade: item.grade.v });
+    }
+  }
+  const points = [...maximums.values()].sort((a, b) => a.period.localeCompare(b.period));
+  return { periods: [...new Set(points.map((point) => point.period))], points };
+}
+
+export function calendarDays(data: LogbookTickDatum[], now = new Date()) {
+  const counts = new Map<string, number>();
+  for (const item of data) {
+    const day = item.tick.climbedAt?.slice(0, 10);
+    if (day) counts.set(day, (counts.get(day) ?? 0) + 1);
+  }
+  const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const start = new Date(end);
+  start.setUTCDate(start.getUTCDate() - 364);
+  return Array.from({ length: 365 }, (_, i) => {
+    const date = new Date(start);
+    date.setUTCDate(start.getUTCDate() + i);
+    const key = date.toISOString().slice(0, 10);
+    return {
+      key,
+      week: Math.floor(i / 7),
+      weekday: (date.getUTCDay() + 6) % 7,
+      count: counts.get(key) ?? 0,
+    };
+  });
+}
+
+export function distanceStats(data: LogbookTickDatum[]): { meters: number; missingRoutes: number } {
+  let meters = 0;
+  const missing = new Set<string>();
+  for (const item of data) {
+    if (item.tick.outcome === "attempt") continue;
+    if (item.length !== undefined) meters += item.length;
+    else if (item.tick.subject) missing.add(`${item.tick.subject.type}-${item.tick.subject.id}`);
+    else missing.add(item.tick.name ?? item.id);
+  }
+  return { meters, missingRoutes: missing.size };
+}
+
+export function longestStreak(data: LogbookTickDatum[]): number {
+  const dates = [...new Set(data.flatMap((item) => (item.tick.climbedAt ? [item.tick.climbedAt.slice(0, 10)] : [])))]
+    .sort();
+  let longest = 0;
+  let current = 0;
+  let previous: number | undefined;
+  for (const date of dates) {
+    const value = Date.parse(`${date}T00:00:00Z`);
+    current = previous !== undefined && value - previous === 86_400_000 ? current + 1 : 1;
+    longest = Math.max(longest, current);
+    previous = value;
+  }
+  return longest;
+}
+
+export function heatPoints(data: LogbookTickDatum[]) {
+  const points = new Map<string, { lat: number; lon: number; count: number }>();
+  for (const item of data) {
+    if (!item.coordinates) continue;
+    const key = `${item.coordinates.lat.toFixed(5)},${item.coordinates.lon.toFixed(5)}`;
+    const existing = points.get(key);
+    if (existing) existing.count++;
+    else points.set(key, { ...item.coordinates, count: 1 });
+  }
+  return [...points.values()];
+}
