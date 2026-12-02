@@ -40,6 +40,22 @@
   } = $props();
 
   const bins = $derived(getGradeBins(scale));
+  const styles = $derived.by(() => {
+    const result: Partial<Record<StatStyleKey, (typeof stats.styles)[number]>> = {};
+    for (const style of stats.styles) {
+      const existing = result[style.style];
+      if (!existing) {
+        result[style.style] = { ...style, grades: { ...style.grades } };
+        continue;
+      }
+      existing.total += style.total;
+      existing.ungraded += style.ungraded;
+      for (const [rank, count] of Object.entries(style.grades)) {
+        existing.grades[rank] = (existing.grades[rank] ?? 0) + count;
+      }
+    }
+    return Object.values(result);
+  });
   const segments = $derived.by(() => {
     const result: {
       bin: GradeBin;
@@ -51,7 +67,7 @@
     }[] = [];
     for (const bin of bins) {
       let bottom = 0;
-      for (const style of stats.styles) {
+      for (const style of styles) {
         const count = countInGradeBin(stats, bin, style.style);
         if (count === 0) continue;
         result.push({
@@ -116,7 +132,7 @@
     </Button>
   </figcaption>
   <div class="flex w-full max-w-md flex-wrap gap-1">
-    {#each stats.styles as style (style.style)}
+    {#each styles as style (style.style)}
       <Button
         variant="ghost"
         size="xs"

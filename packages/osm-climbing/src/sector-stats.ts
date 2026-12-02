@@ -1,8 +1,7 @@
 import type { GradeType, ScaleId } from "@bloknote/holy-grade";
 import { getReference, getScale } from "@bloknote/holy-grade";
 import type { OsmFeature } from "osm-api";
-import { featureToTypeOSM, getGrade } from "./osm-tags.js";
-import { gradeTags } from "./osm-tags.js";
+import { featureToTypeOSM, getGrade, gradeTags } from "./osm-tags.js";
 import { extractRouteStyle, isTradRoute, ROUTE_STYLE_COLORS, ROUTE_STYLE_LABELS } from "./route-styles.js";
 
 export type StatStyleKey =
@@ -117,6 +116,18 @@ function disciplineForFeature(feature: OsmFeature, style: StatStyleKey): StatGra
   return "route";
 }
 
+function styleForDiscipline(type: StatGradeType, style: StatStyleKey): StatStyleKey {
+  if (type === "route") {
+    return style === "sport" || style === "trad" || style === "toprope" || style === "deepwater"
+      ? style
+      : "unknown";
+  }
+  if (type === "boulder") return "boulder";
+  if (type === "ice") return style === "mixed" || style === "dry" ? style : "ice";
+  if (type === "aid") return "aid";
+  return "viaferrata";
+}
+
 export function emptySectorStats(): SectorStats {
   return { total: 0, gyms: 0, ungraded: 0, disciplines: [] };
 }
@@ -139,20 +150,39 @@ export function computeClimbStats(feature: OsmFeature): SectorStats {
       if (rank !== undefined) return rank;
     }
   };
-  const memberships: { type: StatGradeType; style: StatStyleKey; reference: number | undefined }[] = [
-    { type, style, reference: type === "aid" ? referenceFor("aid") : reference },
-  ];
+  const memberships = new Map<
+    StatGradeType,
+    { type: StatGradeType; style: StatStyleKey; reference: number | undefined }
+  >();
+  const addMembership = (type: StatGradeType, style: StatStyleKey) => {
+    const normalized = styleForDiscipline(type, style);
+    memberships.set(type, {
+      type,
+      style: normalized,
+      reference: referenceFor(type) ?? (type === disciplineForFeature(feature, normalized) ? reference : undefined),
+    });
+  };
+  addMembership(type, style);
   if (feature.tags?.["climbing:trad"] === "yes" && type !== "route") {
-    memberships.push({ type: "route", style: "trad", reference: referenceFor("route") });
+    addMembership("route", "trad");
+  }
+  if (
+    (feature.tags?.["climbing:boulder"] === "yes" ||
+      feature.tags?.climbing === "boulder" ||
+      feature.tags?.climbing === "bouldering" ||
+      referenceFor("boulder") !== undefined) &&
+    type !== "boulder"
+  ) {
+    addMembership("boulder", "boulder");
   }
   if ((feature.tags?.["climbing:aid"] === "yes" || feature.tags?.["climbing:grade:aid"]) && type !== "aid") {
-    memberships.push({ type: "aid", style: "aid", reference: referenceFor("aid") });
+    addMembership("aid", "aid");
   }
   return {
     total: 1,
     gyms: 0,
     ungraded: reference === undefined ? 1 : 0,
-    disciplines: memberships.map((membership) => ({
+    disciplines: [...memberships.values()].map((membership) => ({
       type: membership.type,
       total: 1,
       ungraded: membership.reference === undefined ? 1 : 0,
@@ -187,10 +217,11 @@ export function mergeSectorStats(summaries: SectorStats[]): SectorStats {
       target.total += discipline.total;
       target.ungraded += discipline.ungraded;
       for (const style of discipline.styles) {
-        const key = `${discipline.type}:${style.style}`;
+        const normalizedStyle = styleForDiscipline(discipline.type, style.style);
+        const key = `${discipline.type}:${normalizedStyle}`;
         let targetStyle = styles.get(key);
         if (!targetStyle) {
-          targetStyle = { style: style.style, total: 0, ungraded: 0, grades: {} };
+          targetStyle = { style: normalizedStyle, total: 0, ungraded: 0, grades: {} };
           styles.set(key, targetStyle);
           target.styles.push(targetStyle);
         }

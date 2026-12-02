@@ -102,12 +102,48 @@ describe("computeSectorStats", () => {
     expect(stats.total).toBe(1);
   });
 
-  it("does not chart an unknown style with a non-route discipline grade", () => {
+  it("shows a trad boulder as boulder and trad route memberships", () => {
+    const stats = computeSectorStats([
+      route(15, {
+        sport: "climbing",
+        climbing: "boulder",
+        "climbing:trad": "yes",
+        "climbing:grade:french": "7a",
+        "climbing:grade:fb": "6B",
+      }),
+    ]);
+    const boulder = stats.disciplines.find((entry) => entry.type === "boulder")!;
+    const routeStats = stats.disciplines.find((entry) => entry.type === "route")!;
+    expect(boulder.styles.map((style) => style.style)).toEqual(["boulder"]);
+    expect(routeStats.styles.map((style) => style.style)).toEqual(["trad"]);
+    expect(boulder.total).toBe(1);
+    expect(routeStats.total).toBe(1);
+    expect(stats.total).toBe(1);
+  });
+
+  it("emits at most one style membership per discipline", () => {
+    const stats = computeSectorStats([
+      route(16, {
+        sport: "climbing",
+        climbing: "route_bottom",
+        highway: "via_ferrata",
+        "climbing:trad": "yes",
+        via_ferrata_scale: "K3",
+        "climbing:grade:french": "6a",
+      }),
+    ]);
+    for (const discipline of stats.disciplines) {
+      expect(new Set(discipline.styles.map((style) => style.style)).size).toBe(discipline.styles.length);
+    }
+  });
+
+  it("uses the discipline as the style for via ferrata grade tags", () => {
     const stats = computeSectorStats([
       route(12, { sport: "climbing", climbing: "route_bottom", via_ferrata_scale: "K3" }),
     ]);
     const viaFerrata = stats.disciplines.find((entry) => entry.type === "viaFerrata");
-    expect(viaFerrata?.styles[0]?.grades).toEqual({});
+    expect(viaFerrata?.styles.map((entry) => entry.style)).toEqual(["viaferrata"]);
+    expect(Object.values(viaFerrata!.styles[0]!.grades)).toEqual([1]);
   });
 
   it("builds the requested French and YDS families", () => {
@@ -148,6 +184,17 @@ describe("computeSectorStats", () => {
       ["unknown", 1],
     ]);
     expect(countInGradeBin(routeStats, getGradeBins("YDS")[2]!)).toBe(2);
+  });
+
+  it("normalizes legacy discipline/style mismatches while merging", () => {
+    const legacy = computeSectorStats([
+      route(17, { sport: "climbing", climbing: "boulder", "climbing:grade:fb": "6A" }),
+    ]);
+    legacy.disciplines[0]!.styles[0]!.style = "trad";
+    const merged = mergeSectorStats([legacy]);
+    const boulder = merged.disciplines.find((entry) => entry.type === "boulder")!;
+    expect(boulder.styles.map((style) => style.style)).toEqual(["boulder"]);
+    expect(merged.total).toBe(1);
   });
 
   it("provides ordered bins for every non-danger primary scale", () => {
