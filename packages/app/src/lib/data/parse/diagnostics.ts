@@ -13,7 +13,7 @@ import {
   scaleIdToTag,
 } from "@bloknote/osm-climbing";
 import { findDuplicatedRoutePartNames, isRoutePartOf } from "./route-parts.js";
-import { getLocalizedName } from "./localized-name.js";
+import { getName } from "./data.js";
 import { getParentSlug } from "#lib/helpers/slug.js";
 import { getDefaultGradingScales } from "./region-grading.js";
 import { getScale, type ScaleId } from "@bloknote/holy-grade";
@@ -422,7 +422,7 @@ export function collectSubtreeDiagnostics(
   // appears in the tree more than once, under different parents
   const parentName = (parentSlug: string): string => {
     const feature = getReactiveNode(parentSlug)?.feature ?? merged.get(parentSlug);
-    return (feature ? getLocalizedName(feature) : undefined) || (parentSlug.split("/").pop() ?? parentSlug);
+    return (feature ? getName(feature) : undefined) || (parentSlug.split("/").pop() ?? parentSlug);
   };
   const effectiveFeature = (entrySlug: string): OsmFeature => {
     const reactiveFeature = getReactiveNode(entrySlug)?.feature;

@@ -51,33 +51,36 @@
 
   async function checkForUpdates() {
     checking = true;
-    appUpdate = false;
-    dataUpdate = undefined;
     try {
-      // The service worker checks for a newer deployment of the app itself
-      appUpdate = await updated.check();
-    } catch {
-      // Offline or the browser denied the check: treated as "no update" below
-    }
-    // The climbing dataset is versioned separately from the app
-    try {
-      if (navigator.onLine) {
-        if (localDb.status === "unknown" && localDb.hasMarker) await localDb.init();
-        if (localDb.ready && localDb.persistent) {
-          const response = await fetch(apiUrl("", "data-version.json"), { cache: "no-store" });
-          if (response.ok) {
-            const data = (await response.json()) as { version?: number; bytes?: number };
-            if (data.version && String(data.version) !== localDb.dataVersion) {
-              dataUpdate = { version: String(data.version), bytes: data.bytes };
+      appUpdate = false;
+      dataUpdate = undefined;
+      try {
+        // The service worker checks for a newer deployment of the app itself
+        appUpdate = await updated.check();
+      } catch {
+        // Offline or the browser denied the check: treated as "no update" below
+      }
+      // The climbing dataset is versioned separately from the app
+      try {
+        if (navigator.onLine) {
+          if (localDb.status === "unknown" && localDb.hasMarker) await localDb.init();
+          if (localDb.ready && localDb.persistent) {
+            const response = await fetch(apiUrl("", "data-version.json"), { cache: "no-store" });
+            if (response.ok) {
+              const data = (await response.json()) as { version?: number; bytes?: number };
+              if (data.version && String(data.version) !== localDb.dataVersion) {
+                dataUpdate = { version: String(data.version), bytes: data.bytes };
+              }
             }
           }
         }
+      } catch {
+        // Network error: no data update detected
       }
-    } catch {
-      // Network error: no data update detected
+      checkedLabel = new Date().toLocaleTimeString();
+    } finally {
+      checking = false;
     }
-    checkedLabel = new Date().toLocaleTimeString();
-    checking = false;
   }
 
   async function updateData() {
