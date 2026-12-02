@@ -22,7 +22,18 @@ import {
   wi,
   mixed,
   dryTooling,
+  aid,
+  cleanAid,
 } from "./index";
+
+describe("Aid grades", () => {
+  it("supports clean aid grades and aligns them with traditional aid", () => {
+    expect(cleanAid.normalize("C1+")).toBe("C1+");
+    expect(cleanAid.normalize("C1/2")).toBe("C1/C2");
+    expect(convertGrade("C2", cleanAid, aid)).toBe("A2");
+    expect(convertGrade("A3+", aid, cleanAid)).toBe("C3+");
+  });
+});
 
 describe("Ice grades with +/- suffixes (issue #297)", () => {
   it("keeps suffixed ice grades as first-class grades", () => {

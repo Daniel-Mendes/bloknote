@@ -209,23 +209,18 @@ msgstr "Grade Comparison"
 msgid "Redirecting to <0>Route Grade Comparison</0> ..."
 msgstr "Redirecting to <0>Route Grade Comparison</0> ..."
 
-#: src/routes/grade-comparison/GradeComparisonChart.svelte
-msgid "Download edited mapping(s)"
-msgstr "Download edited mapping(s)"
+#~ msgid "Download edited mapping(s)"
+#~ msgstr "Download edited mapping(s)"
 
-#: src/routes/grade-comparison/GradeComparisonChart.svelte
-msgid "Reset drag edits"
-msgstr "Reset drag edits"
+#~ msgid "Reset drag edits"
+#~ msgstr "Reset drag edits"
 
-#: src/routes/grade-comparison/GradeComparisonChart.svelte
-#: src/routes/grade-comparison/GradeComparisonChart.svelte
 #: src/routes/settings/+page.svelte
 msgid "Scale"
 msgstr "Scale"
 
-#: src/routes/grade-comparison/GradeComparisonChart.svelte
-msgid "Reference"
-msgstr "Reference"
+#~ msgid "Reference"
+#~ msgstr "Reference"
 
 #: src/routes/explore/+page.svelte
 #: src/routes/settings/+layout.svelte
@@ -2852,8 +2847,9 @@ msgstr "Bloknote defines open AT Protocol Lexicon schemas under <0/> so personal
 #~ msgid "'Amran Governorate"
 #~ msgstr "'Amran Governorate"
 
-#~ msgid "Huesler"
-#~ msgstr "Huesler"
+#: src/routes/grade-comparison/GradeComparisonChart.svelte
+msgid "Huesler"
+msgstr "Huesler"
 
 #~ msgid "Hueco"
 #~ msgstr "Hueco"
@@ -4335,3 +4331,52 @@ msgstr "bolts"
 #: src/routes/world/[...slug]/overview-card.svelte
 msgid "First ascensionist"
 msgstr "First ascensionist"
+
+#: src/routes/grade-comparison/GradeComparisonChart.svelte
+msgid "Grade comparison table"
+msgstr "Grade comparison table"
+
+#: src/routes/grade-comparison/GradeComparisonChart.svelte
+msgid "Level"
+msgstr "Level"
+
+#: src/routes/grade-comparison/GradeComparisonChart.svelte
+msgid "Equivalent grades"
+msgstr "Equivalent grades"
+
+#: src/routes/grade-comparison/GradeComparisonChart.svelte
+msgid "Select any grade row to compare it across these scales."
+msgstr "Select any grade row to compare it across these scales."
+
+#: src/routes/grade-comparison/GradeComparisonChart.svelte
+msgid "Click a grade to see its equivalents across all displayed scales."
+msgstr "Click a grade to see its equivalents across all displayed scales."
+
+#: src/routes/grade-comparison/GradeComparisonChart.svelte
+#: src/routes/grade-comparison/GradeComparisonChart.svelte
+msgid "About these scales"
+msgstr "About these scales"
+
+#: src/routes/grade-comparison/GradeComparisonChart.svelte
+msgid "Range"
+msgstr "Range"
+
+#: src/routes/grade-comparison/GradeComparisonChart.svelte
+msgid "Used in"
+msgstr "Used in"
+
+#: src/routes/grade-comparison/GradeComparisonChart.svelte
+msgid "OSM tag"
+msgstr "OSM tag"
+
+#: src/routes/grade-comparison/GradeComparisonChart.svelte
+msgid "Counting…"
+msgstr "Counting…"
+
+#: src/routes/grade-comparison/GradeComparisonChart.svelte
+msgid "Download all data to see"
+msgstr "Download all data to see"
+
+#: src/routes/grade-comparison/GradeComparisonChart.svelte
+msgid "In downloaded OSM data"
+msgstr "In downloaded OSM data"

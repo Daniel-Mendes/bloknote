@@ -100,6 +100,7 @@ export type GradeScaleId =
   | "Mixed"
   | "DryTooling"
   | "Aid"
+  | "CleanAid"
   | "UKAdj"
   | "YDSDanger"
   | "Huesler"

@@ -44,14 +44,14 @@
   ];
 </script>
 
-<div class="flex flex-col items-center justify-center gap-4 p-8 max-w-3xl mx-auto">
+<div class="mx-auto flex w-full max-w-6xl flex-col items-center justify-center gap-4 p-4 sm:p-8">
   <h1 class="prose dark:prose-invert">Grade Comparison</h1>
-  <nav class="rounded-lg p-[3px] bg-muted inline-flex w-fit items-center justify-center text-muted-foreground">
+  <nav class="inline-flex max-w-full items-center overflow-x-auto rounded-lg bg-muted p-[3px] text-muted-foreground">
     {#each links as link}
       {@const isActive = page.url.pathname.includes(`/grade-comparison/${link.id}`)}
       <a
         href={link.href}
-        class="gap-1.5 rounded-md border border-transparent px-3 py-1.5 text-sm font-medium transition-all {isActive
+        class="shrink-0 gap-1.5 rounded-md border border-transparent px-3 py-1.5 text-sm font-medium transition-all {isActive
           ? 'bg-background text-foreground shadow-sm dark:bg-input/30'
           : 'text-foreground/60 hover:text-foreground dark:text-muted-foreground dark:hover:text-foreground'}"
       >

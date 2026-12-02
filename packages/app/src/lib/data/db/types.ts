@@ -86,6 +86,7 @@ export type DbRequest =
   | { id: number; type: "getSubtreeElements"; slug: string; limit?: number }
   | { id: number; type: "getDiagnosticsStatus"; slug: string }
   | { id: number; type: "getSubtreeStats"; slug: string }
+  | { id: number; type: "getGradeUsage" }
   | { id: number; type: "getElements"; slugs: string[] }
   | { id: number; type: "getOnlyFilterMatch"; filters: SearchFilters }
   /** Looks elements up by OSM references like `way-123456` */
@@ -141,6 +142,7 @@ export type DbResponse =
       type: "subtreeStats";
       data: { stats: SectorStats; children: Record<string, SectorStats> };
     }
+  | { id: number; type: "gradeUsage"; data: Record<string, number> }
   | { id: number; type: "elements"; data: Record<string, DataJSON> }
   | { id: number; type: "onlyFilterMatch"; data: { slug: string; feature: DataJSON } | undefined }
   | { id: number; type: "osmRefs"; data: Record<string, OsmRefEntry> }

@@ -209,23 +209,18 @@ msgstr "Comparación de grados"
 msgid "Redirecting to <0>Route Grade Comparison</0> ..."
 msgstr "Redirigiendo a la <0>comparación de grados de vías</0> ..."
 
-#: src/routes/grade-comparison/GradeComparisonChart.svelte
-msgid "Download edited mapping(s)"
-msgstr "Descargar mapeos editados"
+#~ msgid "Download edited mapping(s)"
+#~ msgstr "Descargar mapeos editados"
 
-#: src/routes/grade-comparison/GradeComparisonChart.svelte
-msgid "Reset drag edits"
-msgstr "Restablecer ediciones de arrastre"
+#~ msgid "Reset drag edits"
+#~ msgstr "Restablecer ediciones de arrastre"
 
-#: src/routes/grade-comparison/GradeComparisonChart.svelte
-#: src/routes/grade-comparison/GradeComparisonChart.svelte
 #: src/routes/settings/+page.svelte
 msgid "Scale"
 msgstr "Escala"
 
-#: src/routes/grade-comparison/GradeComparisonChart.svelte
-msgid "Reference"
-msgstr "Referencia"
+#~ msgid "Reference"
+#~ msgstr "Referencia"
 
 #: src/routes/explore/+page.svelte
 #: src/routes/settings/+layout.svelte
@@ -2855,8 +2850,9 @@ msgstr ""
 #~ msgid "'Amran Governorate"
 #~ msgstr ""
 
-#~ msgid "Huesler"
-#~ msgstr ""
+#: src/routes/grade-comparison/GradeComparisonChart.svelte
+msgid "Huesler"
+msgstr ""
 
 #~ msgid "Hueco"
 #~ msgstr ""
@@ -4339,4 +4335,53 @@ msgstr ""
 #: src/routes/world/[...slug]/overview-card.svelte
 #: src/routes/world/[...slug]/overview-card.svelte
 msgid "First ascensionist"
+msgstr ""
+
+#: src/routes/grade-comparison/GradeComparisonChart.svelte
+msgid "Grade comparison table"
+msgstr ""
+
+#: src/routes/grade-comparison/GradeComparisonChart.svelte
+msgid "Level"
+msgstr ""
+
+#: src/routes/grade-comparison/GradeComparisonChart.svelte
+msgid "Equivalent grades"
+msgstr ""
+
+#: src/routes/grade-comparison/GradeComparisonChart.svelte
+msgid "Select any grade row to compare it across these scales."
+msgstr ""
+
+#: src/routes/grade-comparison/GradeComparisonChart.svelte
+msgid "Click a grade to see its equivalents across all displayed scales."
+msgstr ""
+
+#: src/routes/grade-comparison/GradeComparisonChart.svelte
+#: src/routes/grade-comparison/GradeComparisonChart.svelte
+msgid "About these scales"
+msgstr ""
+
+#: src/routes/grade-comparison/GradeComparisonChart.svelte
+msgid "Range"
+msgstr ""
+
+#: src/routes/grade-comparison/GradeComparisonChart.svelte
+msgid "Used in"
+msgstr ""
+
+#: src/routes/grade-comparison/GradeComparisonChart.svelte
+msgid "OSM tag"
+msgstr ""
+
+#: src/routes/grade-comparison/GradeComparisonChart.svelte
+msgid "Counting…"
+msgstr ""
+
+#: src/routes/grade-comparison/GradeComparisonChart.svelte
+msgid "Download all data to see"
+msgstr ""
+
+#: src/routes/grade-comparison/GradeComparisonChart.svelte
+msgid "In downloaded OSM data"
 msgstr ""

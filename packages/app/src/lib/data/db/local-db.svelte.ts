@@ -46,6 +46,7 @@ class LocalDb {
   /** Whether loaded/total currently refers to the download or to the parsing/insertion */
   phase = $state<"download" | "parsing">("download");
   #subtreeStats = new Map<string, { stats: SectorStats; children: Record<string, SectorStats> }>();
+  #gradeUsage: Record<string, number> | undefined;
 
   private transport?: DbTransport;
   private nextId = 0;
@@ -171,6 +172,7 @@ class LocalDb {
       );
       localStorage.setItem(MARKER_KEY, version ?? "unknown");
       this.#subtreeStats.clear();
+      this.#gradeUsage = undefined;
       this.status = "ready";
     } catch (err) {
       console.error("Failed to build the local database:", err);
@@ -196,6 +198,7 @@ class LocalDb {
       await this.send({ type: "build", version: dataVersion, url: apiUrl("", "download.json"), bytes }, "status");
       localStorage.setItem(MARKER_KEY, dataVersion);
       this.#subtreeStats.clear();
+      this.#gradeUsage = undefined;
       this.upstreamChanged = false;
       this.status = "ready";
     } catch (err) {
@@ -233,6 +236,12 @@ class LocalDb {
       this.#subtreeStats.set(childSlug, { stats, children: {} });
     }
     return data;
+  }
+
+  async getGradeUsage(): Promise<Record<string, number>> {
+    if (!this.ready) return {};
+    this.#gradeUsage ??= (await this.send({ type: "getGradeUsage" }, "gradeUsage")).data;
+    return this.#gradeUsage;
   }
 
   cachedSubtreeStats(slug: string): { stats: SectorStats; children: Record<string, SectorStats> } | undefined {
@@ -318,6 +327,7 @@ class LocalDb {
     if (!(await this.#whenReady())) return;
     await this.send({ type: "upsertElement", slug, feature }, "elementUpserted");
     this.#invalidateSubtreeStats(slug);
+    this.#gradeUsage = undefined;
   }
 
   /** Removes an OSM element from the local working copy (the worker invalidates its stats ancestors). */
@@ -326,6 +336,7 @@ class LocalDb {
     if (!(await this.#whenReady())) return;
     await this.send({ type: "deleteElement", slug }, "elementDeleted");
     this.#invalidateSubtreeStats(slug);
+    this.#gradeUsage = undefined;
   }
 
   /** Waits shortly for the database to become ready (downloads can take a while) */

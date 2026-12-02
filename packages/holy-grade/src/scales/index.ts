@@ -14,6 +14,7 @@ export { wi } from "./other/wi";
 export { mixed } from "./other/mixed";
 export { dryTooling } from "./other/dry-tooling";
 export { aid } from "./other/aid";
+export { cleanAid } from "./other/clean-aid";
 export { husler } from "./via-ferrata/husler";
 export { schall } from "./via-ferrata/schall";
 export { sac } from "./via-ferrata/sac";
@@ -45,6 +46,7 @@ import { wi } from "./other/wi";
 import { mixed } from "./other/mixed";
 import { dryTooling } from "./other/dry-tooling";
 import { aid } from "./other/aid";
+import { cleanAid } from "./other/clean-aid";
 import { husler } from "./via-ferrata/husler";
 import { schall } from "./via-ferrata/schall";
 import { sac } from "./via-ferrata/sac";
@@ -64,6 +66,7 @@ export const allScales: Scale[] = [
   mixed,
   dryTooling,
   aid,
+  cleanAid,
   ukAdj,
   ydsDanger,
   husler,

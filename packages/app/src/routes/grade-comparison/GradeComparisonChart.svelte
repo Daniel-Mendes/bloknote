@@ -1,161 +1,160 @@
 <script lang="ts" generics="T extends ScaleId">
   import type { Scale, ScaleId } from "@bloknote/holy-grade";
   import { getGradeFromReference } from "@bloknote/holy-grade";
-  import { Chart, Layer, Axis, Point, AnnotationLine } from "layerchart/svg";
-  import { scaleLinear, scalePoint } from "d3-scale";
   import { mode } from "#lib/data/mode.svelte.js";
   import { getColorFromGrade } from "#lib/data/network/grade.js";
+  import { localDb } from "#lib/data/db/local-db.svelte.js";
 
   let { scales }: { scales: Scale<T>[] } = $props();
+  let selectedReference = $state<number>();
+  let usage = $state<Record<string, number>>();
 
-  // Only available in dev — dragging edits nothing persistent, it's just a way to preview a
-  // new arrangement before copying the generated text back into the scale's own file.
-  const editable = import.meta.env.DEV;
-
-  function overrideKey(scaleId: T, grade: string): string {
-    return `${scaleId}::${grade}`;
-  }
-
-  // Rank overrides from dragging, keyed by overrideKey(). Empty until the person drags a
-  // point; the original scale files (and their gradeMapping) are never mutated.
-  let overrides: Record<string, number> = $state({});
-  let draggingKey: string | undefined = $state();
-
-  // Transform the nested objects into a flat "tidy" array of data points
-  const data = $derived(
-    scales.flatMap((scale) =>
-      [...scale.gradeMapping.entries()].map(([grade, rank]) => {
-        const key = overrideKey(scale.id, grade);
-        const reference = overrides[key] ?? rank;
-        return {
-          key,
-          id: scale.id,
-          reference,
-          grade,
-        };
-      }),
-    ),
+  const references = $derived(
+    [...new Set(scales.flatMap((scale) => [...scale.gradeMapping.values()]))].sort((a, b) => a - b),
   );
+  const rows = $derived(
+    references.map((reference) => ({
+      reference,
+      grades: Object.fromEntries(
+        scales.map((scale) => [scale.id, getGradeFromReference(reference, scale) ?? ""]),
+      ) as Record<T, string>,
+    })),
+  );
+  const selected = $derived(rows.find((row) => row.reference === selectedReference));
 
-  let selectedReference: number | undefined = $state();
-  const selectedData: Record<T, string | undefined> = $derived.by(() => {
-    const res = {} as Record<T, string | undefined>;
-    for (const scale of scales) {
-      res[scale.id] = selectedReference !== undefined ? getGradeFromReference(selectedReference, scale) : undefined;
-    }
-    return res;
+  $effect(() => {
+    if (!localDb.ready) return;
+    let cancelled = false;
+    localDb
+      .getGradeUsage()
+      .then((next) => {
+        if (!cancelled) usage = next;
+      })
+      .catch((error: unknown) => console.error("Failed to count grade tags:", error));
+    return () => {
+      cancelled = true;
+    };
   });
-  const padding = { top: 30, right: 20, bottom: 30, left: 40 };
 
-  // The chart's height needs to scale with how many distinct grades the densest scale in
-  // view has — not with how many scales there are. A single Aid scale with 11 grades needs
-  // far less vertical room than 9 route scales where the densest (UIAA) has ~80. 45px per
-  // grade in the densest scale keeps that scale's labels legible; floor/ceiling just keep
-  // very small or very large groups sane.
-  const height = $derived(Math.min(4000, Math.max(350, Math.max(...scales.map((s) => s.gradeMapping.size)) * 45)));
-
-  function resetOverrides() {
-    overrides = {};
+  function osmTag(scale: Scale<T>): string | undefined {
+    if (scale.id === "SAC") return "sac_scale";
+    if (scale.id === "Huesler") return "via_ferrata_scale";
+    return scale.osmTagName ? `climbing:grade:${scale.osmTagName}` : undefined;
   }
 
-  // Generates the exact `new Map([...])` text to paste back into a scale's own file,
-  // reflecting any dragged edits.
-  function generateMappingText(scale: Scale<T>): string {
-    const lines = [...scale.gradeMapping.entries()].map(([grade, rank]) => {
-      const key = overrideKey(scale.id, grade);
-      const value = overrides[key] ?? rank;
-      return `  [${JSON.stringify(grade)}, ${value}],`;
-    });
-    return `const gradeMapping: Scale["gradeMapping"] = new Map([\n${lines.join("\n")}\n]);`;
-  }
-
-  function downloadEditedMappings() {
-    const text = scales.map((scale) => `// ${scale.id}\n${generateMappingText(scale)}`).join("\n\n");
-    const blob = new Blob([text], { type: "text/plain" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "grade-mapping-edits.ts";
-    a.click();
-    URL.revokeObjectURL(url);
+  function choose(reference: number) {
+    selectedReference = selectedReference === reference ? undefined : reference;
   }
 </script>
 
-{#if editable}
-  <div class="flex gap-2 mb-2">
-    <button type="button" class="text-sm underline" onclick={downloadEditedMappings}>
-      Download edited mapping(s)
-    </button>
-    <button type="button" class="text-sm underline" onclick={resetOverrides}>Reset drag edits</button>
-  </div>
-{/if}
+{#snippet gradeCell(row: (typeof rows)[number], scale: Scale<T>)}
+  {@const grade = row.grades[scale.id]}
+  <button
+    type="button"
+    class="flex min-h-9 w-full items-center justify-center gap-1.5 px-2 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+    aria-pressed={selectedReference === row.reference}
+    onclick={() => choose(row.reference)}
+  >
+    <span
+      class="size-2 shrink-0 rounded-full"
+      style:background-color={getColorFromGrade(grade, scale.id, mode.current === "dark")}
+    ></span>
+    <span>{grade}</span>
+  </button>
+{/snippet}
 
-<Chart {data} {height} valueAxis="y" x="id" y="reference" {padding} xScale={scalePoint().padding(0.5)} yReverse>
-  {#snippet children({ context })}
-    {const referenceFromEvent = $derived((e: PointerEvent | MouseEvent) => {
-      // Deliberately not e.offsetY: once a drag captures the pointer on a circle (see
-      // onpointerdown below), offsetY becomes relative to that circle instead of the
-      // background, which would silently throw off the position math mid-drag.
-      // currentTarget (the Layer, since that's what this listener is bound to) isn't
-      // affected by capture, only hit-testing/target is — so its rect is stable.
-      const rect = (e.currentTarget as Element).getBoundingClientRect();
-      const yPosition = e.clientY - rect.top;
-      const value = context.yScale.invert?.(yPosition - padding.top);
-      return value === undefined ? undefined : Math.round(value);
-    })}
-    <Layer
-      onpointermove={(e) => {
-        const ref = referenceFromEvent(e);
-        if (editable && draggingKey !== undefined && ref !== undefined) {
-          overrides = { ...overrides, [draggingKey]: ref };
-        } else {
-          selectedReference = ref;
-        }
-      }}
-      onpointerleave={() => (selectedReference = undefined)}
-      onclick={(e) => (selectedReference = referenceFromEvent(e))}
-    >
-      {#if selectedReference !== undefined}
-        <AnnotationLine y={selectedReference} opacity={0.5} />
-      {/if}
-      <Axis placement="top" rule label="Scale" />
-      <Axis placement="bottom" rule label="Scale" />
-      <Axis placement="left" grid rule label="Reference" />
-      {#each data as d (d.key)}
-        <Point {d}>
-          {#snippet children({ x, y })}
-            {const selected = $derived(selectedData[d.id] === d.grade)}
-            {const dragging = $derived(draggingKey === d.key)}
-            <!-- svelte-ignore a11y_no_static_element_interactions This is only in dev. -->
-            <circle
-              cx={x}
-              cy={y}
-              r={dragging ? 13 : 10}
-              fill={selected || dragging ? "var(--primary)" : getColorFromGrade(d.grade, d.id, mode.current === "dark")}
-              stroke-width={2}
-              class="stroke-primary-foreground"
-              style={editable ? "cursor: grab" : undefined}
-              onpointerdown={editable
-                ? (e) => {
-                    draggingKey = d.key;
-                    e.currentTarget.setPointerCapture(e.pointerId);
-                  }
-                : undefined}
-              onpointerup={editable ? () => (draggingKey = undefined) : undefined}
-            />
-            <text
-              x={x + 12}
-              {y}
-              alignment-baseline="central"
-              paint-order="stroke fill"
-              text-anchor="left"
-              class="text-s fill-foreground stroke-background stroke-2"
-            >
-              {d.grade}
-            </text>
-          {/snippet}
-        </Point>
+<div class="flex min-w-0 flex-col gap-5">
+  <div
+    class="max-h-[70vh] max-w-full overflow-auto rounded-md border"
+    aria-label="Grade comparison table"
+  >
+    <table class="w-full border-collapse text-sm" style:min-width={`${scales.length * 108 + 70}px`}>
+      <thead class="sticky top-0 z-10 bg-muted/95 backdrop-blur">
+        <tr>
+          <th class="sticky left-0 z-20 border-b border-r bg-muted px-2 py-2 text-xs font-medium text-muted-foreground">
+            Level
+          </th>
+          {#each scales as scale (scale.id)}
+            <th scope="col" class="min-w-24 border-b px-2 py-2 font-semibold">
+              <span>{scale.flags} {scale.name}</span>
+              <span class="mt-0.5 block text-[10px] font-normal text-muted-foreground">{scale.usedIn}</span>
+            </th>
+          {/each}
+        </tr>
+      </thead>
+      <tbody>
+        {#each rows as row (row.reference)}
+          <tr class={selectedReference === row.reference ? "bg-primary/8" : "odd:bg-muted/20"}>
+            <th scope="row" class="sticky left-0 z-[1] border-r bg-background/95 px-2 py-1 text-xs text-muted-foreground">
+              {row.reference}
+            </th>
+            {#each scales as scale (scale.id)}
+              <td class="border-b border-l">
+                {@render gradeCell(row, scale)}
+              </td>
+            {/each}
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+  </div>
+
+  {#if selected}
+    <section class="rounded-md border p-4" aria-live="polite">
+      <p class="text-xs font-semibold uppercase text-muted-foreground">Equivalent grades</p>
+      <p class="mt-1 text-sm text-muted-foreground">Select any grade row to compare it across these scales.</p>
+      <div class="mt-3 grid gap-2 sm:grid-cols-2">
+        {#each scales as scale (scale.id)}
+          <div class="flex items-center justify-between gap-3 rounded bg-muted/40 px-3 py-2">
+            <span class="text-xs text-muted-foreground">{scale.name}</span>
+            <span class="font-semibold">{selected.grades[scale.id]}</span>
+          </div>
+        {/each}
+      </div>
+    </section>
+  {:else}
+    <p class="text-xs text-muted-foreground">
+      Click a grade to see its equivalents across all displayed scales.
+    </p>
+  {/if}
+
+  <section class="flex flex-col gap-3" aria-label="About these scales">
+    <h2 class="text-lg font-semibold">About these scales</h2>
+    <div class="grid gap-3 sm:grid-cols-2">
+      {#each scales as scale (scale.id)}
+        <article class="rounded-md border p-4">
+          <h3 class="font-semibold">{scale.flags} {scale.name}</h3>
+          <p class="mt-1 text-sm text-muted-foreground">{scale.description}</p>
+          <dl class="mt-3 grid gap-1 text-xs">
+            <div class="flex justify-between gap-3">
+              <dt class="text-muted-foreground">Range</dt>
+              <dd class="text-right">{[...scale.gradeMapping.keys()][0]}–{[...scale.gradeMapping.keys()].at(-1)}</dd>
+            </div>
+            {#if scale.usedIn}
+              <div class="flex justify-between gap-3">
+                <dt class="text-muted-foreground">Used in</dt>
+                <dd class="text-right">{scale.usedIn}</dd>
+              </div>
+            {/if}
+            {#if osmTag(scale)}
+              <div class="flex justify-between gap-3">
+                <dt class="text-muted-foreground">OSM tag</dt>
+                <dd class="break-all text-right"><code>{osmTag(scale)}</code></dd>
+              </div>
+            {/if}
+            <div class="flex justify-between gap-3">
+              <dt class="text-muted-foreground">In downloaded OSM data</dt>
+              <dd class="text-right">
+                {usage
+                  ? (usage[scale.id] ?? 0).toLocaleString()
+                  : localDb.ready
+                    ? "Counting…"
+                    : "Download all data to see"}
+              </dd>
+            </div>
+          </dl>
+        </article>
       {/each}
-    </Layer>
-  {/snippet}
-</Chart>
+    </div>
+  </section>
+</div>

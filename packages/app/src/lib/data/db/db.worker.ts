@@ -8,6 +8,7 @@ import {
   getCoordinates,
   getGrade,
   getGradeReference,
+  gradeTags,
   mergeSectorStats,
   type SectorStats,
 } from "@bloknote/osm-climbing";
@@ -650,6 +651,25 @@ async function handle(req: DbRequest): Promise<DbResponse> {
     }
     case "getSubtreeStats":
       return { id: req.id, type: "subtreeStats", data: await computeSubtreeStats(db, req.slug) };
+    case "getGradeUsage": {
+      const paths = gradeTags.map(([key]) => `$.tags.${JSON.stringify(key)}`);
+      const expressions = paths.map(() => "SUM(CASE WHEN json_extract(data, ?) IS NOT NULL THEN 1 ELSE 0 END)");
+      const row = db.selectArrays(`SELECT ${expressions.join(", ")} FROM elements`, paths)[0] ?? [];
+      const usage: Record<string, number> = {};
+      for (const [, scale] of gradeTags) {
+        if (!(scale in usage)) usage[scale] = 0;
+      }
+      gradeTags.forEach(([, scale], index) => {
+        usage[scale] = (usage[scale] ?? 0) + Number(row[index] ?? 0);
+      });
+      const aidPath = `$.tags.${JSON.stringify(gradeTags.find(([, scale]) => scale === "Aid")![0])}`;
+      const cleanAid = Number(
+        db.selectValue("SELECT COUNT(*) FROM elements WHERE upper(json_extract(data, ?)) GLOB 'C*'", [aidPath]) ?? 0,
+      );
+      usage.CleanAid = cleanAid;
+      usage.Aid = Math.max(0, (usage.Aid ?? 0) - cleanAid);
+      return { id: req.id, type: "gradeUsage", data: usage };
+    }
     case "getElements": {
       const data: Record<string, DataJSON> = {};
       for (let i = 0; i < req.slugs.length; i += 500) {

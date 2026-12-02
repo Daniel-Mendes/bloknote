@@ -293,6 +293,7 @@ const BIN_ANCHORS: Record<ScaleId, [label: string, upperGrade: string | undefine
   Mixed: [["≤M2", "M2+"], ["M3", "M3+"], ["M4", "M4+"], ["M5", "M5+"], ["M6", "M6+"], ["≥M7", undefined]],
   DryTooling: [["≤D2", "D2+"], ["D3", "D3+"], ["D4", "D4+"], ["D5", "D5+"], ["D6", "D6+"], ["≥D7", undefined]],
   Aid: [["A0", "A0"], ["A1", "A1"], ["A2", "A2"], ["A3", "A3"], ["A4", "A4"], ["≥A5", undefined]],
+  CleanAid: [["C0", "C0"], ["C1", "C1"], ["C2", "C2"], ["≥C3", undefined]],
   Huesler: [["K1", "K1"], ["K2", "K2"], ["K3", "K3"], ["K4", "K4"], ["K5", "K5"], ["≥K6", undefined]],
   Schall: [["F", "F"], ["PD", "PD"], ["AD", "AD"], ["D", "D"], ["TD", "TD"], ["≥ED", undefined]],
   SAC: [["T1", "T1"], ["T2", "T2"], ["T3", "T3"], ["T4", "T4"], ["T5", "T5"], ["≥T6", undefined]],

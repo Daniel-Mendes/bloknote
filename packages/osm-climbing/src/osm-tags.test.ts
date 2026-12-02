@@ -262,7 +262,7 @@ describe("deprecated tags in processedTags / getTagRule", () => {
   it("offers grading scales matching the climbing style", () => {
     expect(getRelatedGradeScales({ "climbing:boulder": "yes" }).map((s) => s.id)).toEqual(["FB", "Hueco"]);
     expect(getRelatedGradeScales({ "climbing:ice": "yes" }).map((s) => s.id)).toEqual(["WI", "Mixed", "DryTooling"]);
-    expect(getRelatedGradeScales({ "climbing:aid": "yes" }).map((s) => s.id)).toEqual(["Aid"]);
+    expect(getRelatedGradeScales({ "climbing:aid": "yes" }).map((s) => s.id)).toEqual(["Aid", "CleanAid"]);
     expect(getRelatedGradeScales({ "climbing:sport": "yes" }).map((s) => s.id)).toContain("French");
     expect(getRelatedGradeScales({ "climbing:sport": "yes" }).map((s) => s.id)).not.toContain("FB");
   });
