@@ -3983,3 +3983,8 @@ msgstr ""
 #: src/lib/components/pending-sync-badge.svelte
 msgid "<0/> Pending sync"
 msgstr ""
+
+#. 0: featureName
+#: src/lib/components/diagnostics-panel.svelte
+msgid "Open diagnostics for {0}"
+msgstr ""

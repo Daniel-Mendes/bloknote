@@ -269,17 +269,20 @@
     <div class="flex flex-col gap-3">
       {#each filteredEntries as entry (entry.slug)}
         {@const featureName = getLocalizedName(entry.feature) || "Unnamed"}
+        {@const diagnosticsHref = featureHref(entry.slug, entry.feature, "diagnostics")}
         {@const typeLabel =
           featureToType(entry.feature) === "area"
             ? getAreaKindLabel(entry.feature)
             : (featureToType(entry.feature) ?? entry.feature.type)}
-        <div class="rounded-md border p-3 flex flex-col gap-2">
+        <div class="relative rounded-md border p-3 flex flex-col gap-2">
+          <a
+            href={diagnosticsHref}
+            class="absolute inset-0 z-10 rounded-md"
+            aria-label={`Open diagnostics for ${featureName}`}
+          ></a>
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap items-center gap-2 text-sm">
-              <a
-                href={featureHref(entry.slug, entry.feature, "diagnostics")}
-                class="font-medium underline underline-offset-2"
-              >
+              <a href={diagnosticsHref} class="relative z-20 font-medium underline underline-offset-2">
                 {featureName}
               </a>
               <span class="rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground capitalize"
@@ -291,7 +294,7 @@
             </div>
             <a
               href={featureHref(entry.slug, entry.feature, "osm")}
-              class="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+              class="relative z-20 text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
             >
               Edit OSM tags
             </a>
@@ -316,7 +319,7 @@
                 </div>
                 <p class="text-xs text-muted-foreground">{diag.description}</p>
                 {#if appState.osmUser.loggedIn && diag.resolver}
-                  <div class="pt-1">
+                  <div class="relative z-20 pt-1">
                     {#if diag.resolver === "climbing-style"}
                       <ClimbingStyles
                         feature={entry.feature}
@@ -334,7 +337,7 @@
                     {/if}
                   </div>
                 {:else if appState.osmUser.loggedIn && diag.fixes && diag.fixes.length > 0}
-                  <div class="flex flex-wrap gap-1.5 pt-1">
+                  <div class="relative z-20 flex flex-wrap gap-1.5 pt-1">
                     {#each diag.fixes as fix (fix.label)}
                       <Button
                         size="xs"
