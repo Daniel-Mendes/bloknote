@@ -146,6 +146,14 @@
         <a class="text-primary hover:underline" href={`${REPOSITORY}/issues`} target="_blank" rel="noopener noreferrer">
           Report an issue
         </a>
+        <a
+          class="text-primary hover:underline"
+          href="https://colibri.social/invite/did:plc:gieqphtc3brfdecvpzur7leb/zNKqSs7D9C"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Join the chat
+        </a>
       </div>
       <Dialog.Close>
         {#snippet child({ props })}

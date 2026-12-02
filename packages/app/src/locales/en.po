@@ -4026,3 +4026,11 @@ msgstr "The closest crag or sector is selected automatically. Use the breadcrumb
 #: src/routes/settings/+page.svelte
 msgid "Submit an issue"
 msgstr "Submit an issue"
+
+#: src/routes/settings/about-dialog.svelte
+msgid "Join the chat"
+msgstr "Join the chat"
+
+#: src/routes/docs/+page.svelte
+msgid "<0>Join the Bloknote chat on Colibri</0> to ask questions, share feedback, or follow development."
+msgstr "<0>Join the Bloknote chat on Colibri</0> to ask questions, share feedback, or follow development."

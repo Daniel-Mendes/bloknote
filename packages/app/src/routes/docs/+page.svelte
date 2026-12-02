@@ -90,6 +90,16 @@
           Bloknote is a free climbing directory built entirely on open data. There is no proprietary central database:
           the climbing map itself, your photos, and your personal logbook are stored in open services that you control.
         </p>
+        <p>
+          <a
+            href="https://colibri.social/invite/did:plc:gieqphtc3brfdecvpzur7leb/zNKqSs7D9C"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Join the Bloknote chat on Colibri
+          </a>
+          to ask questions, share feedback, or follow development.
+        </p>
         <h2>Your data stays yours</h2>
         <ul>
           <li>
