@@ -10,6 +10,7 @@
   import MapLinks from "#lib/components/map-links.svelte";
   import HolyGrade from "#components/grade/holy-grade.svelte";
   import { getGrade } from "@bloknote/osm-climbing";
+  import { getLocalizedName } from "#lib/data/parse/localized-name.js";
 
   let {
     item = $bindable(),
@@ -76,7 +77,7 @@
         {@const grade = getGrade(tags)}
         <li class="flex flex-wrap items-center gap-2">
           <a href={resolve("/world/[...slug]", { slug: child.slug })} class="font-medium underline underline-offset-2">
-            {tags.name ?? "Unnamed"}
+            {getLocalizedName(child.feature) ?? "Unnamed"}
           </a>
           {#if tags.climbing}
             <span class="rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">{tags.climbing}</span>

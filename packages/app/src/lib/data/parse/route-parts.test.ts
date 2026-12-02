@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { DataJSON } from "@bloknote/climbing-data-gen";
-import { findDuplicatedRoutePartNames, findRoutePartPairs, routeCompanionsBySlug } from "./route-parts.js";
+import {
+  findDuplicatedRoutePartNames,
+  findRoutePartPairs,
+  getRoutePartLabel,
+  isRoutePartOf,
+  routeCompanionsBySlug,
+} from "./route-parts.js";
 
 function node(id: number, tags: Record<string, string>): DataJSON {
   return { type: "node", id, lat: 0, lon: 0, tags } as DataJSON;
@@ -52,5 +58,21 @@ describe("findDuplicatedRoutePartNames", () => {
       node(3, { climbing: "route_bottom", name: "Beta" }),
     ] as unknown as Parameters<typeof findDuplicatedRoutePartNames>[0];
     expect(findDuplicatedRoutePartNames(children)).toEqual(["Alpha"]);
+  });
+});
+
+describe("route endpoint roles", () => {
+  const bottom = node(1, { climbing: "route_bottom" });
+  const top = node(2, { climbing: "route_top" });
+  const route = node(3, { climbing: "route" });
+
+  it("labels unnamed endpoints", () => {
+    expect(getRoutePartLabel(bottom)).toBe("Bottom of route");
+    expect(getRoutePartLabel(top)).toBe("Top of route");
+  });
+
+  it("only treats endpoints under a route feature as route parts", () => {
+    expect(isRoutePartOf(bottom, route)).toBe(true);
+    expect(isRoutePartOf(bottom, node(4, { climbing: "area" }))).toBe(false);
   });
 });

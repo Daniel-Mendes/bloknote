@@ -12,7 +12,7 @@ import {
   parseClimbingLength,
   scaleIdToTag,
 } from "@bloknote/osm-climbing";
-import { findDuplicatedRoutePartNames } from "./route-parts.js";
+import { findDuplicatedRoutePartNames, isRoutePartOf } from "./route-parts.js";
 import { getLocalizedName } from "./localized-name.js";
 import { getParentSlug } from "#lib/helpers/slug.js";
 
@@ -59,9 +59,14 @@ export function getAreaKindLabel(feature: OsmFeature): string {
   return "Area";
 }
 
-export function getFeatureDiagnostics(feature: OsmFeature, children?: OsmFeature[]): TagDiagnostic[] {
+export function getFeatureDiagnostics(
+  feature: OsmFeature,
+  children?: OsmFeature[],
+  parent?: OsmFeature,
+): TagDiagnostic[] {
   const tags: Tags = feature.tags ?? {};
   const featureType = featureToTypeOSM(feature);
+  const routePartOfParent = isRoutePartOf(feature, parent);
   const diagnostics: TagDiagnostic[] = [];
 
   for (const [key, defaultValue] of REDUNDANT_DEFAULT_TAGS) {
@@ -126,7 +131,7 @@ export function getFeatureDiagnostics(feature: OsmFeature, children?: OsmFeature
 
   // highway=via_ferrata elements do not need sport=climbing, per
   // https://wiki.openstreetmap.org/wiki/Tag:highway%3Dvia_ferrata (issue #251)
-  if (featureType && tags.sport !== "climbing" && tags.highway !== "via_ferrata") {
+  if (!routePartOfParent && featureType && tags.sport !== "climbing" && tags.highway !== "via_ferrata") {
     diagnostics.push({
       id: "missing:sport",
       severity: "warning",
@@ -137,7 +142,7 @@ export function getFeatureDiagnostics(feature: OsmFeature, children?: OsmFeature
     });
   }
 
-  if (!nonEmpty(tags.name) && tags.playground !== "climbingwall") {
+  if (!routePartOfParent && !nonEmpty(tags.name) && tags.playground !== "climbingwall") {
     diagnostics.push({
       id: "missing:name",
       severity: "warning",
@@ -151,7 +156,7 @@ export function getFeatureDiagnostics(feature: OsmFeature, children?: OsmFeature
   const presentGradeKeys = GRADE_KEYS.filter((k) => nonEmpty(tags[k]));
   const primaryGradeKeys = presentGradeKeys.filter((k) => !SECONDARY_GRADE_KEYS.has(k));
 
-  if (featureType === "route" && classifyClimbStyle(tags) === "unknown") {
+  if (!routePartOfParent && featureType === "route" && classifyClimbStyle(tags) === "unknown") {
     diagnostics.push({
       id: "missing:climbing-style",
       severity: "warning",
@@ -201,7 +206,7 @@ export function getFeatureDiagnostics(feature: OsmFeature, children?: OsmFeature
   }
 
   const project = isProjectRoute(tags);
-  if (featureType === "route" && project && presentGradeKeys.length > 0) {
+  if (!routePartOfParent && featureType === "route" && project && presentGradeKeys.length > 0) {
     diagnostics.push({
       id: "conflict:project-grade",
       severity: "error",
@@ -210,7 +215,7 @@ export function getFeatureDiagnostics(feature: OsmFeature, children?: OsmFeature
       tags: presentGradeKeys,
       fixes: [{ label: "Remove grade", patch: { remove: presentGradeKeys } }],
     });
-  } else if (featureType === "route" && !project && presentGradeKeys.length === 0) {
+  } else if (!routePartOfParent && featureType === "route" && !project && presentGradeKeys.length === 0) {
     // A via ferrata graded only with the SAC hiking scale is not "missing" a grade (issue #234)
     if (!(isViaFerrata(tags) && nonEmpty(tags.sac_scale))) {
       diagnostics.push({
@@ -430,8 +435,10 @@ export function collectSubtreeDiagnostics(
   const list: DiagnosticEntry[] = [];
   for (const [entrySlug, feature] of merged) {
     const effective = effectiveFeature(entrySlug);
-    const diagnostics = getFeatureDiagnostics(effective, childrenByParent.get(entrySlug));
     const slash = entrySlug.lastIndexOf("/");
+    const parentSlug = slash === -1 ? undefined : entrySlug.slice(0, slash);
+    const parent = parentSlug === undefined ? undefined : effectiveFeature(parentSlug);
+    const diagnostics = getFeatureDiagnostics(effective, childrenByParent.get(entrySlug), parent);
     const multipleSectors = multipleSectorsDiagnostic({
       slug: entrySlug,
       parentSlug: slash === -1 ? "" : entrySlug.slice(0, slash),

@@ -35,6 +35,18 @@ describe("getFeatureDiagnostics", () => {
     expect(missingName?.resolver).toBe("name");
   });
 
+  it("does not require route metadata on way endpoints", () => {
+    const diagnostics = getFeatureDiagnostics(
+      route({ climbing: "route_bottom" }),
+      undefined,
+      route({ climbing: "route" }),
+    );
+
+    expect(diagnostics.map((diagnostic) => diagnostic.id)).not.toContain("missing:name");
+    expect(diagnostics.map((diagnostic) => diagnostic.id)).not.toContain("missing:grade");
+    expect(diagnostics.map((diagnostic) => diagnostic.id)).not.toContain("missing:climbing-style");
+  });
+
   it("flags deprecated ele tag on routes and suggests moving to climbing:length", () => {
     const diags = getFeatureDiagnostics(
       route({

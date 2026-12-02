@@ -16,6 +16,21 @@ export function isRouteTop(feature: DataJSON): boolean {
   return feature.type !== "geographic" && climbingValues(feature.tags).includes("route_top");
 }
 
+export function isRoutePartOf(feature: DataJSON, parent: DataJSON | undefined): boolean {
+  return (
+    parent !== undefined &&
+    parent.type !== "geographic" &&
+    (isRouteBottom(feature) || isRouteTop(feature)) &&
+    climbingValues(parent.tags).includes("route")
+  );
+}
+
+export function getRoutePartLabel(feature: DataJSON): string | undefined {
+  if (isRouteTop(feature)) return "Top of route";
+  if (isRouteBottom(feature)) return "Bottom of route";
+  return undefined;
+}
+
 function routePartNameKey(feature: DataJSON): string | undefined {
   if (feature.type === "geographic") return undefined;
   const name = feature.tags?.name?.trim().toLowerCase();
