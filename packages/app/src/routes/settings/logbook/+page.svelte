@@ -13,9 +13,10 @@
     toggleLogbookFilter,
     type LogbookFilter,
   } from "./logbook-filter.js";
+  import { browser } from "$app/env";
 
   let filter = $state<LogbookFilter | undefined>(
-    parseLogbookFilter(page.url.searchParams.get("tickFilter")),
+    browser ? parseLogbookFilter(page.url.searchParams.get("tickFilter")) : undefined,
   );
 
   $effect(() => {
