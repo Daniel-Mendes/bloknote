@@ -197,16 +197,33 @@ export function getFeatureDiagnostics(
     });
   }
 
-  if (primaryGradeKeys.length > 1) {
+  const gradesByFamily = new Map<string, Key[]>();
+  for (const key of primaryGradeKeys) {
+    // sac_scale describes the alpine approach/hiking difficulty of a via ferrata. Keep the tag
+    // and its diagnostics, but do not treat it as a second technical via-ferrata grade.
+    if (key === "sac_scale" && isViaFerrata(tags)) continue;
+    const scaleId =
+      key === "climbing:grade"
+        ? getGrade({ "climbing:grade": tags[key]! })?.v.scale
+        : gradeTags.find(([tag]) => tag === key)?.[1];
+    const family = scaleId && scaleId !== "unknown" ? getScale(scaleId)?.gradeType : "generic";
+    const group = gradesByFamily.get(family ?? "generic") ?? [];
+    group.push(key);
+    gradesByFamily.set(family ?? "generic", group);
+  }
+  for (const familyKeys of gradesByFamily.values()) {
+    if (familyKeys.length < 2) continue;
     diagnostics.push({
       id: "duplicate:grades",
       severity: "error",
       title: "Multiple grades set",
-      description: `Found multiple grade tags: ${primaryGradeKeys.map((k) => `${k}=${tags[k]}`).join(", ")}.`,
-      tags: primaryGradeKeys,
-      fixes: primaryGradeKeys.map((keepKey) => ({
+      description: `Found multiple grades for the same climbing family: ${familyKeys
+        .map((key) => `${key}=${tags[key]}`)
+        .join(", ")}.`,
+      tags: familyKeys,
+      fixes: familyKeys.map((keepKey) => ({
         label: `Keep ${keepKey} (${tags[keepKey]})`,
-        patch: { remove: primaryGradeKeys.filter((k) => k !== keepKey) },
+        patch: { remove: familyKeys.filter((key) => key !== keepKey) },
       })),
     });
   }

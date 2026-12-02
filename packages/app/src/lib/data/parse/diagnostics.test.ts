@@ -112,6 +112,34 @@ describe("getFeatureDiagnostics", () => {
     expect(ukTrad.some((d) => d.id === "duplicate:grades")).toBe(false);
   });
 
+  it("allows grades from different climbing families on the same route", () => {
+    const diags = getFeatureDiagnostics(
+      route({
+        sport: "climbing",
+        climbing: "route_bottom",
+        "climbing:sport": "yes",
+        "climbing:aid": "yes",
+        name: "Mixed climbing types",
+        "climbing:grade:french": "6b",
+        "climbing:grade:aid": "A2",
+        "climbing:grade:fb": "6B",
+      }),
+    );
+    expect(diags.some((d) => d.id === "duplicate:grades")).toBe(false);
+  });
+
+  it("does not treat SAC hiking difficulty as a second via ferrata grade", () => {
+    const diags = getFeatureDiagnostics(
+      route({
+        highway: "via_ferrata",
+        name: "Difficult alpine ferrata",
+        via_ferrata_scale: "K3",
+        sac_scale: "difficult_alpine_hiking",
+      }),
+    );
+    expect(diags.some((d) => d.id === "duplicate:grades" || d.id === "invalid:sac_scale")).toBe(false);
+  });
+
   it("flags routes with an unknown climbing style", () => {
     const diags = getFeatureDiagnostics(
       route({
