@@ -10,6 +10,7 @@ import { getParentSlug } from "#lib/helpers/slug.js";
 import { getMapCenter } from "#components/map-center.js";
 import type { AppState } from "#lib/data/app-state.js";
 import { getDefaultRouteCoordinates } from "#lib/data/route-location.js";
+import { isRoutePartOf } from "#lib/data/parse/route-parts.js";
 import { createContext } from "svelte";
 import { SvelteMap } from "svelte/reactivity";
 import type { FromCurrent } from "../providers/types";
@@ -214,6 +215,7 @@ export function sortChildren(item: DataTree): SortedChildren | undefined {
       if (slug && !seen.has(slug)) {
         seen.add(slug);
         const child = item.children[slug]!;
+        if (isRoutePartOf(child.feature, item.feature)) continue;
         const childType = featureToType(child.feature) ?? "other";
         result[childType].push(slug);
       }
@@ -221,7 +223,10 @@ export function sortChildren(item: DataTree): SortedChildren | undefined {
     return result;
   }
 
-  const grouped = Object.groupBy(Object.entries(item.children), ([, child]) => featureToType(child.feature) ?? "other");
+  const grouped = Object.groupBy(
+    Object.entries(item.children).filter(([, child]) => !isRoutePartOf(child.feature, item.feature)),
+    ([, child]) => featureToType(child.feature) ?? "other",
+  );
 
   return {
     geographic: grouped.geographic?.sort(nameSort).map(([slug]) => slug) ?? [],

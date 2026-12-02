@@ -25,6 +25,7 @@ import type {
 } from "./types";
 import { getSubtreeDiagnosticStatus, type DiagnosticStatus } from "#lib/data/parse/diagnostics.js";
 import { buildFilterQuery, toMatchQuery } from "./filter-query.js";
+import { isRoutePartOf } from "#lib/data/parse/route-parts.js";
 
 /** Bump when the tables change: the database is then downloaded again */
 const SCHEMA = 8;
@@ -733,9 +734,11 @@ async function handle(req: DbRequest): Promise<DbResponse> {
         });
       }
 
+      const parsedBySlug = new Map(parsedItems.map((entry) => [entry.slug, entry.item]));
       const features: MapElementFeature[] = [];
 
-      for (const { slug, type, lat, lon, item } of parsedItems) {
+      for (const { slug, type, parentSlug, lat, lon, item } of parsedItems) {
+        if (isRoutePartOf(item, parsedBySlug.get(parentSlug))) continue;
         const tags = item.tags ?? {};
         const isCliff = tags.natural === "cliff";
 
