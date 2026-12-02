@@ -146,6 +146,19 @@ describe("computeSectorStats", () => {
     expect(Object.values(viaFerrata!.styles[0]!.grades)).toEqual([1]);
   });
 
+  it("recognizes route relations tagged as via ferratas", () => {
+    const stats = computeSectorStats([
+      route(18, {
+        type: "route",
+        route: "via_ferrata",
+        via_ferrata_scale: "K3",
+      }),
+    ]);
+    const viaFerrata = stats.disciplines.find((entry) => entry.type === "viaFerrata")!;
+    expect(viaFerrata.styles.map((entry) => entry.style)).toEqual(["viaferrata"]);
+    expect(stats.total).toBe(1);
+  });
+
   it("builds the requested French and YDS families", () => {
     expect(getGradeBins("French").map((bin) => bin.label)).toEqual(["≤4", "5", "6", "7", "≥8"]);
     expect(getGradeBins("YDS").map((bin) => bin.label)).toEqual([

@@ -13,6 +13,7 @@ describe("route-styles", () => {
     expect(extractRouteStyle({ "climbing:toprope": "yes" })).toBe("toprope");
     expect(extractRouteStyle({ highway: "via_ferrata" })).toBe("viaferrata");
     expect(extractRouteStyle({ climbing: "via_ferrata" })).toBe("viaferrata");
+    expect(extractRouteStyle({ type: "route", route: "via_ferrata" })).toBe("viaferrata");
     expect(extractRouteStyle({})).toBe("sport");
   });
 

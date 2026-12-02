@@ -84,6 +84,7 @@ export function isViaFerrata(tags: Tags): boolean {
     tags.climbing === "via_ferrata" ||
     tags.highway === "via_ferrata" ||
     tags.sport === "via_ferrata" ||
+    (tags.type === "route" && tags.route === "via_ferrata") ||
     tags.via_ferrata_scale !== undefined
   );
 }
@@ -357,10 +358,7 @@ export function featureToTypeOSM(feature: OsmFeature): OSMClimbingFeatureType | 
   if (!feature.tags) return;
 
   const tags = feature.tags;
-  if (hasClimbingValue(tags.climbing, routeClimbingValues) || tags.highway === "via_ferrata") return "route";
-
-  // Legacy via ferrata tagging, before highway=via_ferrata was accepted (issue #252)
-  if (tags.sport === "via_ferrata") return "route";
+  if (hasClimbingValue(tags.climbing, routeClimbingValues) || isViaFerrata(tags)) return "route";
 
   if (hasClimbingValue(tags.climbing, areaClimbingValues)) return "area";
 
@@ -476,6 +474,8 @@ export const processedTags: Record<OSMClimbingFeatureType, ProcessedTags> = {
   route: {
     ...sharedProcessedTags,
     ...processedGrades,
+    type: allowSingleValue("route"),
+    route: allowSingleValue("via_ferrata"),
     ele: deprecated(
       "Do not use `ele` on climbing routes; move route height to `climbing:length` (in meters) or remove `ele`.",
     ),

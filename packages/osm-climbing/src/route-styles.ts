@@ -1,3 +1,5 @@
+import { isViaFerrata } from "./osm-tags.js";
+
 export const ROUTE_STYLE_COLORS: Record<string, string> = {
   sport: "#3b82f6",
   viaferrata: "#84cc16",
@@ -27,7 +29,7 @@ export const ROUTE_STYLE_LABELS: Record<string, string> = {
 };
 
 export function extractRouteStyle(tags: Record<string, string>): string {
-  if (tags.highway === "via_ferrata" || tags.climbing === "via_ferrata" || tags.sport === "via_ferrata") {
+  if (isViaFerrata(tags)) {
     return "viaferrata";
   }
   if (
@@ -161,3 +163,4 @@ export const FEATURE_COLORS = {
   area: { fill: "#ea580c", stroke: "#ffffff", label: "Area / Crag" },
   gym: { fill: "#059669", stroke: "#ffffff", label: "Gym" },
 } as const;
+

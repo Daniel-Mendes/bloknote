@@ -271,6 +271,14 @@ describe("diagnostic whitelists", () => {
     expect(isViaFerrata({ sport: "via_ferrata" })).toBe(true);
   });
 
+  it("accepts route=via_ferrata relations with type=route", () => {
+    const tags = { type: "route", route: "via_ferrata" };
+    expect(callRule(getTagRule("route", "type"), "route")).toBe(true);
+    expect(callRule(getTagRule("route", "route"), "via_ferrata")).toBe(true);
+    expect(featureToTypeOSM(feature(tags))).toBe("route");
+    expect(isViaFerrata(tags)).toBe(true);
+  });
+
   it("accepts fee=donation (issue #250)", () => {
     expect(callRule(getTagRule("area", "fee"), "donation")).toBe(true);
     expect(callRule(getTagRule("area", "fee"), "maybe")).toBe(false);
