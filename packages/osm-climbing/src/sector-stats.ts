@@ -295,6 +295,7 @@ const BIN_ANCHORS: Record<ScaleId, [label: string, upperGrade: string | undefine
   Aid: [["A0", "A0"], ["A1", "A1"], ["A2", "A2"], ["A3", "A3"], ["A4", "A4"], ["≥A5", undefined]],
   Huesler: [["K1", "K1"], ["K2", "K2"], ["K3", "K3"], ["K4", "K4"], ["K5", "K5"], ["≥K6", undefined]],
   Schall: [["F", "F"], ["PD", "PD"], ["AD", "AD"], ["D", "D"], ["TD", "TD"], ["≥ED", undefined]],
+  SAC: [["T1", "T1"], ["T2", "T2"], ["T3", "T3"], ["T4", "T4"], ["T5", "T5"], ["≥T6", undefined]],
   UKAdj: [],
   YDSDanger: [],
 };

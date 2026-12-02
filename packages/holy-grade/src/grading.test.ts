@@ -14,6 +14,7 @@ import {
   ydsDanger,
   husler,
   schall,
+  sac,
   convertGrade,
   allScales,
   parseGrade,
@@ -197,10 +198,15 @@ describe("French <-> UK Technical", () => {
 describe("Via ferrata: Hüsler <-> Schall", () => {
   it.each([
     ["K1", "F"],
+    ["K1/K2", "F/PD"],
     ["K2", "PD"],
+    ["K2/K3", "PD/AD"],
     ["K3", "AD"],
+    ["K3/K4", "AD/D"],
     ["K4", "D"],
+    ["K4/K5", "D/TD"],
     ["K5", "TD"],
+    ["K5/K6", "TD/ED"],
     ["K6", "ED"],
   ])("Hüsler %s <-> Schall %s", (huslerGrade, schallGrade) => {
     expect(convertGrade(huslerGrade, husler, schall)).toBe(schallGrade);
@@ -216,6 +222,13 @@ describe("Via ferrata: Hüsler <-> Schall", () => {
   it("accepts the full French names in the Schall scale", () => {
     expect(schall.normalize("Très difficile")).toBe("TD");
     expect(schall.normalize("extrêmement difficile")).toBe("ED");
+  });
+
+  it("supports the SAC hiking scale from OSM", () => {
+    expect(sac.normalize("mountain_hiking")).toBe("T2");
+    expect(sac.normalize("difficult_alpine_hiking")).toBe("T6");
+    expect(convertGrade("T3", sac, husler)).toBe("K3");
+    expect(convertGrade("T5", sac, schall)).toBe("TD");
   });
 });
 

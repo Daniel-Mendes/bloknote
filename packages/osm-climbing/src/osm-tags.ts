@@ -49,8 +49,7 @@ export function allowSingleValue(value: string): (value: string) => boolean {
 export function allowFromNormalize(normalize: Scale["normalize"]): (value: string) => boolean {
   return (v) => {
     try {
-      normalize(v);
-      return true;
+      return normalize(v) !== undefined;
     } catch {
       return false;
     }
@@ -143,28 +142,13 @@ export const gradeTags: [Key, ScaleId][] = [
   ["climbing:grade:aid", "Aid"],
   ["climbing:grade:yds_danger", "YDSDanger"],
   ["via_ferrata_scale", "Huesler"],
+  ["sac_scale", "SAC"],
 ];
 const processedGrades: ProcessedTags = {
   "climbing:grade": allowAll,
   ...Object.fromEntries(gradeTags.map(([key, scale]) => [key, allowFromNormalize(getScale(scale)!.normalize)])),
 };
-
-/** sac_scale values (SAC hiking scale, often reused to grade via ferratas, issue #234) */
-const sacScaleValues = new Set([
-  "hiking",
-  "mountain_hiking",
-  "demanding_mountain_hiking",
-  "alpine_hiking",
-  "demanding_alpine_hiking",
-  "difficult_alpine_hiking",
-  "T1",
-  "T2",
-  "T3",
-  "T4",
-  "T5",
-  "T6",
-]);
-const sacScaleTag = (value: string) => sacScaleValues.has(value) || sacScaleValues.has(value.toUpperCase());
+const sacScaleTag = allowFromNormalize(getScale("SAC")!.normalize);
 
 export function scaleIdToTag(s: ScaleId): Key | undefined {
   return gradeTags.find(([, scale]) => scale === s)?.[0];
@@ -220,17 +204,12 @@ export function getRelatedGradeScales(tags: Tags, currentScale?: ScaleId | "unkn
 
 /** See https://wiki.openstreetmap.org/wiki/Climbing#Grading */
 export function getGrade(tags: Tags): WithSourceTag<Grade> | undefined {
-  const grade = gradeTags.map(([key, scale]) => testKey(key, scale)).find(Boolean);
+  const grade = gradeTags
+    .map(([key, scale]) => (key === "sac_scale" && !isViaFerrata(tags) ? undefined : testKey(key, scale)))
+    .find(Boolean);
 
   if (grade) {
     return grade;
-  }
-
-  // Via ferratas are often graded with the SAC hiking scale instead of a dedicated via ferrata
-  // scale (issue #234). There is no consensus on how to map it to the via ferrata scales, so the
-  // value is displayed as written (unknown scale) instead of being converted.
-  if (isViaFerrata(tags) && tags.sac_scale && sacScaleTag(tags.sac_scale)) {
-    return { v: { v: tags.sac_scale, scale: "unknown" }, source: "sac_scale" };
   }
 
   // If no grade was found, check for a generic climbing:grade tag

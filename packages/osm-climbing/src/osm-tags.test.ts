@@ -95,6 +95,7 @@ describe("climbing grades", () => {
     ["Scandinavian", "climbing:grade:norwegian"],
     ["Ewbank", "climbing:grade:ewbank"],
     ["Polish", "climbing:grade:polish"],
+    ["SAC", "sac_scale"],
   ] as const)("maps scale %s to %s", (scale, key) => {
     expect(scaleIdToTag(scale)).toBe(key);
   });
@@ -103,11 +104,11 @@ describe("climbing grades", () => {
 describe("sac_scale on via ferratas (issue #234)", () => {
   it("uses sac_scale as the written grade of a via ferrata", () => {
     expect(getGrade({ climbing: "via_ferrata", sac_scale: "T3" })).toEqual({
-      v: { v: "T3", scale: "unknown" },
+      v: { v: "T3", scale: "SAC" },
       source: "sac_scale",
     });
     expect(getGrade({ highway: "via_ferrata", sac_scale: "alpine_hiking" })).toMatchObject({
-      v: { v: "alpine_hiking", scale: "unknown" },
+      v: { v: "T4", scale: "SAC" },
       source: "sac_scale",
     });
   });

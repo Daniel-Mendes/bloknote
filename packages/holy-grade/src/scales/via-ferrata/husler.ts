@@ -11,12 +11,17 @@ import { buildReverseTable, normalizeFromGradeMappings } from "../builder";
  * F, PD, AD, D, TD, ED — so the two interconvert exactly.
  */
 const gradeMapping: Scale["gradeMapping"] = new Map([
-  ["K1", 1],
-  ["K2", 2],
-  ["K3", 3],
-  ["K4", 4],
-  ["K5", 5],
-  ["K6", 6],
+  ["K1", 10],
+  ["K1/K2", 15],
+  ["K2", 20],
+  ["K2/K3", 25],
+  ["K3", 30],
+  ["K3/K4", 35],
+  ["K4", 40],
+  ["K4/K5", 45],
+  ["K5", 50],
+  ["K5/K6", 55],
+  ["K6", 60],
 ]);
 
 const alternateNames = new Map<string, string>([
@@ -26,6 +31,11 @@ const alternateNames = new Map<string, string>([
   ["4", "K4"],
   ["5", "K5"],
   ["6", "K6"],
+  ["1/2", "K1/K2"],
+  ["2/3", "K2/K3"],
+  ["3/4", "K3/K4"],
+  ["4/5", "K4/K5"],
+  ["5/6", "K5/K6"],
 ]);
 
 const normalizer = normalizeFromGradeMappings(gradeMapping, alternateNames);

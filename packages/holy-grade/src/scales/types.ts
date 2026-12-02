@@ -47,7 +47,7 @@ export type BoulderScaleId = "FB" | "Hueco";
 export type IceScaleId = "WI" | "Mixed" | "DryTooling";
 export type AidScaleId = "Aid";
 export type DangerScaleId = "UKAdj" | "YDSDanger";
-export type ViaFerrataScaleId = "Huesler" | "Schall";
+export type ViaFerrataScaleId = "Huesler" | "Schall" | "SAC";
 export type ScaleId = RouteScaleId | BoulderScaleId | IceScaleId | AidScaleId | DangerScaleId | ViaFerrataScaleId;
 
 export interface ParsedGrade {

@@ -103,7 +103,8 @@ export type GradeScaleId =
   | "UKAdj"
   | "YDSDanger"
   | "Huesler"
-  | "Schall";
+  | "Schall"
+  | "SAC";
 
 /**
  * Wrapper for records stored in or retrieved from an ATProto repository or Space.

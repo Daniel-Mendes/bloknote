@@ -16,6 +16,7 @@ export { dryTooling } from "./other/dry-tooling";
 export { aid } from "./other/aid";
 export { husler } from "./via-ferrata/husler";
 export { schall } from "./via-ferrata/schall";
+export { sac } from "./via-ferrata/sac";
 
 import type {
   AidScaleId,
@@ -46,6 +47,7 @@ import { dryTooling } from "./other/dry-tooling";
 import { aid } from "./other/aid";
 import { husler } from "./via-ferrata/husler";
 import { schall } from "./via-ferrata/schall";
+import { sac } from "./via-ferrata/sac";
 
 export const allScales: Scale[] = [
   french,
@@ -66,6 +68,7 @@ export const allScales: Scale[] = [
   ydsDanger,
   husler,
   schall,
+  sac,
 ];
 
 export const scalesById: Map<ScaleId, Scale> = new Map(allScales.map((s) => [s.id, s]));
