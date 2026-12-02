@@ -6,10 +6,9 @@
   import { Button } from "#components/ui/button/index.js";
   import { Select } from "#components/ui/select/index.js";
   import Input from "#components/ui/input/input.svelte";
-  import { localDb } from "#lib/data/db/local-db.svelte.js";
   import { gradeTextToReference } from "#lib/data/db/grade-text.js";
   import { parseTagFilter } from "#lib/data/db/tag-filter.js";
-  import type { TagFilter } from "#lib/data/db/types.js";
+  import type { SearchFilters, TagFilter } from "#lib/data/db/types.js";
   import { searchState, type PremadeFilterKind } from "./search-state.svelte.js";
   import { atproto } from "#lib/data/network/atproto.svelte.js";
   import { untrack } from "svelte";
@@ -52,6 +51,11 @@
   }[];
 
   let textInput = $state<HTMLInputElement | null>(null);
+  const emptyFilters = (): SearchFilters => ({ text: "", types: [], styles: [], tags: [] });
+  let draftFilters = $state<SearchFilters>(emptyFilters());
+  let draftGradeText = $state({ min: "", max: "" });
+  let draftPremades = $state<PremadeFilterKind[]>([]);
+  let draftMinLengthText = $state("");
 
   /**
    * Tag filter rows (issue #269): one row per filter with separate tag, comparison and value
@@ -86,6 +90,10 @@
       value: tag.value,
     }));
     tagRows = [...seed, emptyRow()];
+    draftFilters = $state.snapshot(searchState.filters);
+    draftGradeText = { ...searchState.gradeText };
+    draftPremades = [...searchState.premades];
+    draftMinLengthText = searchState.minLengthText;
   });
 
   /** Converts a row to a filter: an expression pasted into the tag field keeps working (issue #236) */
@@ -105,18 +113,13 @@
 
   /** Pushes the filled rows into the search state, keeping one empty row at the bottom */
   function syncTagRows() {
-    searchState.filters.tags = tagRows.flatMap(rowToFilter).filter((tag): tag is TagFilter => !!tag);
+    draftFilters.tags = tagRows.flatMap(rowToFilter).filter((tag): tag is TagFilter => !!tag);
     const last = tagRows[tagRows.length - 1];
     if (!last || last.key.trim() !== "" || last.value.trim() !== "") tagRows = [...tagRows, emptyRow()];
   }
 
-  /** The search starts after a short delay: there is no "add" button anymore (issue #269) */
-  const TAG_SEARCH_DELAY_MS = 500;
-  let tagSyncTimer: ReturnType<typeof setTimeout> | undefined;
-
   function onTagInput() {
-    clearTimeout(tagSyncTimer);
-    tagSyncTimer = setTimeout(syncTagRows, TAG_SEARCH_DELAY_MS);
+    // Kept local: the global search is only started when the user submits the dialog.
   }
 
   function onTagBlur(index: number) {
@@ -130,7 +133,6 @@
   }
 
   function removeTagRow(index: number) {
-    clearTimeout(tagSyncTimer);
     tagRows = tagRows.filter((_, i) => i !== index);
     if (tagRows.length === 0) tagRows = [emptyRow()];
     syncTagRows();
@@ -138,7 +140,6 @@
 
   /** Flushes pending tag row edits, e.g. before showing the results or closing the dialog */
   function flushTagRows() {
-    clearTimeout(tagSyncTimer);
     syncTagRows();
   }
 
@@ -147,41 +148,68 @@
   });
 
   const minInvalid = $derived(
-    searchState.gradeText.min.trim() !== "" && gradeTextToReference(searchState.gradeText.min) === undefined,
+    draftGradeText.min.trim() !== "" && gradeTextToReference(draftGradeText.min) === undefined,
   );
   const maxInvalid = $derived(
-    searchState.gradeText.max.trim() !== "" && gradeTextToReference(searchState.gradeText.max) === undefined,
+    draftGradeText.max.trim() !== "" && gradeTextToReference(draftGradeText.max) === undefined,
   );
   const styleSummary = $derived(
-    searchState.filters.styles.length === 0
+    draftFilters.styles.length === 0
       ? "Any style"
-      : STYLES.filter(([s]) => searchState.filters.styles.includes(s))
+      : STYLES.filter(([s]) => draftFilters.styles.includes(s))
           .map(([, label]) => label)
           .join(", "),
   );
-  const hasImage = $derived(searchState.filters.tags.some((t) => t.key === "wikimedia_commons"));
+  const hasImage = $derived(draftFilters.tags.some((t) => t.key === "wikimedia_commons"));
+  const draftActive = $derived(
+    draftFilters.text.trim() !== "" ||
+      draftFilters.types.length > 0 ||
+      draftFilters.styles.length > 0 ||
+      draftFilters.tags.length > 0 ||
+      draftGradeText.min.trim() !== "" ||
+      draftGradeText.max.trim() !== "" ||
+      draftPremades.length > 0 ||
+      draftMinLengthText.trim() !== "",
+  );
 
   function toggle<T extends string>(list: T[], item: T): T[] {
     return list.includes(item) ? list.filter((i) => i !== item) : [...list, item];
   }
 
   function togglePremade(kind: PremadeFilterKind) {
-    searchState.premades = toggle(searchState.premades, kind);
+    draftPremades = toggle(draftPremades, kind);
   }
 
   function toggleType(type: (typeof TYPES)[number][0]) {
-    searchState.filters.types = toggle(searchState.filters.types, type);
+    draftFilters.types = toggle(draftFilters.types, type);
   }
 
   function toggleHasImage() {
-    searchState.filters.tags = hasImage
-      ? searchState.filters.tags.filter((t) => t.key !== "wikimedia_commons")
-      : [...searchState.filters.tags, { key: "wikimedia_commons", value: "" }];
+    draftFilters.tags = hasImage
+      ? draftFilters.tags.filter((t) => t.key !== "wikimedia_commons")
+      : [...draftFilters.tags, { key: "wikimedia_commons", value: "" }];
+  }
+
+  function commitDraft() {
+    flushTagRows();
+    draftFilters.gradeMin = gradeTextToReference(draftGradeText.min);
+    draftFilters.gradeMax = gradeTextToReference(draftGradeText.max);
+    searchState.filters = $state.snapshot(draftFilters);
+    searchState.gradeText = { ...draftGradeText };
+    searchState.premades = [...draftPremades];
+    searchState.minLengthText = draftMinLengthText;
+  }
+
+  function showResults() {
+    if (minInvalid || maxInvalid) return;
+    commitDraft();
+    onShowResults();
   }
 
   /** Opens the overview plots of the current results in a full page (issue #214) */
   function exploreResults() {
-    flushTagRows();
+    if (minInvalid || maxInvalid) return;
+    commitDraft();
     open = false;
     void goto(resolve("/explore"));
   }
@@ -198,7 +226,7 @@
       <Input
         bind:ref={textInput}
         placeholder="Name..."
-        bind:value={searchState.filters.text}
+        bind:value={draftFilters.text}
         aria-label="Search by name"
       />
 
@@ -209,7 +237,7 @@
             {#each PREMADE_FILTERS as premade (premade.kind)}
               <Button
                 size="xs"
-                variant={searchState.premades.includes(premade.kind) ? "default" : "outline"}
+                variant={draftPremades.includes(premade.kind) ? "default" : "outline"}
                 onclick={() => togglePremade(premade.kind)}
               >
                 <span class="{premade.icon} shrink-0 size-3.5"></span>
@@ -237,7 +265,7 @@
               class="h-7 w-20"
               inputmode="decimal"
               aria-label="Minimum length in meters"
-              bind:value={searchState.minLengthText}
+              bind:value={draftMinLengthText}
             />
             m
           </label>
@@ -251,7 +279,7 @@
             <label class="flex items-center gap-1.5">
               <input
                 type="checkbox"
-                checked={searchState.filters.types.includes(type)}
+                checked={draftFilters.types.includes(type)}
                 onchange={() => toggleType(type)}
               />
               {label}
@@ -270,7 +298,7 @@
               {/snippet}
             </DropdownMenu.Trigger>
             <DropdownMenu.Content class="w-48">
-              <DropdownMenu.CheckboxGroup bind:value={searchState.filters.styles}>
+              <DropdownMenu.CheckboxGroup bind:value={draftFilters.styles}>
                 {#each STYLES as [style, label] (style)}
                   <DropdownMenu.CheckboxItem value={style} closeOnSelect={false}>{label}</DropdownMenu.CheckboxItem>
                 {/each}
@@ -282,13 +310,13 @@
             placeholder="Min grade"
             class="h-8 w-24"
             aria-invalid={minInvalid}
-            bind:value={searchState.gradeText.min}
+            bind:value={draftGradeText.min}
           />
           <Input
             placeholder="Max grade"
             class="h-8 w-24"
             aria-invalid={maxInvalid}
-            bind:value={searchState.gradeText.max}
+            bind:value={draftGradeText.max}
           />
         </div>
 
@@ -338,24 +366,10 @@
 
       <section class="flex flex-col gap-2" aria-label="Search results overview">
         <p class="text-xs font-semibold uppercase text-muted-foreground">Results</p>
-        {#if !searchState.active}
+        {#if !draftActive}
           <p class="text-xs text-muted-foreground">Type a name or pick a filter to search.</p>
-        {:else if searchState.result === undefined}
-          <p class="text-xs text-muted-foreground">
-            {localDb.ready
-              ? "No results"
-              : "Searching everywhere needs all the data. Open an area first, or download everything in the sidebar."}
-          </p>
         {:else}
-          <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span class="text-sm font-semibold">{searchState.result.matches.size} matches</span>
-            {#if searchState.result.status === "searching"}
-              <span class="text-xs text-muted-foreground">Searching...</span>
-            {:else if searchState.result.status === "paused"}
-              <Button size="xs" variant="outline" onclick={() => searchState.loadMore?.()}>Load more</Button>
-            {/if}
-          </div>
-
+          <p class="text-xs text-muted-foreground">Your changes are ready. Choose Show results to run the search.</p>
         {/if}
       </section>
     </div>
@@ -365,7 +379,10 @@
         variant="ghost"
         onclick={() => {
           flushTagRows();
-          searchState.clear();
+          draftFilters = emptyFilters();
+          draftGradeText = { min: "", max: "" };
+          draftPremades = [];
+          draftMinLengthText = "";
           tagRows = [emptyRow()];
         }}
       >
@@ -380,9 +397,9 @@
       {/if}
       <Button
         onclick={() => {
-          flushTagRows();
-          onShowResults();
+          showResults();
         }}
+        disabled={minInvalid || maxInvalid}
       >
         <span class="icon-[lucide--search] size-4" aria-hidden="true"></span>
         Show results

@@ -569,7 +569,6 @@ msgid "Download all data to search everywhere"
 msgstr "Download all data to search everywhere"
 
 #: src/lib/components/shell/sidebar/app-sidebar.svelte
-#: src/lib/components/shell/sidebar/search-dialog.svelte
 #: src/routes/explore/+page.svelte
 msgid "No results"
 msgstr "No results"
@@ -2720,23 +2719,18 @@ msgstr "Search results overview"
 msgid "Type a name or pick a filter to search."
 msgstr "Type a name or pick a filter to search."
 
-#: src/lib/components/shell/sidebar/search-dialog.svelte
 #: src/routes/explore/+page.svelte
 msgid "Searching everywhere needs all the data. Open an area first, or download everything in the sidebar."
 msgstr "Searching everywhere needs all the data. Open an area first, or download everything in the sidebar."
 
-#: src/lib/components/shell/sidebar/search-dialog.svelte
 #: src/routes/explore/+page.svelte
 msgid "Searching..."
 msgstr "Searching..."
 
-#: src/lib/components/shell/sidebar/search-dialog.svelte
-msgid "Load more"
-msgstr "Load more"
+#~ msgid "Load more"
+#~ msgstr "Load more"
 
 #. 0: searchState.result.matches.size
-#. 0: searchState.result.matches.size
-#: src/lib/components/shell/sidebar/search-dialog.svelte
 #: src/routes/explore/+page.svelte
 msgid "{0} matches"
 msgstr "{0} matches"
@@ -4435,3 +4429,7 @@ msgstr "<0/> Clear search"
 #: src/lib/components/shell/sidebar/search-dialog.svelte
 msgid "<0/> Show results"
 msgstr "<0/> Show results"
+
+#: src/lib/components/shell/sidebar/search-dialog.svelte
+msgid "Your changes are ready. Choose Show results to run the search."
+msgstr "Your changes are ready. Choose Show results to run the search."
