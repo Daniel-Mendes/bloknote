@@ -15,6 +15,7 @@
   import { getGrade } from "@bloknote/osm-climbing";
   import {
     collectSubtreeDiagnostics,
+    diagnosticFixesForPlace,
     getAreaKindLabel,
     type DiagnosticPatch,
     type DiagnosticSeverity,
@@ -303,6 +304,7 @@
 
           <ul class="flex flex-col gap-2">
             {#each entry.diagnostics as diag (diag.id)}
+              {@const fixes = diagnosticFixesForPlace(diag, entry.slug)}
               <li class="rounded border bg-muted/30 p-2.5 text-sm flex flex-col gap-1.5">
                 <div class="flex items-center gap-2 font-medium">
                   {#if diag.severity === "error"}
@@ -348,9 +350,9 @@
                       />
                     {/if}
                   </div>
-                {:else if appState.osmUser.loggedIn && diag.fixes && diag.fixes.length > 0}
+                {:else if appState.osmUser.loggedIn && fixes.length > 0}
                   <div class="relative z-20 flex flex-wrap gap-1.5 pt-1">
-                    {#each diag.fixes as fix (fix.label)}
+                    {#each fixes as fix (fix.label)}
                       <Button
                         size="xs"
                         variant="outline"

@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import type { OsmFeature } from "osm-api";
 import type { DataJSON } from "@bloknote/climbing-data-gen";
 import type { DataTree } from "#lib/types.js";
-import { collectSubtreeDiagnostics, getFeatureDiagnostics, getSubtreeDiagnosticStatus } from "./diagnostics.js";
+import {
+  collectSubtreeDiagnostics,
+  diagnosticFixesForPlace,
+  getFeatureDiagnostics,
+  getSubtreeDiagnosticStatus,
+} from "./diagnostics.js";
 
 function route(tags: Record<string, string>): OsmFeature {
   return { type: "node", id: 1, lat: 0, lon: 0, tags } as OsmFeature;
@@ -76,7 +81,24 @@ describe("getFeatureDiagnostics", () => {
         "climbing:grade:yds": "5.10a",
       }),
     );
-    expect(conflict.some((d) => d.id === "duplicate:grades")).toBe(true);
+    const duplicate = conflict.find((d) => d.id === "duplicate:grades");
+    expect(duplicate).toBeDefined();
+    expect(diagnosticFixesForPlace(duplicate!, "europe/france/crag")).toHaveLength(1);
+    expect(diagnosticFixesForPlace(duplicate!, "americas/north/crag")).toHaveLength(1);
+    expect(
+      diagnosticFixesForPlace(
+        getFeatureDiagnostics(
+          route({
+            sport: "climbing",
+            climbing: "route_bottom",
+            name: "Dual",
+            "climbing:grade:uiaa": "9",
+            "climbing:grade:polish": "VI.4",
+          }),
+        ).find((d) => d.id === "duplicate:grades")!,
+        "americas/north/crag",
+      ),
+    ).toHaveLength(2);
 
     const ukTrad = getFeatureDiagnostics(
       route({

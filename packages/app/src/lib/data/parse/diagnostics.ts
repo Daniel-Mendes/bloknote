@@ -15,6 +15,8 @@ import {
 import { findDuplicatedRoutePartNames, isRoutePartOf } from "./route-parts.js";
 import { getLocalizedName } from "./localized-name.js";
 import { getParentSlug } from "#lib/helpers/slug.js";
+import { getDefaultGradingScales } from "./region-grading.js";
+import { getScale, type ScaleId } from "@bloknote/holy-grade";
 
 export type DiagnosticSeverity = "error" | "warning";
 export type DiagnosticStatus = "clean" | DiagnosticSeverity;
@@ -44,6 +46,33 @@ export interface TagDiagnostic {
   tags: Key[];
   fixes?: DiagnosticFix[];
   resolver?: DiagnosticResolver;
+}
+
+export function diagnosticFixesForPlace(
+  diagnostic: TagDiagnostic,
+  slug: string,
+): DiagnosticFix[] {
+  const fixes = diagnostic.fixes ?? [];
+  if (diagnostic.id !== "duplicate:grades") return fixes;
+
+  const scales = diagnostic.tags
+    .map((tag) => gradeTags.find(([gradeTag]) => gradeTag === tag)?.[1])
+    .filter((scale): scale is ScaleId => scale !== undefined);
+  const discipline = scales.map((scale) => getScale(scale)?.gradeType).find(Boolean);
+  const defaults = getDefaultGradingScales(slug);
+  const preferred =
+    discipline === "boulder"
+      ? defaults.boulder
+      : discipline === "viaFerrata"
+        ? "Huesler"
+        : defaults.route;
+  const preferredTag = gradeTags
+    .filter(([, scale]) => scale === preferred)
+    .map(([tag]) => tag)
+    .find((tag) => diagnostic.tags.includes(tag));
+  if (!preferredTag) return fixes;
+  const preferredFix = fixes.find((fix) => !fix.patch.remove?.includes(preferredTag));
+  return preferredFix ? [preferredFix] : fixes;
 }
 
 const GRADE_KEYS: Key[] = ["climbing:grade", ...gradeTags.map(([key]) => key)];
