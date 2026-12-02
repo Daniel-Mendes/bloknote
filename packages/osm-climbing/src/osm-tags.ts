@@ -468,6 +468,7 @@ export const processedTags: Record<OSMClimbingFeatureType, ProcessedTags> = {
     ...sharedProcessedTags,
     climbing: allowMultipleValues(areaClimbingValues),
     type: allowSingleValue("site"),
+    site: allowSingleValue("climbing"),
   },
   gym: {
     ...sharedProcessedTags,

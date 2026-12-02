@@ -232,6 +232,8 @@ describe("deprecated tags in processedTags / getTagRule", () => {
     // yes/no tags only accept those values
     expect(callRule(getTagRule("area", "climbing:summit_log"), "yes")).toBe(true);
     expect(callRule(getTagRule("area", "climbing:summit_log"), "sometimes")).toBe(false);
+    expect(callRule(getTagRule("area", "site"), "climbing")).toBe(true);
+    expect(callRule(getTagRule("area", "site"), "hiking")).toBe(false);
     // numeric tags only accept numbers
     expect(callRule(getTagRule("route", "climbing:bolts"), "12")).toBe(true);
     expect(callRule(getTagRule("route", "climbing:bolts"), "many")).toBe(false);
