@@ -1941,13 +1941,11 @@ msgstr ""
 msgid "Style"
 msgstr ""
 
-#: src/lib/components/pending-sync-badge.svelte
-msgid "Saved offline — will sync to your Atmosphere account when back online"
-msgstr ""
+#~ msgid "Saved offline — will sync to your Atmosphere account when back online"
+#~ msgstr ""
 
-#: src/lib/components/pending-sync-badge.svelte
-msgid "<0/> Saved offline"
-msgstr ""
+#~ msgid "<0/> Saved offline"
+#~ msgstr ""
 
 #: src/lib/components/shell/osm-changes.svelte
 msgid "# empty relation cannot be submitted"
@@ -3976,4 +3974,12 @@ msgstr ""
 
 #: src/lib/components/atproto-login.svelte
 msgid "You will be redirected to your ATProto provider to log in and authorize Bloknote."
+msgstr ""
+
+#: src/lib/components/pending-sync-badge.svelte
+msgid "Saved on this device — not yet synced to your Atmosphere account"
+msgstr ""
+
+#: src/lib/components/pending-sync-badge.svelte
+msgid "<0/> Pending sync"
 msgstr ""

@@ -1940,13 +1940,11 @@ msgstr "Climbing style"
 msgid "Style"
 msgstr "Style"
 
-#: src/lib/components/pending-sync-badge.svelte
-msgid "Saved offline — will sync to your Atmosphere account when back online"
-msgstr "Saved offline — will sync to your Atmosphere account when back online"
+#~ msgid "Saved offline — will sync to your Atmosphere account when back online"
+#~ msgstr "Saved offline — will sync to your Atmosphere account when back online"
 
-#: src/lib/components/pending-sync-badge.svelte
-msgid "<0/> Saved offline"
-msgstr "<0/> Saved offline"
+#~ msgid "<0/> Saved offline"
+#~ msgstr "<0/> Saved offline"
 
 #: src/lib/components/shell/osm-changes.svelte
 msgid "# empty relation cannot be submitted"
@@ -3974,3 +3972,11 @@ msgstr "Has warnings"
 #: src/lib/components/atproto-login.svelte
 msgid "You will be redirected to your ATProto provider to log in and authorize Bloknote."
 msgstr "You will be redirected to your ATProto provider to log in and authorize Bloknote."
+
+#: src/lib/components/pending-sync-badge.svelte
+msgid "Saved on this device — not yet synced to your Atmosphere account"
+msgstr "Saved on this device — not yet synced to your Atmosphere account"
+
+#: src/lib/components/pending-sync-badge.svelte
+msgid "<0/> Pending sync"
+msgstr "<0/> Pending sync"

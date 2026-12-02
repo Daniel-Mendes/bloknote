@@ -314,7 +314,7 @@ class AtProtoClient {
   }
 
   get configured(): boolean {
-    return !!this.session;
+    return !this.initializing && !!this.session && !!this.#oauthSession;
   }
 
   /** Completes the OAuth callback / restores the last session, then hydrates records from the PDS */
@@ -883,15 +883,16 @@ class AtProtoClient {
     this.ticks = [record, ...this.ticks];
     this.#ensureTickLocalIds();
     this.#persistTicks();
+    const local = this.ticks[0]!;
     if (this.session && feature.id > 0) {
       try {
-        record.uri = await this.#createRemoteRecord(TICK_COLLECTION, remoteTickRecord(record));
+        local.uri = await this.#createRemoteRecord(TICK_COLLECTION, remoteTickRecord(record));
         this.#persistTicks();
       } catch (error) {
         if (!this.#oauthSession) throw error;
       }
     }
-    return record;
+    return local;
   }
 
   /**
@@ -1128,9 +1129,10 @@ class AtProtoClient {
     // #uploadPending on the next sync when it fails (e.g. while offline)
     this.stars = [entry, ...this.stars];
     this.#persistStars();
+    const local = this.stars[0]!;
     if (this.session && feature.id > 0) {
       try {
-        entry.uri = await this.#createRemoteRecord(STAR_COLLECTION, {
+        local.uri = await this.#createRemoteRecord(STAR_COLLECTION, {
           subject: entry.subject,
         });
         this.#persistStars();
@@ -1156,9 +1158,10 @@ class AtProtoClient {
     // next sync when the upload fails (e.g. while offline)
     this.comments = [entry, ...this.comments];
     this.#persistComments();
+    const local = this.comments[0]!;
     if (this.session && feature.id > 0) {
       try {
-        entry.uri = await this.#createRemoteRecord(COMMENT_COLLECTION, {
+        local.uri = await this.#createRemoteRecord(COMMENT_COLLECTION, {
           subject: entry.subject,
           text: entry.text,
           createdAt: entry.createdAt,
@@ -1183,9 +1186,10 @@ class AtProtoClient {
     // next sync when the upload fails (e.g. while offline)
     this.ratings = [entry, ...this.ratings];
     this.#persistRatings();
+    const local = this.ratings[0]!;
     if (this.session && feature.id > 0) {
       try {
-        entry.uri = await this.#createRemoteRecord(RATING_COLLECTION, {
+        local.uri = await this.#createRemoteRecord(RATING_COLLECTION, {
           subject: entry.subject,
           rating: entry.rating,
         });
