@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { featureToMapElement } from "./location-map-helper.js";
+import { featureToMapElement, partitionMapElements } from "./location-map-helper.js";
 import { ROUTE_STYLE_COLORS } from "@bloknote/osm-climbing";
 import type { OsmFeature } from "osm-api";
+import type { MapElementFeature } from "#lib/data/db/types.js";
 
 describe("location-map-helper", () => {
   it("converts cliff feature to map element with cliff path styling", () => {
@@ -63,5 +64,38 @@ describe("location-map-helper", () => {
     expect(el?.geometry.type).toBe("Point");
     expect(el?.geometry.coordinates).toEqual([5.2, 45.2]);
     expect(el?.properties.grade).toBe("6b");
+  });
+
+  it("clusters marker areas and gyms but leaves line contours in the regular source", () => {
+    const marker = (elementType: MapElementFeature["properties"]["elementType"]): MapElementFeature => ({
+      type: "Feature",
+      geometry: { type: "Point", coordinates: [5, 45] },
+      properties: {
+        slug: elementType,
+        name: elementType,
+        elementType,
+        fillColor: "#000",
+        strokeColor: "#fff",
+        href: "",
+      },
+    });
+    const contour: MapElementFeature = {
+      ...marker("sector"),
+      geometry: {
+        type: "LineString",
+        coordinates: [
+          [5, 45],
+          [5.1, 45.1],
+        ],
+      },
+    };
+
+    const partitioned = partitionMapElements([marker("route"), marker("area"), marker("gym"), contour]);
+    expect(partitioned.clustered.map((feature) => feature.properties.elementType)).toEqual([
+      "route",
+      "area",
+      "gym",
+    ]);
+    expect(partitioned.other).toEqual([contour]);
   });
 });

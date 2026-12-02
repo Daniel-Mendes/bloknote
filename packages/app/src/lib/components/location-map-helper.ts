@@ -17,6 +17,21 @@ export const VECTOR_STYLE = "https://tiles.openfreemap.org/styles/liberty";
  */
 export const CLIFFS_MIN_ZOOM = 18;
 
+export function partitionMapElements(features: MapElementFeature[]): {
+  clustered: MapElementFeature[];
+  other: MapElementFeature[];
+} {
+  const clustered: MapElementFeature[] = [];
+  const other: MapElementFeature[] = [];
+  for (const feature of features) {
+    const type = feature.properties.elementType;
+    const pointMarker =
+      feature.geometry.type === "Point" && (type === "route" || type === "area" || type === "gym");
+    (pointMarker ? clustered : other).push(feature);
+  }
+  return { clustered, other };
+}
+
 export function featureToMapElement(
   slug: string,
   feature: OsmFeature,
@@ -419,7 +434,8 @@ export const CLIMBING_LAYERS: LayerSpecification[] = [
   {
     id: "areas",
     type: "circle",
-    source: "climbing-elements",
+    source: "route-clusters",
+    minzoom: 11,
     filter: ["==", ["get", "elementType"], "area"],
     paint: {
       "circle-radius": ["interpolate", ["linear"], ["zoom"], 4, 3, 9, 5, 14, 7],
@@ -433,7 +449,8 @@ export const CLIMBING_LAYERS: LayerSpecification[] = [
   {
     id: "gyms",
     type: "circle",
-    source: "climbing-elements",
+    source: "route-clusters",
+    minzoom: 11,
     filter: ["==", ["get", "elementType"], "gym"],
     paint: {
       "circle-radius": ["interpolate", ["linear"], ["zoom"], 4, 3, 9, 5, 14, 7],
@@ -503,7 +520,13 @@ export const CLIMBING_LAYERS: LayerSpecification[] = [
     id: "selected-ring-routes",
     type: "circle",
     source: "route-clusters",
-    filter: ["all", ["==", ["geometry-type"], "Point"], ["!", ["has", "point_count"]], ["==", ["get", "slug"], ""]],
+    filter: [
+      "all",
+      ["==", ["geometry-type"], "Point"],
+      ["!", ["has", "point_count"]],
+      ["==", ["get", "elementType"], "route"],
+      ["==", ["get", "slug"], ""],
+    ],
     paint: {
       "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 6, 12, 9, 15, 12, 18, 15],
       "circle-color": "transparent",
@@ -514,11 +537,12 @@ export const CLIMBING_LAYERS: LayerSpecification[] = [
   {
     id: "selected-ring",
     type: "circle",
-    source: "climbing-elements",
+    source: "route-clusters",
     filter: [
       "all",
       ["==", ["geometry-type"], "Point"],
       ["!=", ["get", "elementType"], "sector"],
+      ["!=", ["get", "elementType"], "route"],
       ["==", ["get", "slug"], ""],
     ],
     paint: {

@@ -34,6 +34,7 @@
     cliffPopupHtml,
     featureToMapElement,
     formatPopupHtml,
+    partitionMapElements,
     VECTOR_STYLE,
   } from "./location-map-helper.js";
   import {
@@ -290,15 +291,9 @@
   }
 
   function setElementsSourceData(map: MapLibreMap, collection: MapElementFeatureCollection) {
-    // Routes live in their own clustered source (issue #196); the climbing-elements source keeps
-    // areas, gyms, cliffs, and sectors
-    const routes: MapElementFeature[] = [];
-    const others: MapElementFeature[] = [];
-    for (const f of collection.features) {
-      (f.properties.elementType === "route" ? routes : others).push(f);
-    }
-    map.getSource<GeoJSONSource>("climbing-elements")?.setData({ type: "FeatureCollection", features: others });
-    map.getSource<GeoJSONSource>("route-clusters")?.setData({ type: "FeatureCollection", features: routes });
+    const { clustered, other } = partitionMapElements(collection.features);
+    map.getSource<GeoJSONSource>("climbing-elements")?.setData({ type: "FeatureCollection", features: other });
+    map.getSource<GeoJSONSource>("route-clusters")?.setData({ type: "FeatureCollection", features: clustered });
   }
 
   /**
@@ -308,24 +303,25 @@
    */
   function applySearchDimming(map: MapLibreMap) {
     const matches = dimMatches;
-    const routes: MapElementFeature[] = [];
-    const others: MapElementFeature[] = [];
-    let routesChanged = false;
-    let othersChanged = false;
+    const clusteredBefore = new Set(partitionMapElements(cachedCollection.features).clustered);
+    let clusteredChanged = false;
+    let otherChanged = false;
     for (const f of cachedCollection.features) {
       const dimmed = matches !== undefined && !matches.has(f.properties.slug);
       if (Boolean(f.properties.dimmed) !== dimmed) {
         f.properties.dimmed = dimmed;
-        if (f.properties.elementType === "route") routesChanged = true;
-        else othersChanged = true;
+        if (clusteredBefore.has(f)) clusteredChanged = true;
+        else otherChanged = true;
       }
-      (f.properties.elementType === "route" ? routes : others).push(f);
     }
+    const { clustered, other } = partitionMapElements(cachedCollection.features);
     // Each source is only re-pushed when one of its features changed: pushing the clustered route
     // source recomputes the clustering of every route, which is far too slow to do for nothing
     // (issue #279)
-    if (routesChanged) map.getSource<GeoJSONSource>("route-clusters")?.setData({ type: "FeatureCollection", features: routes });
-    if (othersChanged) map.getSource<GeoJSONSource>("climbing-elements")?.setData({ type: "FeatureCollection", features: others });
+    if (clusteredChanged)
+      map.getSource<GeoJSONSource>("route-clusters")?.setData({ type: "FeatureCollection", features: clustered });
+    if (otherChanged)
+      map.getSource<GeoJSONSource>("climbing-elements")?.setData({ type: "FeatureCollection", features: other });
   }
 
   /** Adds the climbing source and layers to the current style. Safe to call again after a style switch. */
@@ -353,7 +349,8 @@
       });
     }
     if (!map.getSource("route-clusters")) {
-      // Clustered route markers (issue #196). Above clusterMaxZoom every route shows individually.
+      // Cluster point markers for routes, empty areas/sectors, and gyms (issues #196, #319).
+      // Above clusterMaxZoom every marker shows individually.
       map.addSource("route-clusters", {
         type: "geojson",
         data: { type: "FeatureCollection", features: [] },
@@ -732,7 +729,7 @@
               .getClusterLeaves(clusterId, count, 0)
               .then((leaves) => {
                 for (const leaf of leaves as unknown as MapElementFeature[]) {
-                  if (leafHit(leaf)) {
+                  if (leaf.properties.elementType === "route" && leafHit(leaf)) {
                     const slug = leaf.properties?.slug;
                     if (typeof slug === "string") slugs.add(slug);
                   }
