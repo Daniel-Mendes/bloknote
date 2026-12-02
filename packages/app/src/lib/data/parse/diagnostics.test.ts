@@ -22,6 +22,19 @@ describe("getFeatureDiagnostics", () => {
     expect(diags).toEqual([]);
   });
 
+  it("offers a resolver for a missing name", () => {
+    const missingName = getFeatureDiagnostics(
+      route({
+        sport: "climbing",
+        climbing: "route_bottom",
+        "climbing:grade:french": "6a",
+        "climbing:sport": "yes",
+      }),
+    ).find((diagnostic) => diagnostic.id === "missing:name");
+
+    expect(missingName?.resolver).toBe("name");
+  });
+
   it("flags deprecated ele tag on routes and suggests moving to climbing:length", () => {
     const diags = getFeatureDiagnostics(
       route({

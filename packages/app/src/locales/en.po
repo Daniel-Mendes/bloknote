@@ -1893,6 +1893,7 @@ msgstr "Length"
 msgid "Description"
 msgstr "Description"
 
+#: src/lib/components/diagnostics-panel.svelte
 #: src/lib/components/editable/editable-name.svelte
 #: src/routes/settings/logbook/ticks-list.svelte
 msgid "Name"
@@ -3995,3 +3996,7 @@ msgstr "Mixed rock"
 #: src/lib/components/climbing-styles.svelte
 msgid "Mixed ice"
 msgstr "Mixed ice"
+
+#: src/lib/components/diagnostics-panel.svelte
+msgid "Feature name"
+msgstr "Feature name"

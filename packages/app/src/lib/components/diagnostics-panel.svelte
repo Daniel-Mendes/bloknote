@@ -5,6 +5,7 @@
   import { SvelteSet } from "svelte/reactivity";
   import { getItemUrl } from "#components/shell/sidebar/utils.js";
   import { Button } from "#components/ui/button/index.js";
+  import { Input } from "#components/ui/input/index.js";
   import { Select } from "#components/ui/select/index.js";
   import ClimbingStyles from "#components/climbing-styles.svelte";
   import EditableGrade from "#components/editable/editable-grade.svelte";
@@ -333,6 +334,17 @@
                         featureSlug={entry.slug}
                         grade={getGrade(entry.feature.tags ?? {})}
                         onpatch={(patch) => applyFix(entry.slug, patch, entry.feature)}
+                      />
+                    {:else if diag.resolver === "name"}
+                      <Input
+                        value={entry.feature.tags?.name ?? ""}
+                        placeholder="Name"
+                        aria-label="Feature name"
+                        disabled={fixingSlugs.has(entry.slug)}
+                        onchange={(event) => {
+                          const name = event.currentTarget.value.trim();
+                          if (name) void applyFix(entry.slug, { set: { name } }, entry.feature);
+                        }}
                       />
                     {/if}
                   </div>

@@ -34,7 +34,7 @@ export interface DiagnosticFix {
   patch: DiagnosticPatch;
 }
 
-export type DiagnosticResolver = "climbing-style" | "grade";
+export type DiagnosticResolver = "climbing-style" | "grade" | "name";
 
 export interface TagDiagnostic {
   id: string;
@@ -144,6 +144,7 @@ export function getFeatureDiagnostics(feature: OsmFeature, children?: OsmFeature
       title: 'Missing "name" tag',
       description: "This feature has no name tag.",
       tags: ["name"],
+      resolver: "name",
     });
   }
 
