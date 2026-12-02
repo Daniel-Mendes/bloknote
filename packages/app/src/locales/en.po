@@ -3925,18 +3925,15 @@ msgstr "No {0} climbs in this place."
 msgid "Filter for gyms"
 msgstr "Filter for gyms"
 
-#. 0: stats.gyms
-#: src/lib/components/sector-stats.svelte
-msgid "{0} gyms"
-msgstr "{0} gyms"
+#~ msgid "{0} gyms"
+#~ msgstr "{0} gyms"
 
 #: src/lib/components/sector-stats.svelte
 msgid "Filter for ungraded climbs"
 msgstr "Filter for ungraded climbs"
 
-#: src/lib/components/sector-stats.svelte
-msgid "<0/> Gyms here do not have outdoor route charts."
-msgstr "<0/> Gyms here do not have outdoor route charts."
+#~ msgid "<0/> Gyms here do not have outdoor route charts."
+#~ msgstr "<0/> Gyms here do not have outdoor route charts."
 
 #: src/lib/components/sector-stats.svelte
 msgid "Not much climbing data here yet. Charts will appear when routes or gyms are added."
@@ -4078,3 +4075,9 @@ msgstr "Forecasts by Open-Meteo"
 
 #~ msgid "{0} size-4 text-muted-foreground"
 #~ msgstr "{0} size-4 text-muted-foreground"
+
+#: src/lib/components/sector-stats.svelte
+msgid "# gym"
+msgid_plural "# gyms"
+msgstr[0] "# gym"
+msgstr[1] "# gyms"

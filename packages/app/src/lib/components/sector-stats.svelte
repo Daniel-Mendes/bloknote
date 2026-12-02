@@ -62,6 +62,11 @@
     aid: "Aid",
     viaFerrata: "Via ferrata",
   };
+  const hasCharts = $derived(
+    stats?.disciplines.some((discipline) =>
+      discipline.styles.some((style) => Object.keys(style.grades).length > 0),
+    ) ?? false,
+  );
 
   function displayScale(type: StatGradeType): ScaleId {
     if (type === "route") {
@@ -145,7 +150,7 @@
           onclick={selectGyms}
           title="Filter for gyms"
         >
-          {stats.gyms} gyms
+          {plural(stats.gyms, ["# gym", "# gyms"], i18n.locale)}
         </Button>
       {/if}
       {#if stats.ungraded > 0}
@@ -161,8 +166,8 @@
       {/if}
     </div>
 
-    <div class={compact ? "grid gap-3" : "grid gap-4 md:grid-cols-2 xl:grid-cols-3"}>
-      {#if stats.disciplines.some((discipline) => discipline.styles.some((style) => Object.keys(style.grades).length > 0))}
+    {#if hasCharts}
+      <div class={compact ? "grid gap-3" : "grid gap-4 md:grid-cols-2 xl:grid-cols-3"}>
         {#each stats.disciplines as discipline (discipline.type)}
         {#if discipline.styles.some((style) => Object.keys(style.grades).length > 0)}
           <GradeHistogram
@@ -199,13 +204,8 @@
           />
         {/if}
         {/each}
-      {:else if stats.gyms > 0}
-        <div class="flex items-center gap-2 rounded-md border border-dashed p-3 text-sm text-muted-foreground">
-          <span class="icon-[lucide--building] size-4 shrink-0" aria-hidden="true"></span>
-          Gyms here do not have outdoor route charts.
-        </div>
-      {/if}
-    </div>
+      </div>
+    {/if}
   </section>
   {#if notice}
     <div
