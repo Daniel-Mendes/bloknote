@@ -382,15 +382,6 @@
           </button>
         {/if}
       </div>
-      <Button
-        variant="outline"
-        size="icon"
-        aria-label="Collapse all"
-        title="Collapse all"
-        onclick={() => collapseVersion++}
-      >
-        <span class="icon-[lucide--chevrons-down-up] shrink-0 size-4"></span>
-      </Button>
       <!-- Opens the search dialog with all the options (issue #166). Highlighted while a search is active. -->
       <Button
         variant={searchState.hasFilters ? "default" : "outline"}
@@ -458,9 +449,19 @@
     {/if}
     {#if !(searchState.result?.status === "done" && searchState.result.matches.size === 0)}
       <Sidebar.Group>
-        <Sidebar.GroupLabel
-          ><a href={resolve("world")}>{getLocalizedName(appState.tree.root.feature)}</a></Sidebar.GroupLabel
-        >
+        <Sidebar.GroupLabel class="gap-2">
+          <a href={resolve("world")}>{getLocalizedName(appState.tree.root.feature)}</a>
+          <Button
+            class="ms-auto"
+            variant="ghost"
+            size="icon-xs"
+            aria-label="Collapse all"
+            title="Collapse all"
+            onclick={() => collapseVersion++}
+          >
+            <span class="icon-[lucide--chevrons-down-up] size-3.5"></span>
+          </Button>
+        </Sidebar.GroupLabel>
         <Sidebar.GroupContent>
           <ContextMenu.Root>
             <ContextMenu.Trigger>
