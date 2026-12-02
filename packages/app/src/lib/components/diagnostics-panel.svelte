@@ -37,6 +37,7 @@
   let fixableOnly = $state(false);
   const fixingSlugs = new SvelteSet<string>();
   let fixError = $state<string>();
+  let diagnosticsRevision = $state(0);
 
   const isAreaLike = $derived(item.feature.type === "geographic" || featureToType(item.feature) === "area");
 
@@ -65,9 +66,12 @@
     };
   });
 
-  const allEntries = $derived(
-    collectSubtreeDiagnostics(item, slug, dbElements, (entrySlug) => appState.tree.getReactiveNode(entrySlug)),
-  );
+  const allEntries = $derived.by(() => {
+    void diagnosticsRevision;
+    return collectSubtreeDiagnostics(item, slug, dbElements, (entrySlug) =>
+      appState.tree.getReactiveNode(entrySlug),
+    );
+  });
 
   const categories = $derived.by(() => {
     const titles = new Map<string, string>();
@@ -177,10 +181,15 @@
       }
 
       appState.applyTagPatch(targetSlug, patch);
+      const updated = appState.tree.getReactiveNode(targetSlug)?.feature;
+      if (updated && updated.type !== "geographic" && dbElements[targetSlug]) {
+        dbElements = { ...dbElements, [targetSlug]: updated };
+      }
     } catch (error) {
       fixError = error instanceof Error ? error.message : "Could not apply fix.";
     } finally {
       fixingSlugs.delete(targetSlug);
+      diagnosticsRevision++;
     }
   }
 
