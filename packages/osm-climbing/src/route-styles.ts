@@ -21,7 +21,7 @@ export const ROUTE_STYLE_LABELS: Record<string, string> = {
   trad: "Trad",
   aid: "Aid",
   ice: "Ice",
-  mixed: "Mixed",
+  mixed: "Mixed ice",
   dry: "Dry",
   toprope: "Top rope",
   deepwater: "Deep-water solo",
@@ -84,11 +84,9 @@ export function isIceRoute(tags: Record<string, string> | undefined): boolean {
 
 export function isTradRoute(tags: Record<string, string> | undefined): boolean {
   if (!tags) return false;
-  if (tags["climbing:trad"] === "yes" || tags["climbing:mixed"] === "yes") {
-    return true;
-  }
+  if (tags["climbing:trad"] === "yes") return true;
   const style = extractRouteStyle(tags);
-  return style === "trad" || style === "mixed";
+  return style === "trad";
 }
 
 function cross2D(o: [number, number], a: [number, number], b: [number, number]): number {

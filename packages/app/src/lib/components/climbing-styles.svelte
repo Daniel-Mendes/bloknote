@@ -1,10 +1,11 @@
 <script lang="ts">
   import type { Key, OsmFeature } from "osm-api";
   import { getAppState } from "#lib/data/app-state.js";
-  import { getClimbingStyles, isMultipitchRoute } from "@bloknote/osm-climbing";
+  import { getClimbingStyles, isMultipitchRoute, isViaFerrata } from "@bloknote/osm-climbing";
   import * as Popover from "#components/ui/popover/index.js";
   import { Button } from "#components/ui/button/index.js";
   import { Input } from "#components/ui/input/index.js";
+  import { featureToType } from "#lib/data/parse/data.js";
   import { cn } from "#lib/utils.js";
 
   let {
@@ -20,35 +21,71 @@
   } = $props();
   const appState = getAppState();
 
-  const styles = $derived(feature.tags ? getClimbingStyles(feature.tags) : []);
+  const viaFerrata = $derived(feature.tags ? isViaFerrata(feature.tags) : false);
+  const mixedRock = $derived(
+    featureToType(feature) === "route" &&
+      feature.tags?.["climbing:sport"] === "yes" &&
+      feature.tags?.["climbing:trad"] === "yes",
+  );
+  const styles = $derived.by(() => {
+    if (viaFerrata) return [{ key: "viaferrata", label: "Via ferrata", count: undefined }];
+    const current = feature.tags ? getClimbingStyles(feature.tags) : [];
+    if (!mixedRock) return current;
+    return [
+      ...current.filter(({ key }) => key !== "sport" && key !== "trad"),
+      { key: "mixedrock", label: "Mixed rock", count: undefined },
+    ];
+  });
   const canEdit = $derived(editable && !!featureSlug && !!appState.osmUser.loggedIn);
 
   /** Primary climbing styles that can be set on a feature, as OSM tags */
   const STYLE_OPTIONS = [
     ["sport", "Sport"],
     ["trad", "Trad"],
+    ["mixedrock", "Mixed rock"],
     ["boulder", "Boulder"],
     ["toprope", "Top rope"],
     ["aid", "Aid"],
     ["ice", "Ice"],
-    ["mixed", "Mixed"],
+    ["mixed", "Mixed ice"],
     ["dry", "Dry tooling"],
     ["deepwater", "Deep-water solo"],
+    ["viaferrata", "Via ferrata"],
   ] as const;
 
-  const selected = $derived(styles.find((s) => STYLE_OPTIONS.some(([key]) => key === s.key))?.key);
+  const selected = $derived(
+    viaFerrata
+      ? "viaferrata"
+      : mixedRock
+        ? "mixedrock"
+        : styles.find((s) => STYLE_OPTIONS.some(([key]) => key === s.key))?.key,
+  );
   const isMultipitch = $derived(isMultipitchRoute(feature.tags));
   const rawPitches = $derived(feature.tags?.["climbing:pitches"]?.trim() ?? "");
 
   /** Replaces the primary climbing style in a single undoable step */
   function setStyle(styleKey: string) {
     if (!featureSlug) return;
-    const patch: { set?: Partial<Record<Key, string>>; remove?: Key[] } = {
-      set: { [`climbing:${styleKey}`]: "yes" },
-    };
-    const remove = STYLE_OPTIONS.map(([key]) => `climbing:${key}` as Key).filter(
-      (key) => key !== `climbing:${styleKey}` && feature.tags?.[key] !== undefined,
-    );
+    const patch: { set?: Partial<Record<Key, string>>; remove?: Key[] } = { set: {} };
+    const keep =
+      styleKey === "mixedrock"
+        ? new Set<Key>(["climbing:sport", "climbing:trad"])
+        : new Set<Key>([`climbing:${styleKey}`]);
+    const remove = STYLE_OPTIONS.flatMap(([key]) => {
+      if (key === "mixedrock" || key === "viaferrata") return [];
+      const tag = `climbing:${key}` as Key;
+      return !keep.has(tag) && feature.tags?.[tag] !== undefined ? [tag] : [];
+    });
+    if (styleKey === "viaferrata") {
+      patch.set!.climbing = "via_ferrata";
+    } else {
+      for (const key of keep) patch.set![key] = "yes";
+      if (feature.tags?.climbing === "via_ferrata") patch.set!.climbing = "route";
+      if (feature.tags?.highway === "via_ferrata") remove.push("highway");
+      if (feature.tags?.sport === "via_ferrata") remove.push("sport");
+      if (feature.tags?.route === "via_ferrata") remove.push("route");
+      if (feature.tags?.via_ferrata_scale !== undefined) remove.push("via_ferrata_scale");
+    }
     // Boulders are never multi-pitch: drop the flag and the pitch count when switching to boulder
     if (styleKey === "boulder") {
       if (feature.tags?.["climbing:multipitch"] !== undefined) remove.push("climbing:multipitch");

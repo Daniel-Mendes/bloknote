@@ -625,7 +625,6 @@ msgstr "Velocidad"
 msgid "Multi-pitch"
 msgstr "Varios largos"
 
-#: src/lib/components/climbing-styles.svelte
 #: src/lib/components/shell/sidebar/search-dialog.svelte
 msgid "Mixed"
 msgstr "Mixto"
@@ -2241,6 +2240,8 @@ msgstr ""
 #~ msgid "Connect your Atmosphere account in the <0>Account</0> tab to keep your ticks, bookmarks, and comments."
 #~ msgstr ""
 
+#: src/lib/components/climbing-styles.svelte
+#: src/lib/components/climbing-styles.svelte
 #: src/lib/components/sector-stats.svelte
 #: src/lib/components/shell/sidebar/app-sidebar.svelte
 #: src/routes/grade-comparison/+layout.svelte
@@ -3987,4 +3988,13 @@ msgstr ""
 #. 0: featureName
 #: src/lib/components/diagnostics-panel.svelte
 msgid "Open diagnostics for {0}"
+msgstr ""
+
+#: src/lib/components/climbing-styles.svelte
+#: src/lib/components/climbing-styles.svelte
+msgid "Mixed rock"
+msgstr ""
+
+#: src/lib/components/climbing-styles.svelte
+msgid "Mixed ice"
 msgstr ""

@@ -97,7 +97,7 @@ const climbingStyleLabels = [
   ["speed", "Speed"],
   ["multipitch", "Multi-pitch"],
   ["ice", "Ice"],
-  ["mixed", "Mixed"],
+  ["mixed", "Mixed ice"],
   ["dry", "Dry tooling"],
   ["aid", "Aid"],
   ["deepwater", "Deep-water solo"],

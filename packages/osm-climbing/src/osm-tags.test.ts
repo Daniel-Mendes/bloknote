@@ -145,10 +145,12 @@ describe("climbing styles", () => {
         "climbing:sport": "yes",
         "climbing:trad": "2",
         "climbing:ice": "no",
+        "climbing:mixed": "yes",
       }),
     ).toEqual([
       { key: "sport", label: "Sport", count: undefined },
       { key: "trad", label: "Trad", count: 2 },
+      { key: "mixed", label: "Mixed ice", count: undefined },
     ]);
   });
 });

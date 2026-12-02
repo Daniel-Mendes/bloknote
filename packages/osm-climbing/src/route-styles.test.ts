@@ -43,11 +43,11 @@ describe("route-styles", () => {
     expect(contour[0]).toEqual(contour[contour.length - 1]);
   });
 
-  it("identifies trad and mixed routes for cam symbol display", () => {
+  it("identifies trad and mixed-rock routes for cam symbol display", () => {
     expect(isTradRoute({ "climbing:trad": "yes" })).toBe(true);
-    expect(isTradRoute({ "climbing:mixed": "yes" })).toBe(true);
+    expect(isTradRoute({ "climbing:mixed": "yes" })).toBe(false);
     expect(isTradRoute({ "climbing:sport": "yes", "climbing:trad": "yes" })).toBe(true);
-    expect(isTradRoute({ "climbing:grade:mixed": "M7" })).toBe(true);
+    expect(isTradRoute({ "climbing:grade:mixed": "M7" })).toBe(false);
     expect(isTradRoute({ "climbing:sport": "yes" })).toBe(false);
     expect(isTradRoute({ "climbing:boulder": "yes" })).toBe(false);
     expect(isTradRoute({})).toBe(false);
