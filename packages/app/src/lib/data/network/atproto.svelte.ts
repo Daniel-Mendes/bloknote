@@ -18,9 +18,11 @@ import {
 } from "@atproto/oauth-client-browser";
 import type { OsmFeature } from "osm-api";
 import { hasScaleFields } from "../grading-scale-record.js";
+import { atprotoReturnPath } from "./atproto-return.js";
 
 const BASE = "/bloknote";
 const SESSION_STORAGE_KEY = "bloknote:atproto-session";
+const RETURN_STORAGE_KEY = "bloknote:atproto-return";
 const HANDLES_STORAGE_KEY = "bloknote:atproto-handles";
 const TICKS_STORAGE_KEY = "bloknote:atproto-ticks";
 const STARS_STORAGE_KEY = "bloknote:atproto-stars";
@@ -244,6 +246,7 @@ async function xrpcErrorMessage(res: Response): Promise<string> {
 
 class AtProtoClient {
   session = $state<AtProtoSession | undefined>(loadSession());
+  initializing = $state(false);
   /** Avatar URL of the connected Bluesky account, from the public profile (issue #273) */
   avatar = $state<string>();
   /**
@@ -281,6 +284,7 @@ class AtProtoClient {
 
   constructor() {
     if (browser) {
+      this.initializing = true;
       // Drop legacy app-password sessions: logging in now requires the full
       // OAuth flow and no longer uses credentials stored in localStorage
       const legacy = localStorage.getItem(SESSION_STORAGE_KEY);
@@ -318,7 +322,10 @@ class AtProtoClient {
     this.#ready ??= (async () => {
       this.#client ??= await createOAuthClient();
       const result = await this.#client.init();
-      if (result) await this.#activate(result.session);
+      if (result) {
+        await this.#activate(result.session);
+        this.#redirectAfterOAuth();
+      }
     })();
     try {
       await this.#ready;
@@ -326,6 +333,19 @@ class AtProtoClient {
       console.error("ATProto session initialization failed", error);
       this.#oauthSession = undefined;
       this.session = undefined;
+      sessionStorage.removeItem(RETURN_STORAGE_KEY);
+    } finally {
+      this.initializing = false;
+    }
+  }
+
+  #redirectAfterOAuth() {
+    const stored = sessionStorage.getItem(RETURN_STORAGE_KEY);
+    sessionStorage.removeItem(RETURN_STORAGE_KEY);
+    if (!stored) return;
+    const returnTo = atprotoReturnPath(stored, location.origin);
+    if (returnTo && returnTo !== `${location.pathname}${location.search}${location.hash}`) {
+      location.replace(returnTo);
     }
   }
 
@@ -639,13 +659,16 @@ class AtProtoClient {
   }
 
   /** Starts the ATProto OAuth flow: the user is redirected to their data server to authorize the app */
-  async signIn(handle: string): Promise<void> {
+  async signIn(handle: string, returnTo?: string): Promise<void> {
     await this.#start();
     const cleaned = handle.trim().replace(/^@/, "");
     if (!cleaned) throw new Error("Enter your ATProto handle or DID");
     if (!this.#client) throw new Error("ATProto is only available in the browser");
+    const target = atprotoReturnPath(returnTo ?? location.href, location.origin);
+    if (!target) throw new Error("Cannot return to an external page after login");
+    sessionStorage.setItem(RETURN_STORAGE_KEY, target);
     // Never resolves on success: the browser navigates away, and the session is
-    // activated by #start() once the OAuth server redirects back to /settings
+    // activated by #start() once the OAuth server redirects back to the registered account route
     await this.#client.signIn(cleaned);
   }
 
