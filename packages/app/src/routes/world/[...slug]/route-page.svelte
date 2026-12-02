@@ -11,6 +11,7 @@
   import HolyGrade from "#components/grade/holy-grade.svelte";
   import { getGrade } from "@bloknote/osm-climbing";
   import { getLocalizedName } from "#lib/data/parse/localized-name.js";
+  import WeatherWidget from "#lib/components/weather-widget.svelte";
 
   let {
     item = $bindable(),
@@ -97,6 +98,10 @@
   {/if}
   <ClimbingProviderLinks {feature} />
 </div>
+
+{#if coordinates}
+  <WeatherWidget {coordinates} />
+{/if}
 
 <CommonsTopo {feature} featureSlug={slug} />
 

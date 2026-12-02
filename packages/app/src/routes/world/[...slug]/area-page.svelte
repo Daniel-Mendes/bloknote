@@ -11,6 +11,7 @@
   import type { OsmFeature } from "osm-api";
   import type { DataTree } from "#lib/types.js";
   import MapLinks from "#lib/components/map-links.svelte";
+  import WeatherWidget from "#lib/components/weather-widget.svelte";
 
   let {
     item = $bindable(),
@@ -49,6 +50,7 @@
 
 {#if coordinates}
   <MapLinks {coordinates} name={feature.tags?.name} />
+  <WeatherWidget {coordinates} />
 {/if}
 
 {#await import("#lib/components/sector-stats.svelte")}

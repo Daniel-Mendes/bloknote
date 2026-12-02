@@ -3,6 +3,7 @@
   import { resolve } from "$app/paths";
   import { localDb, DATA_STALE_AFTER_DAYS } from "#lib/data/db/local-db.svelte.js";
   import { apiUrl } from "#lib/data/network/api-url.js";
+  import { pruneWeatherCache } from "#lib/data/network/weather.js";
   import { Button } from "#components/ui/button/index.js";
 
   const downloading = $derived(localDb.status === "downloading");
@@ -93,6 +94,7 @@
   });
 
   onMount(() => {
+    pruneWeatherCache();
     void initLocale();
     void checkForDataUpdate();
     const interval = setInterval(checkForDataUpdate, DATA_REFRESH_INTERVAL);

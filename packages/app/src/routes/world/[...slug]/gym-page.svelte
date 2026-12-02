@@ -9,6 +9,7 @@
   import ClimbingProviderLinks from "#lib/components/climbing-provider-links.svelte";
   import EditableOpeningHours from "#lib/components/editable/editable-opening-hours.svelte";
   import { getFee, getFeeCharge, getWebsite } from "#lib/data/parse/gym-tags.js";
+  import WeatherWidget from "#lib/components/weather-widget.svelte";
 
   let {
     item = $bindable(),
@@ -72,6 +73,10 @@
 </div>
 
 <ClimbingProviderLinks {feature} />
+
+{#if coordinates}
+  <WeatherWidget {coordinates} />
+{/if}
 
 <EditableOpeningHours {feature} featureSlug={slug} />
 

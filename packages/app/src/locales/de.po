@@ -3404,10 +3404,8 @@ msgstr ""
 msgid "Remove this filter"
 msgstr ""
 
-#: src/lib/components/share-bsky-button.svelte
-#: src/lib/components/share-bsky-button.svelte
-msgid "Share this page on Bluesky"
-msgstr ""
+#~ msgid "Share this page on Bluesky"
+#~ msgstr ""
 
 #: src/lib/components/way-osm-data.svelte
 msgid "Could not load the way nodes."
@@ -4041,3 +4039,42 @@ msgstr[1] ""
 #: src/lib/components/charts/grade-histogram.svelte
 msgid "{0} · {1} at {2}"
 msgstr ""
+
+#: src/lib/components/weather-widget.svelte
+msgid "Could not load the weather"
+msgstr ""
+
+#. 0: new Date(fetchedAt).toLocaleString(undefined, { month\\: "short", day\\: "numeric", hour\\: "numeric", minute\\: "2-digit", })
+#: src/lib/components/weather-widget.svelte
+msgid "Fetched {0}"
+msgstr ""
+
+#: src/lib/components/weather-widget.svelte
+#: src/lib/components/weather-widget.svelte
+msgid "Weather forecast"
+msgstr ""
+
+#. 0: error
+#: src/lib/components/weather-widget.svelte
+msgid "Weather unavailable: {0}"
+msgstr ""
+
+#: src/lib/components/weather-widget.svelte
+msgid "Weather"
+msgstr ""
+
+#: src/lib/components/weather-widget.svelte
+msgid "Past weather <0/>"
+msgstr ""
+
+#. 0: hour.probability ?? 0; 1: Math.round(hour.wind)
+#: src/lib/components/weather-widget.svelte
+msgid "{0}% · {1} km/h"
+msgstr ""
+
+#: src/lib/components/weather-widget.svelte
+msgid "Forecasts by Open-Meteo"
+msgstr ""
+
+#~ msgid "{0} size-4 text-muted-foreground"
+#~ msgstr ""
