@@ -1,29 +1,27 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
-  import EditableDescription from "#lib/components/editable/editable-description.svelte";
-  import CommonsTopo from "#lib/components/commons-topo.svelte";
   import RouteLogbook from "#lib/components/route-logbook.svelte";
   import type { DataTree } from "#lib/types.js";
   import type { DataJSON } from "@bloknote/climbing-data-gen";
   import type { OsmFeature } from "osm-api";
-  import ClimbingProviderLinks from "#lib/components/climbing-provider-links.svelte";
-  import MapLinks from "#lib/components/map-links.svelte";
   import HolyGrade from "#components/grade/holy-grade.svelte";
   import { getGrade } from "@bloknote/osm-climbing";
   import { getLocalizedName } from "#lib/data/parse/localized-name.js";
-  import WeatherWidget from "#lib/components/weather-widget.svelte";
+  import OverviewCard from "./overview-card.svelte";
 
   let {
     item = $bindable(),
     slug,
     coordinates,
     companion,
+    onshowmap,
   }: {
     item: DataTree<OsmFeature>;
     slug: string;
     coordinates?: { lat: number; lon: number };
     /** The bottom/top point paired with this route, when the route is mapped with two points (issue #135) */
     companion?: { slug: string; feature: DataJSON };
+    onshowmap?: () => void;
   } = $props();
 
   const feature = $derived(item.feature);
@@ -43,7 +41,9 @@
   }
 </script>
 
-<EditableDescription {feature} featureSlug={slug} />
+<OverviewCard {feature} featureSlug={slug} {coordinates} {onshowmap} />
+
+<RouteLogbook {feature} />
 
 {#if companion && companion.feature.type !== "geographic"}
   {@const companionFeature = companion.feature as OsmFeature}
@@ -68,7 +68,6 @@
     </a>
   </p>
 {/if}
-
 {#if wayChildren.length > 0}
   <section class="flex flex-col gap-1.5" aria-label="Points of the route">
     <h2 class="text-sm font-semibold">Points ({wayChildren.length})</h2>
@@ -91,18 +90,3 @@
     </ul>
   </section>
 {/if}
-
-<div class="flex flex-wrap items-center gap-2">
-  {#if coordinates}
-    <MapLinks {coordinates} name={feature.tags?.name} />
-  {/if}
-  <ClimbingProviderLinks {feature} />
-</div>
-
-{#if coordinates}
-  <WeatherWidget {coordinates} />
-{/if}
-
-<CommonsTopo {feature} featureSlug={slug} />
-
-<RouteLogbook {feature} />

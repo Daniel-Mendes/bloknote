@@ -8,7 +8,15 @@
     type LoadedWeather,
   } from "#lib/data/network/weather.js";
 
-  let { coordinates }: { coordinates: Coordinates } = $props();
+  let {
+    coordinates,
+    compact = false,
+    expanded = $bindable(false),
+  }: {
+    coordinates: Coordinates;
+    compact?: boolean;
+    expanded?: boolean;
+  } = $props();
   let weather = $state.raw<LoadedWeather>();
   let loading = $state(false);
   let error = $state<string>();
@@ -115,6 +123,25 @@
   <p class="rounded-md border border-destructive/40 p-3 text-sm text-destructive" role="alert">
     Weather unavailable: {error}
   </p>
+{:else if weather && compact && !expanded}
+  {@const preview = days.slice(0, 4)}
+  <button
+    type="button"
+    class="flex w-full items-center gap-3 overflow-x-auto rounded-md bg-muted/40 px-3 py-2 text-left text-xs"
+    aria-label="Show detailed weather forecast"
+    onclick={() => (expanded = true)}
+  >
+    <span class="font-medium text-muted-foreground">Weather</span>
+    {#each preview as day (day.date)}
+      {@const condition = weatherCondition(day.code)}
+      <span class="flex shrink-0 items-center gap-1.5">
+        {@render weatherIcon(condition.icon, condition.label)}
+        <span>{dateLabel(day.date).split(",")[0]}</span>
+        <span class="font-medium">{Math.round(day.max)}°</span>
+      </span>
+    {/each}
+    <span class="icon-[lucide--chevron-down] ms-auto size-3.5 shrink-0" aria-hidden="true"></span>
+  </button>
 {:else if weather}
   {@const pastUrl = `https://open-meteo.com/en/docs/historical-weather-api?latitude=${coordinates.lat}&longitude=${coordinates.lon}&timezone=auto`}
   <section class="flex flex-col gap-2 rounded-md border p-3.5" aria-label="Weather forecast">
@@ -123,8 +150,20 @@
       {#if weather.cached}
         <span class="text-xs text-muted-foreground">{fetchedLabel(weather.fetchedAt)}</span>
       {/if}
+      {#if compact}
+        <button
+          type="button"
+          class="ms-auto inline-flex items-center gap-1 text-xs text-muted-foreground"
+          onclick={() => (expanded = false)}
+        >
+          Compact
+          <span class="icon-[lucide--chevron-up] size-3.5" aria-hidden="true"></span>
+        </button>
+      {/if}
       <a
-        class="ms-auto inline-flex items-center gap-1 text-xs underline underline-offset-2"
+        class={compact
+          ? "inline-flex items-center gap-1 text-xs underline underline-offset-2"
+          : "ms-auto inline-flex items-center gap-1 text-xs underline underline-offset-2"}
         href={pastUrl}
         target="_blank"
         rel="noopener noreferrer"
@@ -174,6 +213,11 @@
         </div>
       {/each}
     </div>
-    <p class="text-[11px] text-muted-foreground">Forecasts by Open-Meteo</p>
+    <p class="text-[11px] text-muted-foreground">
+      Forecasts by
+      <a class="underline underline-offset-2" href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">
+        Open-Meteo
+      </a>
+    </p>
   </section>
 {/if}

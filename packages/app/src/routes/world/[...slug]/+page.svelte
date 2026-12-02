@@ -47,6 +47,7 @@
   import { getParentSlug } from "#lib/helpers/slug.js";
   import { findRoutePartPairs, isRouteBottom, isRouteTop, routeCompanionsBySlug } from "#lib/data/parse/route-parts.js";
   import { moveCliffNode } from "#lib/data/cliffs.svelte.js";
+  import AreaKindPicker from "./area-kind-picker.svelte";
 
   type PageTab = "overview" | "map" | "osm" | "diagnostics" | "pulse";
   function parseTab(value: string | null): PageTab | undefined {
@@ -345,6 +346,9 @@
     <BookmarkButton class="ms-auto" feature={item.feature} />
   {:else}
     <EditableName feature={item.feature} featureSlug={itemSlug} />
+    {#if itemType === "area"}
+      <AreaKindPicker feature={item.feature} featureSlug={itemSlug} />
+    {/if}
     {#if itemType === "route"}
       {@const routeTags = (item.feature as OsmFeature).tags ?? {}}
       {@const isProject = isProjectRoute(routeTags)}
@@ -439,13 +443,19 @@
     {:else if itemType === "geographic"}
       <GeographicPage bind:item={item as DataTree<GeographicFolderElement>} />
     {:else if itemType === "area"}
-      <AreaPage bind:item={item as DataTree<OsmFeature>} slug={itemSlug} {coordinates} />
+      <AreaPage
+        bind:item={item as DataTree<OsmFeature>}
+        slug={itemSlug}
+        {coordinates}
+        onshowmap={() => onTabChange("map")}
+      />
     {:else if itemType === "route"}
       <RoutePage
         bind:item={item as DataTree<OsmFeature>}
         slug={itemSlug}
         // Routes without their own position (mapped as ways) fall back to the parent crag's position
         coordinates={coordinates ?? fallbackCoordinates}
+        onshowmap={() => onTabChange("map")}
         companion={routeCompanion}
       />
     {:else if itemType === "gym"}

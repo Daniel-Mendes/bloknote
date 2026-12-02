@@ -21,7 +21,17 @@
   import TopoOverlay from "./topo/topo-overlay.svelte";
   import TopoViewer from "./topo/topo-viewer.svelte";
 
-  const { feature, featureSlug }: { feature: OsmFeature; featureSlug: string } = $props();
+  let {
+    feature,
+    featureSlug,
+    embedded = false,
+    expanded = $bindable(false),
+  }: {
+    feature: OsmFeature;
+    featureSlug: string;
+    embedded?: boolean;
+    expanded?: boolean;
+  } = $props();
   const appState = getAppState();
   const tags = $derived(feature.tags ?? {});
 
@@ -127,56 +137,105 @@
   }
 </script>
 
-<section class="flex flex-col gap-2" aria-label="Images">
-  <h2 class="text-sm font-semibold">Images</h2>
-
-  <div class="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2">
-    {#each carouselImages as image (image.normalizedTitle)}
-      {@const imageData = directCommonsImage(image, resolvedCategories)}
-      {@const ratio = ratios[image.normalizedTitle]}
-      {@const paths = ratio ? overlayPathsFor(image) : []}
-      <button
-        type="button"
-        class="group relative flex h-40 w-52 shrink-0 snap-start items-center justify-center overflow-hidden rounded-md border bg-muted text-left transition hover:ring-2 hover:ring-ring sm:h-44 sm:w-56"
-        aria-label="Expand image"
-        onclick={() => (expandedImage = image)}
-      >
-        {#if imageData && !failedImages[image.normalizedTitle]}
-          <div class="relative inline-flex max-h-full max-w-full" style:aspect-ratio={ratio}>
-            <img
-              src={imageData.src}
-              alt={feature.tags?.name ?? "Climbing image"}
-              class="block h-auto max-h-40 w-auto max-w-52 select-none sm:max-h-44 sm:max-w-56"
-              onload={(event) => {
-                const { naturalWidth, naturalHeight } = event.currentTarget as HTMLImageElement;
-                if (naturalWidth && naturalHeight) {
-                  ratios[image.normalizedTitle] = naturalWidth / naturalHeight;
-                }
-              }}
-              onerror={() => (failedImages[image.normalizedTitle] = true)}
-            />
-            {#if ratio}
-              <TopoOverlay {ratio} {paths} compact />
-            {/if}
-          </div>
-        {:else if loadingCategories[image.key]}
-          <span class="px-3 text-xs text-muted-foreground">Loading…</span>
-        {:else}
-          <span class="px-3 text-xs text-muted-foreground">Image unavailable</span>
+{#snippet imageButton(image: CommonsImage)}
+  {@const imageData = directCommonsImage(image, resolvedCategories)}
+  {@const ratio = ratios[image.normalizedTitle]}
+  {@const paths = ratio ? overlayPathsFor(image) : []}
+  <button
+    type="button"
+    class="group relative flex h-40 w-52 shrink-0 snap-start items-center justify-center overflow-hidden rounded-md border bg-muted text-left transition hover:ring-2 hover:ring-ring sm:h-44 sm:w-56"
+    aria-label="Expand image"
+    onclick={() => (expandedImage = image)}
+  >
+    {#if imageData && !failedImages[image.normalizedTitle]}
+      <div class="relative inline-flex max-h-full max-w-full" style:aspect-ratio={ratio}>
+        <img
+          src={imageData.src}
+          alt={feature.tags?.name ?? "Climbing image"}
+          class="block h-auto max-h-40 w-auto max-w-52 select-none sm:max-h-44 sm:max-w-56"
+          onload={(event) => {
+            const { naturalWidth, naturalHeight } = event.currentTarget as HTMLImageElement;
+            if (naturalWidth && naturalHeight) ratios[image.normalizedTitle] = naturalWidth / naturalHeight;
+          }}
+          onerror={() => (failedImages[image.normalizedTitle] = true)}
+        />
+        {#if ratio}
+          <TopoOverlay {ratio} {paths} compact />
         {/if}
-      </button>
-    {/each}
+      </div>
+    {:else if loadingCategories[image.key]}
+      <span class="px-3 text-xs text-muted-foreground">Loading…</span>
+    {:else}
+      <span class="px-3 text-xs text-muted-foreground">Image unavailable</span>
+    {/if}
+  </button>
+{/snippet}
 
+{#if embedded && !expanded}
+  {@const image = carouselImages[0]}
+  {#if image}
+    {@const imageData = directCommonsImage(image, resolvedCategories)}
     <button
       type="button"
-      class="flex h-40 w-40 shrink-0 cursor-pointer snap-start flex-col items-center justify-center gap-2 rounded-md border border-dashed text-muted-foreground transition hover:border-foreground/40 hover:text-foreground sm:h-44 sm:w-44"
+      class="group relative flex h-full min-h-44 w-full items-center justify-center overflow-hidden bg-muted text-left"
+      aria-label="Show all images"
+      onclick={() => (expanded = true)}
+    >
+      {#if imageData && !failedImages[image.normalizedTitle]}
+        <img
+          src={imageData.src}
+          alt={feature.tags?.name ?? "Climbing image"}
+          class="h-full w-full object-cover transition group-hover:scale-[1.02]"
+          onload={(event) => {
+            const { naturalWidth, naturalHeight } = event.currentTarget as HTMLImageElement;
+            if (naturalWidth && naturalHeight) ratios[image.normalizedTitle] = naturalWidth / naturalHeight;
+          }}
+          onerror={() => (failedImages[image.normalizedTitle] = true)}
+        />
+      {:else}
+        <span class="text-xs text-muted-foreground">Image unavailable</span>
+      {/if}
+      <span class="absolute bottom-2 left-1/2 -translate-x-1/2 rounded-md bg-background/90 px-2.5 py-1 text-xs font-medium shadow">
+        Show all images ({carouselImages.length})
+      </span>
+    </button>
+  {:else}
+    <button
+      type="button"
+      class="flex h-full min-h-44 w-full flex-col items-center justify-center gap-2 bg-muted/30 text-muted-foreground hover:bg-muted/50 hover:text-foreground"
       onclick={() => (addOpen = true)}
     >
-      <span aria-hidden="true" class="icon-[lucide--image-plus] shrink-0 size-7"></span>
+      <span class="icon-[lucide--image-plus] size-7" aria-hidden="true"></span>
       <span class="text-xs font-medium">Add image...</span>
     </button>
-  </div>
-</section>
+  {/if}
+{:else}
+  <section class="flex flex-col gap-2" aria-label="Images">
+    <div class="flex items-center justify-between gap-2">
+      <h2 class="text-sm font-semibold">Images</h2>
+      {#if embedded}
+        <button type="button" class="text-xs text-muted-foreground hover:text-foreground" onclick={() => (expanded = false)}>
+          Compact view
+        </button>
+      {/if}
+    </div>
+
+    <div class="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2">
+      {#each carouselImages as image (image.normalizedTitle)}
+        {@render imageButton(image)}
+      {/each}
+
+      <button
+        type="button"
+        class="flex h-40 w-40 shrink-0 cursor-pointer snap-start flex-col items-center justify-center gap-2 rounded-md border border-dashed text-muted-foreground transition hover:border-foreground/40 hover:text-foreground sm:h-44 sm:w-44"
+        onclick={() => (addOpen = true)}
+      >
+        <span aria-hidden="true" class="icon-[lucide--image-plus] shrink-0 size-7"></span>
+        <span class="text-xs font-medium">Add image...</span>
+      </button>
+    </div>
+  </section>
+{/if}
 
 <TopoViewer
   bind:image={expandedImage}

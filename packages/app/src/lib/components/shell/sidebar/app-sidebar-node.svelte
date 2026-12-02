@@ -448,7 +448,6 @@
     bind:open
     onmouseenter={() => {
       interacted = true;
-      appState.fetchChildren(slug);
       if (!sidebar.isMobile && ref) sidebarChartPreview.show(item, slug, ref);
     }}
     onmouseleave={() => !sidebar.isMobile && sidebarChartPreview.scheduleClose()}

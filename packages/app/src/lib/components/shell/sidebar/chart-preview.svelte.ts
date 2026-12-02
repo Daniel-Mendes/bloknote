@@ -9,6 +9,7 @@ class SidebarChartPreview {
 
   show(item: DataTree, slug: string, anchor: HTMLElement) {
     clearTimeout(this.#closeTimer);
+    if (this.slug === slug && this.item === item) return;
     const bounds = anchor.getBoundingClientRect();
     this.item = item;
     this.slug = slug;

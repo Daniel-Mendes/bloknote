@@ -4,8 +4,20 @@
   import { MAP_PROVIDERS, type MapCoordinates, type MapProvider } from "#lib/data/map-providers.js";
   import { settings } from "#lib/data/settings.svelte.js";
   import { IsMobile } from "#lib/hooks/is-mobile.svelte.js";
+  import type { OsmFeature } from "osm-api";
+  import { getClimbingProviderLinks } from "#lib/data/climbing-providers.js";
 
-  let { coordinates, name }: { coordinates: MapCoordinates; name?: string } = $props();
+  let {
+    coordinates,
+    name,
+    feature,
+    onshowmap,
+  }: {
+    coordinates: MapCoordinates;
+    name?: string;
+    feature?: OsmFeature;
+    onshowmap?: () => void;
+  } = $props();
 
   const isMobile = new IsMobile();
   let open = $state(false);
@@ -15,9 +27,14 @@
   const extraProviders = $derived(
     MAP_PROVIDERS.filter((provider) => !settings.isMapProviderEnabled(provider.id, isMobile.current)),
   );
+  const climbingLinks = $derived(feature ? getClimbingProviderLinks(feature) : []);
 
   function linkAttrs(provider: MapProvider) {
     return provider.external ? { target: "_blank", rel: "noopener noreferrer" } : {};
+  }
+
+  function climbingLabel(id: (typeof climbingLinks)[number]["id"]): string {
+    return id === "thecrag" ? "theCrag" : id === "mountainproject" ? "Mountain Project" : "OpenClimbing";
   }
 </script>
 
@@ -26,14 +43,14 @@
     {#snippet child({ props })}
       <Button {...props} variant="outline" size="sm" class="self-start">
         <span aria-hidden="true" class="icon-[lucide--map] shrink-0 size-4"></span>
-        Navigate...
+        {feature ? "Open in..." : "Navigate..."}
       </Button>
     {/snippet}
   </Sheet.Trigger>
 
   <Sheet.Content side="bottom" class="mx-auto max-w-lg rounded-t-xl max-h-[85vh] overflow-y-auto">
     <Sheet.Header>
-      <Sheet.Title>Open in maps</Sheet.Title>
+      <Sheet.Title>{feature ? "Open in..." : "Open in maps"}</Sheet.Title>
       <Sheet.Description>
         {name ? `Choose a maps provider for ${name}.` : "Choose a maps provider."}
         {#if !isMobile.current}
@@ -43,11 +60,46 @@
     </Sheet.Header>
 
     <div class="flex flex-col gap-2 px-4 pb-5">
+      {#if onshowmap}
+        <button
+          type="button"
+          class="flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm hover:underline"
+          onclick={() => {
+            open = false;
+            onshowmap();
+          }}
+        >
+          <span class="font-medium">Show on map</span>
+          <span class="icon-[lucide--map] size-4 text-muted-foreground" aria-hidden="true"></span>
+        </button>
+      {/if}
+
+      {#if onshowmap || climbingLinks.length > 0}
+        <p class="pt-1 text-xs font-medium text-muted-foreground">Navigate</p>
+      {/if}
       {#if enabledProviders.length === 0}
         <p class="py-2 text-sm text-muted-foreground">No map providers enabled. Use "More" below to turn some on.</p>
       {:else}
         {#each enabledProviders as provider (provider.id)}
           {@render providerRow(provider, true)}
+        {/each}
+      {/if}
+
+      {#if climbingLinks.length > 0}
+        <p class="pt-2 text-xs font-medium text-muted-foreground">Climbing providers</p>
+        {#each climbingLinks as link (link.id)}
+          <a
+            href={link.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            onclick={() => (open = false)}
+            class="flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm hover:underline"
+          >
+            <span class="font-medium">
+              {link.direct ? climbingLabel(link.id) : `Search on ${climbingLabel(link.id)}`}
+            </span>
+            <span class="icon-[lucide--external-link] size-4 text-muted-foreground" aria-hidden="true"></span>
+          </a>
         {/each}
       {/if}
 

@@ -1,57 +1,27 @@
 <script lang="ts">
-  import EditableDescription from "#components/editable/editable-description.svelte";
   import ChildrenTable from "./children-table.svelte";
-  import ClimbingStyles from "#components/climbing-styles.svelte";
-  import CommonsTopo from "#lib/components/commons-topo.svelte";
-  import { getAreaKindLabel } from "#lib/data/parse/diagnostics.js";
-  import { Button } from "#components/ui/button/index.js";
   import Loader from "#components/ui/loader.svelte";
-  import ClimbingProviderLinks from "#lib/components/climbing-provider-links.svelte";
-  import { resolve } from "$app/paths";
   import type { OsmFeature } from "osm-api";
   import type { DataTree } from "#lib/types.js";
-  import MapLinks from "#lib/components/map-links.svelte";
-  import WeatherWidget from "#lib/components/weather-widget.svelte";
+  import OverviewCard from "./overview-card.svelte";
+  import RouteLogbook from "#lib/components/route-logbook.svelte";
 
   let {
     item = $bindable(),
     slug,
     coordinates,
+    onshowmap,
   }: {
     item: DataTree<OsmFeature>;
     slug: string;
     coordinates?: { lat: number; lon: number };
+    onshowmap?: () => void;
   } = $props();
 
   const feature = $derived(item.feature);
-  const kindLabel = $derived(getAreaKindLabel(feature));
 </script>
 
-<CommonsTopo {feature} featureSlug={slug} />
-
-<div class="flex flex-wrap items-center justify-between gap-2">
-  <div class="flex flex-wrap items-center gap-2">
-    <span class="rounded bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">{kindLabel}</span>
-    <ClimbingStyles {feature} />
-  </div>
-  <a
-    href={resolve(`/print?slug=${encodeURIComponent(slug)}`)}
-    class="inline-flex size-7 items-center justify-center rounded-md border text-muted-foreground transition hover:bg-accent hover:text-foreground"
-    aria-label="Print this sector"
-    title="Print"
-  >
-    <span class="icon-[lucide--printer] shrink-0 size-4"></span>
-  </a>
-</div>
-
-<EditableDescription {feature} featureSlug={slug} />
-
-<ClimbingProviderLinks {feature} />
-
-{#if coordinates}
-  <MapLinks {coordinates} name={feature.tags?.name} />
-  <WeatherWidget {coordinates} />
-{/if}
+<OverviewCard {feature} featureSlug={slug} {coordinates} {onshowmap} />
 
 {#await import("#lib/components/sector-stats.svelte")}
   <Loader class="h-24" />
@@ -60,3 +30,5 @@
 {/await}
 
 <ChildrenTable bind:item />
+
+<RouteLogbook {feature} />

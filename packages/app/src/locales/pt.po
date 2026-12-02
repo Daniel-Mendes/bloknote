@@ -169,6 +169,7 @@ msgid "Unnamed"
 msgstr "Sem nome"
 
 #: src/routes/grade-comparison/+layout.svelte
+#: src/routes/world/[...slug]/overview-card.svelte
 msgid "Route"
 msgstr "Via"
 
@@ -176,6 +177,7 @@ msgstr "Via"
 #: src/lib/components/map-legend.svelte
 #: src/lib/components/shell/sidebar/search-dialog.svelte
 #: src/routes/grade-comparison/+layout.svelte
+#: src/routes/world/[...slug]/area-kind-picker.svelte
 msgid "Boulder"
 msgstr "Boulder"
 
@@ -877,6 +879,7 @@ msgid "Type (stroke)"
 msgstr "Tipo (traço)"
 
 #: src/lib/components/map-legend.svelte
+#: src/routes/world/[...slug]/children-table.svelte
 msgid "Gym"
 msgstr "Academia"
 
@@ -947,6 +950,7 @@ msgid "Expand image"
 msgstr "Ampliar imagem"
 
 #: src/lib/components/commons-topo.svelte
+#: src/lib/components/commons-topo.svelte
 msgid "Climbing image"
 msgstr "Imagem de escalada"
 
@@ -956,9 +960,11 @@ msgid "Loading…"
 msgstr "Carregando…"
 
 #: src/lib/components/commons-topo.svelte
+#: src/lib/components/commons-topo.svelte
 msgid "Image unavailable"
 msgstr "Imagem indisponível"
 
+#: src/lib/components/commons-topo.svelte
 #: src/lib/components/commons-topo.svelte
 msgid "Add image..."
 msgstr "Adicionar imagem..."
@@ -1982,6 +1988,7 @@ msgid "Search on theCrag"
 msgstr ""
 
 #: src/lib/components/climbing-provider-links.svelte
+#: src/lib/components/map-links.svelte
 msgid "Mountain Project"
 msgstr ""
 
@@ -1990,6 +1997,7 @@ msgid "Search on Mountain Project"
 msgstr ""
 
 #: src/lib/components/climbing-provider-links.svelte
+#: src/lib/components/map-links.svelte
 #: src/routes/settings/logbook/tick-import.svelte
 msgid "OpenClimbing"
 msgstr ""
@@ -2291,6 +2299,7 @@ msgid "Cliffs"
 msgstr ""
 
 #: src/lib/components/map-legend.svelte
+#: src/lib/components/map-links.svelte
 msgid "Show on map"
 msgstr ""
 
@@ -2306,9 +2315,8 @@ msgstr ""
 msgid "Subscribe to the RSS feed of recently added or edited climbs"
 msgstr ""
 
-#: src/lib/components/map-links.svelte
-msgid "<0/> Navigate..."
-msgstr ""
+#~ msgid "<0/> Navigate..."
+#~ msgstr ""
 
 #: src/lib/components/tick-button.svelte
 #: src/lib/components/tick-button.svelte
@@ -2667,6 +2675,8 @@ msgid "<0/> <1/> The route will be added to {0}. <2/>"
 msgstr ""
 
 #: src/lib/components/shell/sidebar/search-dialog.svelte
+#: src/routes/world/[...slug]/children-table.svelte
+#: src/routes/world/[...slug]/children-table.svelte
 msgid "Ticked"
 msgstr ""
 
@@ -3413,10 +3423,8 @@ msgstr ""
 msgid "Remove this filter"
 msgstr ""
 
-#: src/lib/components/share-bsky-button.svelte
-#: src/lib/components/share-bsky-button.svelte
-msgid "Share this page on Bluesky"
-msgstr ""
+#~ msgid "Share this page on Bluesky"
+#~ msgstr ""
 
 #: src/lib/components/way-osm-data.svelte
 msgid "Could not load the way nodes."
@@ -3662,12 +3670,14 @@ msgid "{0} m"
 msgstr ""
 
 #. 0: tags["climbing:bolts"]
+#. 0: tags["climbing:bolts"]
 #: src/routes/print/+page.svelte
+#: src/routes/world/[...slug]/overview-card.svelte
 msgid "{0} bolts"
 msgstr ""
 
 #: src/routes/print/+page.svelte
-#: src/routes/world/[...slug]/area-page.svelte
+#: src/routes/world/[...slug]/overview-card.svelte
 msgid "Print"
 msgstr ""
 
@@ -3697,7 +3707,7 @@ msgstr ""
 msgid "Difficulties"
 msgstr ""
 
-#: src/routes/world/[...slug]/area-page.svelte
+#: src/routes/world/[...slug]/overview-card.svelte
 msgid "Print this sector"
 msgstr ""
 
@@ -4068,6 +4078,7 @@ msgid "Weather unavailable: {0}"
 msgstr ""
 
 #: src/lib/components/weather-widget.svelte
+#: src/lib/components/weather-widget.svelte
 msgid "Weather"
 msgstr ""
 
@@ -4080,9 +4091,8 @@ msgstr ""
 msgid "{0}% · {1} km/h"
 msgstr ""
 
-#: src/lib/components/weather-widget.svelte
-msgid "Forecasts by Open-Meteo"
-msgstr ""
+#~ msgid "Forecasts by Open-Meteo"
+#~ msgstr ""
 
 #~ msgid "{0} size-4 text-muted-foreground"
 #~ msgstr ""
@@ -4225,4 +4235,99 @@ msgstr ""
 
 #: src/routes/settings/logbook/logbook-map.svelte
 msgid "Map heatmap of climbing ticks"
+msgstr ""
+
+#: src/lib/components/weather-widget.svelte
+msgid "Show detailed weather forecast"
+msgstr ""
+
+#: src/lib/components/weather-widget.svelte
+msgid "Compact <0/>"
+msgstr ""
+
+#: src/lib/components/weather-widget.svelte
+msgid "Forecasts by <0>Open-Meteo</0>"
+msgstr ""
+
+#: src/lib/components/map-links.svelte
+#: src/lib/components/map-links.svelte
+msgid "Open in..."
+msgstr ""
+
+#: src/lib/components/map-links.svelte
+msgid "Navigate..."
+msgstr ""
+
+#: src/lib/components/map-links.svelte
+msgid "Navigate"
+msgstr ""
+
+#. 0: climbingLabel(link.id)
+#: src/lib/components/map-links.svelte
+msgid "Search on {0}"
+msgstr ""
+
+#: src/lib/components/map-links.svelte
+msgid "Climbing providers"
+msgstr ""
+
+#: src/lib/components/commons-topo.svelte
+msgid "Show all images"
+msgstr ""
+
+#. 0: carouselImages.length
+#: src/lib/components/commons-topo.svelte
+msgid "Show all images ({0})"
+msgstr ""
+
+#: src/lib/components/commons-topo.svelte
+msgid "Compact view"
+msgstr ""
+
+#: src/routes/world/[...slug]/area-kind-picker.svelte
+#: src/routes/world/[...slug]/overview-card.svelte
+msgid "Area"
+msgstr ""
+
+#: src/routes/world/[...slug]/area-kind-picker.svelte
+msgid "Crag"
+msgstr ""
+
+#. 0: current
+#: src/routes/world/[...slug]/area-kind-picker.svelte
+msgid "Area type: {0}"
+msgstr ""
+
+#: src/routes/world/[...slug]/area-kind-picker.svelte
+msgid "Area type"
+msgstr ""
+
+#: src/routes/world/[...slug]/area-kind-picker.svelte
+msgid "Log in with OpenStreetMap to change this area type."
+msgstr ""
+
+#. 0: route ? 'Route' \\: 'Area'
+#: src/routes/world/[...slug]/overview-card.svelte
+msgid "{0} overview"
+msgstr ""
+
+#: src/routes/world/[...slug]/overview-card.svelte
+msgid "Bolt count unknown"
+msgstr ""
+
+#: src/routes/world/[...slug]/overview-card.svelte
+msgid "First ascensionist unknown"
+msgstr ""
+
+#: src/routes/world/[...slug]/overview-card.svelte
+msgid "<0/> Show on map"
+msgstr ""
+
+#. 0: stats?.total ?? 0
+#: src/routes/world/[...slug]/mini-sector-stats.svelte
+msgid "{0} climbs by difficulty"
+msgstr ""
+
+#: src/routes/world/[...slug]/children-table.svelte
+msgid "Region"
 msgstr ""
