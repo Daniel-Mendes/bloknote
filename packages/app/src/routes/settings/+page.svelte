@@ -70,64 +70,66 @@
 {/snippet}
 
 {#snippet scaleTable(id: string, type: GradingScaleType, scales: Scale[], compareLabel: string, compareHref: string)}
-  <div class="overflow-hidden rounded-xl border bg-muted/50">
-    <Table.Root onmouseleave={() => (inspected = undefined)}>
-      <Table.Header>
-        <Table.Row>
-          <Table.Head class="h-8 py-1 text-xs">Preferred</Table.Head>
-          <Table.Head class="h-8 py-1 text-xs">Understood</Table.Head>
-          <Table.Head class="h-8 py-1 text-xs">Scale</Table.Head>
-        </Table.Row>
-      </Table.Header>
-      <Table.Body>
-        {#each scales as scale (scale.id)}
-          <Table.Row class="cursor-default" onmouseenter={() => (inspected = scaleInfo(scale))}>
-            <Table.Cell class="py-1">
-              <input
-                type="radio"
-                name={`preferred-${id}`}
-                class="size-4 accent-primary"
-                checked={gradingScales.preferred(type) === scale.id}
-                onclick={() =>
-                  gradingScales.setPreferred(
-                    type,
-                    gradingScales.preferred(type) === scale.id ? undefined : (scale.id as PreferredScaleId),
-                  )}
-                aria-label={`Preferred ${scale.name} scale`}
-              />
-            </Table.Cell>
-            <Table.Cell class="py-1">
-              <input
-                type="checkbox"
-                class="size-4 accent-primary"
-                checked={gradingScales.known(type).includes(scale.id as never)}
-                onchange={() => gradingScales.toggleKnown(scale.id as never)}
-                aria-label={`Understand the ${scale.name} scale`}
-              />
-            </Table.Cell>
-            <Table.Cell class="py-1">
-              <span>
-                {scale.name}
-                {#if scale.usedIn}<span class="text-muted-foreground"> · {scale.usedIn}</span>{/if}
-              </span>
-              <Popover.Root>
-                <Popover.Trigger
-                  aria-label={`About the ${scale.name} scale`}
-                  class="ml-1 inline-flex items-center rounded-sm align-middle text-muted-foreground hover:text-foreground sm:hidden"
-                >
-                  <span class="icon-[lucide--info] size-3.5"></span>
-                </Popover.Trigger>
-                <Popover.Content class="w-64 text-sm" side="top">
-                  {@render scaleInfoCard(scaleInfo(scale))}
-                </Popover.Content>
-              </Popover.Root>
-            </Table.Cell>
+  <div class="space-y-1.5">
+    <div class="overflow-hidden rounded-xl border bg-muted/50">
+      <Table.Root onmouseleave={() => (inspected = undefined)}>
+        <Table.Header>
+          <Table.Row>
+            <Table.Head class="h-8 py-1 text-xs">Preferred</Table.Head>
+            <Table.Head class="h-8 py-1 text-xs">Understood</Table.Head>
+            <Table.Head class="h-8 py-1 text-xs">Scale</Table.Head>
           </Table.Row>
-        {/each}
-      </Table.Body>
-    </Table.Root>
+        </Table.Header>
+        <Table.Body>
+          {#each scales as scale (scale.id)}
+            <Table.Row class="cursor-default" onmouseenter={() => (inspected = scaleInfo(scale))}>
+              <Table.Cell class="py-1">
+                <input
+                  type="radio"
+                  name={`preferred-${id}`}
+                  class="size-4 accent-primary"
+                  checked={gradingScales.preferred(type) === scale.id}
+                  onclick={() =>
+                    gradingScales.setPreferred(
+                      type,
+                      gradingScales.preferred(type) === scale.id ? undefined : (scale.id as PreferredScaleId),
+                    )}
+                  aria-label={`Preferred ${scale.name} scale`}
+                />
+              </Table.Cell>
+              <Table.Cell class="py-1">
+                <input
+                  type="checkbox"
+                  class="size-4 accent-primary"
+                  checked={gradingScales.known(type).includes(scale.id as never)}
+                  onchange={() => gradingScales.toggleKnown(scale.id as never)}
+                  aria-label={`Understand the ${scale.name} scale`}
+                />
+              </Table.Cell>
+              <Table.Cell class="py-1 whitespace-normal">
+                <span class="flex flex-col">
+                  <span>{scale.name}</span>
+                  {#if scale.usedIn}<span class="text-xs text-muted-foreground">{scale.usedIn}</span>{/if}
+                </span>
+                <Popover.Root>
+                  <Popover.Trigger
+                    aria-label={`About the ${scale.name} scale`}
+                    class="ml-1 inline-flex items-center rounded-sm align-middle text-muted-foreground hover:text-foreground sm:hidden"
+                  >
+                    <span class="icon-[lucide--info] size-3.5"></span>
+                  </Popover.Trigger>
+                  <Popover.Content class="w-64 text-sm" side="top">
+                    {@render scaleInfoCard(scaleInfo(scale))}
+                  </Popover.Content>
+                </Popover.Root>
+              </Table.Cell>
+            </Table.Row>
+          {/each}
+        </Table.Body>
+      </Table.Root>
+    </div>
+    <a href={compareHref} class="inline-block text-sm text-primary hover:underline">{compareLabel}</a>
   </div>
-  <a href={compareHref} class="text-sm text-primary hover:underline">{compareLabel}</a>
 {/snippet}
 
 <Tabs.Content value="settings">
