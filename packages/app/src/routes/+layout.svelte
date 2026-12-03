@@ -36,6 +36,8 @@
   const { children } = $props();
 
   const DATA_REFRESH_INTERVAL = 6 * 60 * 60 * 1000;
+  /** Set right before reloading for an app update, consumed after the reload to confirm it (issue #370) */
+  const APP_UPDATED_KEY = "bloknote:app-updated";
 
   type DataUpdate = { version: string; date?: string; bytes?: number };
 
@@ -99,6 +101,11 @@
     void initLocale();
     void checkForDataUpdate();
     const interval = setInterval(checkForDataUpdate, DATA_REFRESH_INTERVAL);
+    // If the reload of a previous "Update" landed here, confirm the new version (issue #370)
+    if (localStorage.getItem(APP_UPDATED_KEY)) {
+      localStorage.removeItem(APP_UPDATED_KEY);
+      showToast("You are now on the latest version of Bloknote.");
+    }
     return () => clearInterval(interval);
   });
 
@@ -135,7 +142,13 @@
       showToast("A new version of Bloknote is available", {
         timeout: 0,
         actions: [
-          { label: "Update", onclick: () => window.location.reload() },
+          {
+            label: "Update",
+            onclick: () => {
+              localStorage.setItem(APP_UPDATED_KEY, "1");
+              window.location.reload();
+            },
+          },
           { label: "Dismiss", variant: "outline", onclick: () => (dismissed = true) },
         ],
       });
@@ -154,6 +167,19 @@
             onclick: () => (window.location.href = resolve("/settings/account")),
           },
           { label: "Dismiss", variant: "outline", onclick: () => (permissionsDismissed = true) },
+        ],
+      });
+    }
+  });
+  $effect(() => {
+    if (atproto.sessionExpired) {
+      showToast("Your ATProto session has expired", {
+        detail:
+          "Your ticks are still visible below, but syncing them needs you to reconnect your account.",
+        timeout: 0,
+        actions: [
+          { label: "Reconnect", onclick: () => (window.location.href = resolve("/settings/account")) },
+          { label: "Dismiss", variant: "outline", onclick: () => (atproto.sessionExpired = false) },
         ],
       });
     }

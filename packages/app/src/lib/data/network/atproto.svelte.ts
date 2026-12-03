@@ -255,6 +255,11 @@ class AtProtoClient {
    * by disconnecting and reconnecting the account (issue #227).
    */
   needsNewPermissions = $state(false);
+  /**
+   * Set when the OAuth session expired by itself (token refresh failed): the locally cached ticks
+   * remain visible, but PDS writes need a reconnection (issue #379).
+   */
+  sessionExpired = $state(false);
   ticks = $state<LocalTickEntry[]>(
     ensureTickLocalIds(readJson<LocalTickEntry[]>(TICKS_STORAGE_KEY, []).map(normalizeTick)),
   );
@@ -352,6 +357,7 @@ class AtProtoClient {
   async #activate(oauthSession: OAuthSession) {
     this.#oauthSession = oauthSession;
     this.needsNewPermissions = false;
+    this.sessionExpired = false;
     const stored = loadSession();
     const handle = stored?.did === oauthSession.did ? stored.handle : await this.#fetchHandle(oauthSession.did);
     this.session = { did: oauthSession.did, handle };
@@ -411,6 +417,8 @@ class AtProtoClient {
         error instanceof TokenRefreshError
       ) {
         this.#clearSession();
+        // Keep the local ticks visible and tell the user the connection expired (issue #379)
+        this.sessionExpired = true;
         throw new Error("Your ATProto session has expired, please log in again");
       }
       throw error;
@@ -684,6 +692,7 @@ class AtProtoClient {
     this.bskyLanguages = [];
     this.#settingsWriteFailed = false;
     this.needsNewPermissions = false;
+    this.sessionExpired = false;
     if (session) await session.signOut().catch(() => {});
   }
 
