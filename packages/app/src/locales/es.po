@@ -33,10 +33,13 @@ msgid "Loading"
 msgstr "Cargando"
 
 #: src/routes/+layout.svelte
+#: src/routes/+layout.svelte
 msgid "Update"
 msgstr "Actualizar"
 
 #: src/lib/components/shell/edit-nudge.svelte
+#: src/routes/+layout.svelte
+#: src/routes/+layout.svelte
 #: src/routes/+layout.svelte
 msgid "Dismiss"
 msgstr "Descartar"
@@ -4465,4 +4468,8 @@ msgstr ""
 #: src/routes/world/[...slug]/children-table.svelte
 #: src/routes/world/[...slug]/children-table.svelte
 msgid "You have ticked routes in this area"
+msgstr ""
+
+#: src/routes/+layout.svelte
+msgid "Reconnect"
 msgstr ""

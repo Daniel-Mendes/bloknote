@@ -15,6 +15,7 @@
   import { getDefaultGradingScales } from "#lib/data/parse/region-grading.js";
   import { sectorChartFilter } from "#lib/data/sector-chart-filter.svelte.js";
   import { gradingScales } from "#lib/data/grading-scales.svelte.js";
+  import { showToast } from "#components/toasts.svelte.js";
   import type { DataTree } from "#lib/types.js";
   import plural from "../../locales/plural.js";
   import { i18n } from "#lib/i18n.svelte.js";
@@ -34,13 +35,9 @@
   let stats = $state.raw<Stats | undefined>();
   let error = $state<string | undefined>();
   let loading = $state(false);
-  let notice = $state<string | undefined>();
-  let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 
   function showNotice(label: string) {
-    notice = `No ${label} climbs in this place.`;
-    clearTimeout(noticeTimer);
-    noticeTimer = setTimeout(() => (notice = undefined), 2600);
+    showToast(`No ${label} climbs in this place.`);
   }
 
   function selectUngraded() {
@@ -207,14 +204,6 @@
       </div>
     {/if}
   </section>
-  {#if notice}
-    <div
-      role="status"
-      class="fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-md border bg-popover px-3 py-2 text-sm text-popover-foreground shadow-lg"
-    >
-      {notice}
-    </div>
-  {/if}
 {:else if stats}
   <div class={compact ? "py-3 text-sm text-muted-foreground" : "rounded-md border border-dashed p-4 text-sm text-muted-foreground"}>
     Not much climbing data here yet. Charts will appear when routes or gyms are added.

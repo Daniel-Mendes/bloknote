@@ -33,10 +33,13 @@ msgid "Loading"
 msgstr "Loading"
 
 #: src/routes/+layout.svelte
+#: src/routes/+layout.svelte
 msgid "Update"
 msgstr "Update"
 
 #: src/lib/components/shell/edit-nudge.svelte
+#: src/routes/+layout.svelte
+#: src/routes/+layout.svelte
 #: src/routes/+layout.svelte
 msgid "Dismiss"
 msgstr "Dismiss"
@@ -4460,3 +4463,7 @@ msgstr "Reuse an image from this area or upload a free-licensed image to Wikimed
 #: src/routes/world/[...slug]/children-table.svelte
 msgid "You have ticked routes in this area"
 msgstr "You have ticked routes in this area"
+
+#: src/routes/+layout.svelte
+msgid "Reconnect"
+msgstr "Reconnect"

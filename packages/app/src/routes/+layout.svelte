@@ -4,7 +4,6 @@
   import { localDb, DATA_STALE_AFTER_DAYS } from "#lib/data/db/local-db.svelte.js";
   import { apiUrl } from "#lib/data/network/api-url.js";
   import { pruneWeatherCache } from "#lib/data/network/weather.js";
-  import { Button } from "#components/ui/button/index.js";
 
   const downloading = $derived(localDb.status === "downloading");
   const downloadPercent = $derived(localDb.total ? Math.min(100, (localDb.loaded / localDb.total) * 100) : undefined);
@@ -32,6 +31,8 @@
   import { gradingScales } from "#lib/data/grading-scales.svelte.js";
   import EditNudge from "#lib/components/shell/edit-nudge.svelte";
   import PreAlphaWarning from "#lib/components/shell/pre-alpha-warning.svelte";
+  import ToastStack from "#lib/components/toast-stack.svelte";
+  import { showToast } from "#lib/components/toasts.svelte.js";
   const { children } = $props();
 
   const DATA_REFRESH_INTERVAL = 6 * 60 * 60 * 1000;
@@ -114,6 +115,49 @@
       gradingScales.applyRemote(remote);
     });
   });
+  // Announce available updates as toasts (bottom-right). Toasts with actions stay until dismissed,
+  // and the dismissal states below prevent them from reappearing for the same version/session.
+  $effect(() => {
+    if (dataUpdate && dataUpdate.version !== dismissedVersion) {
+      showToast("New climbing data is available", {
+        detail: `Your offline data is from ${dataAgeLabel()}`,
+        timeout: 0,
+        actions: [
+          { label: "Update", onclick: () => updateData() },
+          { label: "Dismiss", variant: "outline", onclick: () => (dismissedVersion = dataUpdate?.version) },
+        ],
+      });
+    }
+  });
+
+  $effect(() => {
+    if (updated.current && !dismissed) {
+      showToast("A new version of Bloknote is available", {
+        timeout: 0,
+        actions: [
+          { label: "Update", onclick: () => window.location.reload() },
+          { label: "Dismiss", variant: "outline", onclick: () => (dismissed = true) },
+        ],
+      });
+    }
+  });
+
+  $effect(() => {
+    if (atproto.session && atproto.needsNewPermissions && !permissionsDismissed) {
+      showToast("Reconnect your ATProto account", {
+        detail:
+          "New features need permissions that your current connection is missing. Disconnect and reconnect your account to grant them.",
+        timeout: 0,
+        actions: [
+          {
+            label: "Reconnect",
+            onclick: () => (window.location.href = resolve("/settings/account")),
+          },
+          { label: "Dismiss", variant: "outline", onclick: () => (permissionsDismissed = true) },
+        ],
+      });
+    }
+  });
 </script>
 
 {#if downloading && downloadPercent !== undefined}
@@ -132,51 +176,11 @@
 
 {@render children()}
 
-{#snippet updateBanner(text: string, detail: string | undefined, onUpdate: () => void, onDismiss: () => void)}
-  <div
-    class="fixed bottom-5 right-5 z-10 flex flex-col gap-2 rounded-2xl bg-popover p-4 text-popover-foreground shadow"
-  >
-    <p>{text}</p>
-    {#if detail}
-      <p class="text-xs text-muted-foreground">{detail}</p>
-    {/if}
-    <div class="flex gap-2">
-      <Button onclick={onUpdate}>Update</Button>
-      <Button variant="outline" onclick={onDismiss}>Dismiss</Button>
-    </div>
-  </div>
-{/snippet}
-
-{#if dataUpdate && dataUpdate.version !== dismissedVersion}
-  {@render updateBanner(
-    "New climbing data is available",
-    `Your offline data is from ${dataAgeLabel()}`,
-    updateData,
-    () => (dismissedVersion = dataUpdate?.version),
-  )}
-{/if}
-
-{#if updated.current && !dismissed}
-  {@render updateBanner(
-    "A new version of Bloknote is available",
-    undefined,
-    () => window.location.reload(),
-    () => (dismissed = true),
-  )}
-{/if}
-
-{#if atproto.session && atproto.needsNewPermissions && !permissionsDismissed}
-  {@render updateBanner(
-    "Reconnect your ATProto account",
-    "New features need permissions that your current connection is missing. Disconnect and reconnect your account to grant them.",
-    () => (window.location.href = resolve("/settings/account")),
-    () => (permissionsDismissed = true),
-  )}
-{/if}
-
 <EditNudge />
 
 <PreAlphaWarning />
+
+<ToastStack />
 
 <style>
   .loader-bar {
