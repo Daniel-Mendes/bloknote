@@ -339,6 +339,21 @@ class LocalDb {
     this.#gradeUsage = undefined;
   }
 
+  /** Deletes the whole local database: the next load rebuilds it from the static API (issue #369) */
+  async destroy(): Promise<void> {
+    if (browser) localStorage.removeItem(MARKER_KEY);
+    this.#subtreeStats.clear();
+    this.#gradeUsage = undefined;
+    this.status = "unknown";
+    try {
+      await this.send({ type: "destroy" }, "destroyed");
+    } catch (err) {
+      // The worker may already be gone (crashed or another tab destroyed the database):
+      // the reload below rebuilds from scratch either way
+      console.warn("Could not destroy the local database cleanly:", err);
+    }
+  }
+
   /** Waits shortly for the database to become ready (downloads can take a while) */
   async #whenReady(timeoutMs = 20_000): Promise<boolean> {
     const deadline = Date.now() + timeoutMs;

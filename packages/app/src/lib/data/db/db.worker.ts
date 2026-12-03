@@ -88,6 +88,8 @@ async function probeOpfs(): Promise<boolean> {
   }
 }
 
+let pool: Awaited<ReturnType<typeof installPool>> | undefined;
+
 function openDb() {
   dbPromise ??= (async () => {
     const sqlite3 = await sqlite3InitModule();
@@ -95,7 +97,7 @@ function openDb() {
     let persistent = false;
     let opfsUsable = false;
     try {
-      const pool = await installPool(sqlite3);
+      pool = await installPool(sqlite3);
       db = new pool.OpfsSAHPoolDb("/bloknote.sqlite3");
       persistent = true;
       opfsUsable = true;
@@ -108,6 +110,19 @@ function openDb() {
     return { db, persistent, opfsUsable };
   })();
   return dbPromise;
+}
+
+/** Wipes the local database: closes it, then removes every OPFS file of the pool (issue #369) */
+async function destroyDb(): Promise<void> {
+  const opened = await dbPromise?.catch(() => undefined);
+  dbPromise = undefined;
+  try {
+    opened?.db.close();
+  } catch {
+    // Already closed or never opened: nothing to keep
+  }
+  await pool?.wipeFiles();
+  pool = undefined;
 }
 
 /** When a leader tab closes, the browser releases its OPFS sync handles asynchronously: the newly
@@ -608,6 +623,11 @@ async function handle(req: DbRequest): Promise<DbResponse> {
     case "build":
       await buildDatabase(req.url, req.version, req.bytes, req.id);
       return { id: req.id, type: "status", ready: true, persistent, opfsUsable };
+    case "destroy":
+      await destroyDb();
+      subtreeStatsCache.clear();
+      diagnosticsStatusCache.clear();
+      return { id: req.id, type: "destroyed" };
     case "getNode": {
       const data = db.selectValue("SELECT data FROM elements WHERE slug = ?", [req.slug]) as string | undefined;
       return { id: req.id, type: "node", data: data === undefined ? undefined : JSON.parse(data) };

@@ -89,6 +89,27 @@
     dataUpdate = undefined;
     await localDb.refresh(dataVersion, bytes);
   }
+
+  /** Deletes the whole local database: it is rebuilt by redownloading everything (issue #369) */
+  async function clearData() {
+    if (!confirm("Delete all downloaded climbing data? It will be re-downloaded from scratch.")) return;
+    await localDb.destroy();
+    window.location.reload();
+  }
+
+  /** Disables the service worker and clears the cached app: the next load is from the network (issue #369) */
+  async function resetApp() {
+    if (!confirm("Reset the app? Offline caching is disabled and the page reloads from the network.")) return;
+    if ("serviceWorker" in navigator) {
+      const registrations = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(registrations.map((registration) => registration.unregister()));
+    }
+    if ("caches" in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map((key) => caches.delete(key)));
+    }
+    window.location.reload();
+  }
 </script>
 
 <Dialog.Root bind:open>
@@ -140,6 +161,15 @@
     {#if checkedLabel && !appUpdate && !dataUpdate}
       <p class="text-xs text-muted-foreground">Everything is up to date (checked at {checkedLabel}).</p>
     {/if}
+
+    <div class="flex flex-wrap items-center gap-2 border-t pt-3">
+      <Button variant="outline" onclick={clearData}>Clear downloaded data</Button>
+      <Button variant="destructive" onclick={resetApp}>Reset the app</Button>
+    </div>
+    <p class="text-xs text-muted-foreground">
+      Clearing the data forces a full redownload on the next load. Resetting the app additionally disables offline
+      caching (the service worker) and drops the cached app files.
+    </p>
 
     <Dialog.Footer class="flex-row items-center justify-between sm:justify-between">
       <div class="flex gap-4 text-sm">

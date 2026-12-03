@@ -103,6 +103,8 @@ export type DbRequest =
   | { id: number; type: "upsertElement"; slug: string; feature: OsmFeature }
   /** Removes a locally created element from the database (e.g. the creation was undone) */
   | { id: number; type: "deleteElement"; slug: string }
+  /** Wipes the whole local database: the next load rebuilds it from the static API (issue #369) */
+  | { id: number; type: "destroy" }
   | { id: number; type: "filterStart"; searchId: number; filters: SearchFilters; budgetMs: number }
   /** Continues a search that paused after using its time budget */
   | { id: number; type: "filterMore"; searchId: number; budgetMs: number }
@@ -159,6 +161,7 @@ export type DbResponse =
   | { id: number; type: "areaChain"; chain: ({ slug: string; data: DataJSON } | null)[] }
   | { id: number; type: "elementUpserted" }
   | { id: number; type: "elementDeleted" }
+  | { id: number; type: "destroyed" }
   /** Streamed while a search runs, without being a reply to a request */
   | { type: "matchBatch"; searchId: number; slugs: string[] }
   /** The search used its time budget (`exhausted` false) or has no more results */
