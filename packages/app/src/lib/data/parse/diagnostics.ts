@@ -424,17 +424,7 @@ export function collectSubtreeDiagnostics(
   }
   for (const [entrySlug, feature] of collectLoadedOsmNodes(root, rootSlug)) merged.set(entrySlug, feature);
 
-  const childrenByParent = new Map<string, OsmFeature[]>();
-  for (const [entrySlug, feature] of merged) {
-    const slash = entrySlug.lastIndexOf("/");
-    const parentSlug = slash === -1 ? "" : entrySlug.slice(0, slash);
-    const reactiveFeature = getReactiveNode(entrySlug)?.feature;
-    const effective = reactiveFeature && reactiveFeature.type !== "geographic" ? reactiveFeature : feature;
-    const arr = childrenByParent.get(parentSlug) ?? [];
-    arr.push(effective);
-    childrenByParent.set(parentSlug, arr);
-  }
-
+  const effectiveBySlug = new Map<string, OsmFeature>();
   // Routes that are members of several sectors of the subtree (issue #278): the same OSM element
   // appears in the tree more than once, under different parents
   const parentName = (parentSlug: string): string => {
@@ -445,9 +435,21 @@ export function collectSubtreeDiagnostics(
     const reactiveFeature = getReactiveNode(entrySlug)?.feature;
     return reactiveFeature && reactiveFeature.type !== "geographic" ? reactiveFeature : merged.get(entrySlug)!;
   };
+  // Resolve each feature once: getReactiveNode walks the reactive tree on every call
+  for (const entrySlug of merged.keys()) effectiveBySlug.set(entrySlug, effectiveFeature(entrySlug));
+
+  const childrenByParent = new Map<string, OsmFeature[]>();
+  for (const [entrySlug, feature] of merged) {
+    const slash = entrySlug.lastIndexOf("/");
+    const parentSlug = slash === -1 ? "" : entrySlug.slice(0, slash);
+    const effective = effectiveBySlug.get(entrySlug)!;
+    const arr = childrenByParent.get(parentSlug) ?? [];
+    arr.push(effective);
+    childrenByParent.set(parentSlug, arr);
+  }
   const occurrencesByIdentifier = new Map<string, { slug: string; parentSlug: string }[]>();
   for (const entrySlug of merged.keys()) {
-    const feature = effectiveFeature(entrySlug);
+    const feature = effectiveBySlug.get(entrySlug)!;
     if (featureToTypeOSM(feature) !== "route") continue;
     const slash = entrySlug.lastIndexOf("/");
     const occurrences = occurrencesByIdentifier.get(`${feature.type}-${feature.id}`) ?? [];
@@ -460,7 +462,8 @@ export function collectSubtreeDiagnostics(
    * other sector: keeping the route only there removes it from this occurrence's parent.
    */
   function multipleSectorsDiagnostic(occurrence: { slug: string; parentSlug: string }): TagDiagnostic | undefined {
-    const identifier = `${effectiveFeature(occurrence.slug).type}-${effectiveFeature(occurrence.slug).id}`;
+    const feature = effectiveBySlug.get(occurrence.slug)!;
+    const identifier = `${feature.type}-${feature.id}`;
     const otherParents = [
       ...new Set((occurrencesByIdentifier.get(identifier) ?? []).filter((o) => o.slug !== occurrence.slug).map((o) => o.parentSlug)),
     ];
@@ -480,10 +483,10 @@ export function collectSubtreeDiagnostics(
 
   const list: DiagnosticEntry[] = [];
   for (const [entrySlug, feature] of merged) {
-    const effective = effectiveFeature(entrySlug);
+    const effective = effectiveBySlug.get(entrySlug)!;
     const slash = entrySlug.lastIndexOf("/");
     const parentSlug = slash === -1 ? undefined : entrySlug.slice(0, slash);
-    const parent = parentSlug === undefined ? undefined : effectiveFeature(parentSlug);
+    const parent = parentSlug === undefined ? undefined : effectiveBySlug.get(parentSlug);
     const diagnostics = getFeatureDiagnostics(effective, childrenByParent.get(entrySlug), parent);
     const multipleSectors = multipleSectorsDiagnostic({
       slug: entrySlug,

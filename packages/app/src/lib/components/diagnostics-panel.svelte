@@ -285,7 +285,9 @@
           featureToType(entry.feature) === "area"
             ? getAreaKindLabel(entry.feature)
             : (featureToType(entry.feature) ?? entry.feature.type)}
-        <div class="relative rounded-md border p-3 flex flex-col gap-2">
+        <div
+          class="relative rounded-md border p-3 flex flex-col gap-2 [content-visibility:auto] [contain-intrinsic-size:auto_8rem]"
+        >
           <a
             href={diagnosticsHref}
             class="absolute inset-0 z-10 rounded-md"
