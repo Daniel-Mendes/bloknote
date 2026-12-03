@@ -126,7 +126,7 @@ export const saxon: Scale<"Saxon"> = {
   id: "Saxon",
   name: "Saxon",
   description:
-    "The Saxon grading system was developed in the beginning of the 20th century for the formidable Saxon Switzerland climbing region.",
+    "The Saxon grading system was developed in the beginning of the 20th century for Saxon Switzerland (Germany) and Bohemian Switzerland (Czech Republic), together known as Saxon-Bohemian Switzerland.",
   gradeType: "route",
   gradeMapping,
   numberToGradeTable: buildReverseTable(gradeMapping),
@@ -140,8 +140,7 @@ export const saxon: Scale<"Saxon"> = {
       normalizer(trimmed.toLowerCase())
     );
   },
-  nameAlt: "Swiss",
-  usedIn: "Switzerland",
+  usedIn: "Germany and Czech Republic",
   flags: "🇩🇪🇨🇿",
   osmTagName: "saxon",
   usageCount: 0,
