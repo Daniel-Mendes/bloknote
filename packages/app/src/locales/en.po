@@ -2653,8 +2653,6 @@ msgid "<0/> <1/> The route will be added to {0}. <2/>"
 msgstr "<0/> <1/> The route will be added to {0}. <2/>"
 
 #: src/lib/components/shell/sidebar/search-dialog.svelte
-#: src/routes/world/[...slug]/children-table.svelte
-#: src/routes/world/[...slug]/children-table.svelte
 msgid "Ticked"
 msgstr "Ticked"
 
@@ -4457,3 +4455,8 @@ msgstr "Add another image"
 #: src/lib/components/topo/topo-viewer.svelte
 msgid "Reuse an image from this area or upload a free-licensed image to Wikimedia Commons."
 msgstr "Reuse an image from this area or upload a free-licensed image to Wikimedia Commons."
+
+#: src/routes/world/[...slug]/children-table.svelte
+#: src/routes/world/[...slug]/children-table.svelte
+msgid "You have ticked routes in this area"
+msgstr "You have ticked routes in this area"

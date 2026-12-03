@@ -13,7 +13,10 @@
   import type { OsmFeature } from "osm-api";
   import { searchState } from "#lib/components/shell/sidebar/search-state.svelte.js";
   import MiniSectorStats from "./mini-sector-stats.svelte";
+  import { sectorTotals } from "./sector-totals.svelte.js";
   import { atproto, sameElementRef } from "#lib/data/network/atproto.svelte.js";
+  import TickButton from "#components/tick-button.svelte";
+  import RouteRating from "#components/route-rating.svelte";
   import { localDb } from "#lib/data/db/local-db.svelte.js";
   import { goto } from "$app/navigation";
 
@@ -58,6 +61,8 @@
   const routeSlugs = $derived(allChildren?.route ?? []);
   const gymSlugs = $derived(allChildren?.gym ?? []);
   const otherSlugs = $derived(allChildren?.other ?? []);
+  // Size the mini charts relative to the busiest sector so they are comparable at a glance (issue #373)
+  const maxAreaTotal = $derived(Math.max(0, ...areaSlugs.map((s) => sectorTotals[s] ?? 0)));
   const hasChildren = $derived(
     areaSlugs.length > 0 || routeSlugs.length > 0 || gymSlugs.length > 0 || otherSlugs.length > 0,
   );
@@ -70,7 +75,7 @@
   }
 
   function clickRow(slug: string, event: MouseEvent) {
-    if ((event.target as HTMLElement).closest("a")) return;
+    if ((event.target as HTMLElement).closest("a, button")) return;
     openRow(slug);
   }
 
@@ -113,16 +118,20 @@
               </span>
             {/if}
           </Table.Cell>
-          <Table.Cell class="w-24">
+          <Table.Cell class="w-32">
             {#if child.feature.type !== "geographic"}
-              <MiniSectorStats {slug} />
+              <MiniSectorStats {slug} maxTotal={maxAreaTotal} />
             {:else}
               <span class="text-xs text-muted-foreground">Region</span>
             {/if}
           </Table.Cell>
           <Table.Cell class="w-8 text-center">
             {#if ticked(slug, child.feature)}
-              <span class="icon-[lucide--check] size-4 text-emerald-600" aria-label="Ticked"></span>
+              <span
+                class="icon-[lucide--check] size-4 text-emerald-600"
+                title="You have ticked routes in this area"
+                aria-label="You have ticked routes in this area"
+              ></span>
             {/if}
           </Table.Cell>
         </Table.Row>
@@ -177,10 +186,11 @@
               {/if}
             </span>
           </Table.Cell>
-          <Table.Cell class="w-8 text-center">
-            {#if ticked(slug, child.feature)}
-              <span class="icon-[lucide--check] size-4 text-emerald-600" aria-label="Ticked"></span>
-            {/if}
+          <Table.Cell class="w-32">
+            <RouteRating feature={child.feature as OsmFeature} />
+          </Table.Cell>
+          <Table.Cell class="w-10 text-center">
+            <TickButton feature={child.feature as OsmFeature} />
           </Table.Cell>
         </Table.Row>
         {/if}
