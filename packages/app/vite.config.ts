@@ -83,10 +83,10 @@ const staticAdapter = adapter({ fallback: "404.html" });
 
 export default defineConfig({
   // Vite DevTools dock, only in the dev server (issue #241)
-  devtools: { apply: "serve" },
+  // devtools: { apply: "serve" },
   plugins: [
     // Must come before sveltekit() so its transforms run before the Svelte compiler
-    svelteDevtools(),
+    // svelteDevtools(),
     climbingApi(),
     tailwindcss(),
     wuchale({ hmrDelayThreshold: 5000 }),
