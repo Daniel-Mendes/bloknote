@@ -103,6 +103,9 @@
     let search: FilterSearch | undefined;
 
     function flush(status: "searching" | "paused" | "done") {
+      // A stale run (restarted search or a loadMore click racing the debounce) must never write
+      // its matches back: the result would revert to the previous search's values (issue #391)
+      if (stale) return;
       clearTimeout(flushTimer);
       flushTimer = undefined;
       for (const slug of pending) {
@@ -122,10 +125,10 @@
       flush("searching");
       try {
         const exhausted = await search!.next();
-        if (!stale) flush(exhausted ? "done" : "paused");
+        flush(exhausted ? "done" : "paused");
       } catch (err) {
         console.error("Search failed:", err);
-        if (!stale) flush("done");
+        flush("done");
       }
     }
 
@@ -143,6 +146,9 @@
       clearTimeout(timer);
       clearTimeout(flushTimer);
       search?.cancel();
+      // The new search run only replaces loadMore after its debounce: drop the stale one so a
+      // "load more" click in between cannot run the previous search (issue #391)
+      searchState.loadMore = undefined;
     };
   });
 

@@ -26,6 +26,13 @@ const DISCIPLINES: StatGradeType[] = ["route", "boulder", "ice", "aid", "viaFerr
 
 const SEARCH_TYPES: string[] = ["route", "area", "gym"];
 
+export interface SearchQuery {
+  filters: SearchFilters;
+  premades: PremadeFilterKind[];
+  gradeText: { min: string; max: string };
+  minLengthText: string;
+}
+
 export interface SearchResult {
   matches: Set<string>;
   visible: Set<string>;
@@ -218,12 +225,31 @@ class SearchState {
   /**
    * Restores the search query from the URL params (issue #268): the query belongs to the tab,
    * so it is stored in the address bar instead of localStorage, which also made it leak
-   * across tabs. Returns true when any search param was present.
+   * across tabs. The URL is the source of truth: when no search param is present the search
+   * is reset, so that pages adopting a query from the URL (issue #391) also start clean.
+   * Returns true when any search param was present.
    */
   restoreFromUrl(params: URLSearchParams): boolean {
     const hasAny = URL_KEYS.some((key) => params.has(key));
     this.restored = true;
-    if (!hasAny) return false;
+    if (!hasAny) {
+      this.filters = {
+        text: "",
+        types: [],
+        styles: [],
+        tags: [],
+        gradeMin: undefined,
+        gradeMax: undefined,
+        discipline: undefined,
+        within: undefined,
+        ungraded: undefined,
+        gyms: undefined,
+      };
+      this.premades = [];
+      this.gradeText = { min: "", max: "" };
+      this.minLengthText = "";
+      return false;
+    }
     const list = (key: string) => params.get(key)?.split(",").map(decodeURIComponent).filter(Boolean) ?? [];
     this.filters = {
       text: params.get("q") ?? "",
@@ -249,9 +275,9 @@ class SearchState {
     return true;
   }
 
-  /** Writes the complete search query into the given URL */
-  writeToUrl(url: URL) {
-    const filters = $state.snapshot(this.filters);
+  /** Writes the complete search query into the given URL (defaults to the current one) */
+  writeToUrl(url: URL, query: SearchQuery = this) {
+    const filters = query.filters;
     const setOrDelete = (key: string, value: string) => {
       if (value) url.searchParams.set(key, value);
       else url.searchParams.delete(key);
@@ -260,10 +286,10 @@ class SearchState {
     setOrDelete("types", filters.types.join(","));
     setOrDelete("styles", filters.styles.join(","));
     setOrDelete("tags", filters.tags.map((tag) => encodeURIComponent(formatTagFilter(tag))).join(","));
-    setOrDelete("mine", this.premades.join(","));
-    setOrDelete("gmin", this.gradeText.min.trim());
-    setOrDelete("gmax", this.gradeText.max.trim());
-    setOrDelete("minlen", this.minLengthText.trim());
+    setOrDelete("mine", query.premades.join(","));
+    setOrDelete("gmin", query.gradeText.min.trim());
+    setOrDelete("gmax", query.gradeText.max.trim());
+    setOrDelete("minlen", query.minLengthText.trim());
     setOrDelete("discipline", filters.discipline ?? "");
     setOrDelete("within", filters.within ?? "");
     setOrDelete("ungraded", filters.ungraded ? "1" : "");
