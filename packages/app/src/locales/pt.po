@@ -41,6 +41,7 @@ msgstr "Atualizar"
 #: src/routes/+layout.svelte
 #: src/routes/+layout.svelte
 #: src/routes/+layout.svelte
+#: src/routes/+layout.svelte
 msgid "Dismiss"
 msgstr "Dispensar"
 
@@ -4471,5 +4472,54 @@ msgid "You have ticked routes in this area"
 msgstr ""
 
 #: src/routes/+layout.svelte
+#: src/routes/+layout.svelte
 msgid "Reconnect"
+msgstr ""
+
+#: src/routes/+layout.svelte
+msgid "You are now on the latest version of Bloknote."
+msgstr ""
+
+#: src/routes/+layout.svelte
+msgid "Your ATProto session has expired"
+msgstr ""
+
+#: src/routes/+layout.svelte
+msgid "Your ticks are still visible below, but syncing them needs you to reconnect your account."
+msgstr ""
+
+#: src/routes/settings/about-dialog.svelte
+msgid "Delete all downloaded climbing data? It will be re-downloaded from scratch."
+msgstr ""
+
+#: src/routes/settings/about-dialog.svelte
+msgid "Reset the app? Offline caching is disabled and the page reloads from the network."
+msgstr ""
+
+#: src/routes/settings/about-dialog.svelte
+msgid "Clear downloaded data"
+msgstr ""
+
+#: src/routes/settings/about-dialog.svelte
+msgid "Reset the app"
+msgstr ""
+
+#: src/routes/settings/about-dialog.svelte
+msgid "Clearing the data forces a full redownload on the next load. Resetting the app additionally disables offline caching (the service worker) and drops the cached app files."
+msgstr ""
+
+#: src/lib/components/shell/sidebar/sidebar-status.svelte
+msgid "<0/> You are offline: the app works from the stored data."
+msgstr ""
+
+#: src/lib/components/shell/sidebar/sidebar-status.svelte
+msgid "Local storage is unavailable: search only covers the pages you opened."
+msgstr ""
+
+#: src/lib/components/shell/sidebar/sidebar-status.svelte
+msgid "Only the pages you visited are stored: search may be incomplete."
+msgstr ""
+
+#: src/lib/components/shell/sidebar/sidebar-status.svelte
+msgid "Download all data"
 msgstr ""

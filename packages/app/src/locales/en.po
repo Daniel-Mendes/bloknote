@@ -41,6 +41,7 @@ msgstr "Update"
 #: src/routes/+layout.svelte
 #: src/routes/+layout.svelte
 #: src/routes/+layout.svelte
+#: src/routes/+layout.svelte
 msgid "Dismiss"
 msgstr "Dismiss"
 
@@ -4465,5 +4466,54 @@ msgid "You have ticked routes in this area"
 msgstr "You have ticked routes in this area"
 
 #: src/routes/+layout.svelte
+#: src/routes/+layout.svelte
 msgid "Reconnect"
 msgstr "Reconnect"
+
+#: src/routes/+layout.svelte
+msgid "You are now on the latest version of Bloknote."
+msgstr "You are now on the latest version of Bloknote."
+
+#: src/routes/+layout.svelte
+msgid "Your ATProto session has expired"
+msgstr "Your ATProto session has expired"
+
+#: src/routes/+layout.svelte
+msgid "Your ticks are still visible below, but syncing them needs you to reconnect your account."
+msgstr "Your ticks are still visible below, but syncing them needs you to reconnect your account."
+
+#: src/routes/settings/about-dialog.svelte
+msgid "Delete all downloaded climbing data? It will be re-downloaded from scratch."
+msgstr "Delete all downloaded climbing data? It will be re-downloaded from scratch."
+
+#: src/routes/settings/about-dialog.svelte
+msgid "Reset the app? Offline caching is disabled and the page reloads from the network."
+msgstr "Reset the app? Offline caching is disabled and the page reloads from the network."
+
+#: src/routes/settings/about-dialog.svelte
+msgid "Clear downloaded data"
+msgstr "Clear downloaded data"
+
+#: src/routes/settings/about-dialog.svelte
+msgid "Reset the app"
+msgstr "Reset the app"
+
+#: src/routes/settings/about-dialog.svelte
+msgid "Clearing the data forces a full redownload on the next load. Resetting the app additionally disables offline caching (the service worker) and drops the cached app files."
+msgstr "Clearing the data forces a full redownload on the next load. Resetting the app additionally disables offline caching (the service worker) and drops the cached app files."
+
+#: src/lib/components/shell/sidebar/sidebar-status.svelte
+msgid "<0/> You are offline: the app works from the stored data."
+msgstr "<0/> You are offline: the app works from the stored data."
+
+#: src/lib/components/shell/sidebar/sidebar-status.svelte
+msgid "Local storage is unavailable: search only covers the pages you opened."
+msgstr "Local storage is unavailable: search only covers the pages you opened."
+
+#: src/lib/components/shell/sidebar/sidebar-status.svelte
+msgid "Only the pages you visited are stored: search may be incomplete."
+msgstr "Only the pages you visited are stored: search may be incomplete."
+
+#: src/lib/components/shell/sidebar/sidebar-status.svelte
+msgid "Download all data"
+msgstr "Download all data"

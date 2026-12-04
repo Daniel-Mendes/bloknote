@@ -27,6 +27,7 @@
   import { ROUTE_STYLE_LABELS } from "@bloknote/osm-climbing";
   import { allScales } from "@bloknote/holy-grade";
   import SidebarBulkDialogs, { type BulkDialogKind } from "./sidebar-bulk-dialogs.svelte";
+  import SidebarStatus from "./sidebar-status.svelte";
   import { SidebarSelection, setSidebarSelection } from "./selection.svelte";
   import { sidebarChartPreview } from "./chart-preview.svelte.js";
 
@@ -556,6 +557,7 @@
       {/if}
     </Sidebar.Footer>
   {/if}
+  <SidebarStatus />
   <Sidebar.Rail class="translate-x-0" />
 </Sidebar.Root>
 
