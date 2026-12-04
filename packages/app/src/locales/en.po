@@ -2267,6 +2267,8 @@ msgstr "Recent climbing changes"
 
 #: src/lib/components/rss-feed-button.svelte
 #: src/lib/components/rss-feed-button.svelte
+#: src/lib/components/rss-feed-button.svelte
+#: src/lib/components/rss-feed-button.svelte
 msgid "Subscribe to the RSS feed of recently added or edited climbs"
 msgstr "Subscribe to the RSS feed of recently added or edited climbs"
 
@@ -4553,18 +4555,14 @@ msgstr "Hover or select a grade to compare it across these scales."
 msgid "Hover or click a grade to see its equivalents across all displayed scales."
 msgstr "Hover or click a grade to see its equivalents across all displayed scales."
 
-#: src/lib/components/rss-feed-button.svelte
-msgid "Subscribed: click to remove the feed from your ATProto repository"
-msgstr "Subscribed: click to remove the feed from your ATProto repository"
+#~ msgid "Subscribed: click to remove the feed from your ATProto repository"
+#~ msgstr "Subscribed: click to remove the feed from your ATProto repository"
 
-#: src/lib/components/rss-feed-button.svelte
-#: src/lib/components/rss-feed-button.svelte
-msgid "Save the feed subscription to your ATProto repository"
-msgstr "Save the feed subscription to your ATProto repository"
+#~ msgid "Save the feed subscription to your ATProto repository"
+#~ msgstr "Save the feed subscription to your ATProto repository"
 
-#: src/lib/components/rss-feed-button.svelte
-msgid "Remove the feed subscription from your ATProto repository"
-msgstr "Remove the feed subscription from your ATProto repository"
+#~ msgid "Remove the feed subscription from your ATProto repository"
+#~ msgstr "Remove the feed subscription from your ATProto repository"
 
 #: src/routes/grade-comparison/alpinism/+page.svelte
 msgid "Bloknote - Alpinism Grade Comparison"
@@ -4598,3 +4596,47 @@ msgstr "Filter by place"
 #: src/lib/components/diagnostics-panel.svelte
 msgid "Could not load node {0} from OSM to apply this fix."
 msgstr "Could not load node {0} from OSM to apply this fix."
+
+#: src/lib/components/rss-feed-button.svelte
+msgid "You are subscribed: open to unsubscribe or get the feed"
+msgstr "You are subscribed: open to unsubscribe or get the feed"
+
+#: src/lib/components/rss-feed-button.svelte
+msgid "Manage your feed subscription"
+msgstr "Manage your feed subscription"
+
+#: src/lib/components/rss-feed-button.svelte
+msgid "Checking your subscription..."
+msgstr "Checking your subscription..."
+
+#: src/lib/components/rss-feed-button.svelte
+msgid "You are subscribed: recent climbs and edits of this region appear in your ATProto feed."
+msgstr "You are subscribed: recent climbs and edits of this region appear in your ATProto feed."
+
+#: src/lib/components/rss-feed-button.svelte
+msgid "Unsubscribe"
+msgstr "Unsubscribe"
+
+#: src/lib/components/rss-feed-button.svelte
+msgid "Save the subscription to your ATProto repository, or get the feed directly."
+msgstr "Save the subscription to your ATProto repository, or get the feed directly."
+
+#: src/lib/components/rss-feed-button.svelte
+msgid "Subscribe on ATProto"
+msgstr "Subscribe on ATProto"
+
+#: src/lib/components/rss-feed-button.svelte
+msgid "Copied"
+msgstr "Copied"
+
+#: src/lib/components/rss-feed-button.svelte
+msgid "Copy URL"
+msgstr "Copy URL"
+
+#: src/lib/components/rss-feed-button.svelte
+msgid "Open the feed"
+msgstr "Open the feed"
+
+#: src/lib/components/rss-feed-button.svelte
+msgid "RSS feed"
+msgstr "RSS feed"

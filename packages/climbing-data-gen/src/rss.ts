@@ -229,7 +229,8 @@ function buildPostTree(entries: ChangesetEntry[], feedSlug: string): PostTreeNod
 function nodeLink(node: PostTreeNode): string {
   return `<a href="${escapeXml(`${SITE_BASE_URL}/world/${node.slug}`)}">${escapeXml(node.name ?? prettifySlugSegment(node.segment))}</a>`;
 }
-/** The collapsed-by-default details of one changed element: kind, grade, and tag changes */
+/** The details of one changed element, as a plain list (issue #390): the details element is poorly
+ * supported by RSS readers, so the kind, grade and tag changes are listed instead */
 function entryDetails(entry: ChangesetEntry): string {
   const tags = entry.feature.tags ?? {};
   const kind = describeClimbingFeature(entry.feature);
@@ -241,8 +242,8 @@ function entryDetails(entry: ChangesetEntry): string {
       .sort()
       .map((key) => `${key}: ${(tags as Record<string, string | undefined>)[key]}`)
       .join(", ");
-  const text = [`${kind}${grade ? ` graded ${grade[1]}` : ""}`, summary].filter(Boolean).join(". ");
-  return text ? `<details><summary>Details</summary>${escapeXml(text)}</details>` : "";
+  const items = [`${kind}${grade ? ` graded ${grade[1]}` : ""}`, summary].filter(Boolean);
+  return items.length > 0 ? `<ul>${items.map((item) => `<li>${escapeXml(item)}</li>`).join("")}</ul>` : "";
 }
 
 /** Renders one changed element: green "+Name" when added, violet "Name" when modified (issue #286) */

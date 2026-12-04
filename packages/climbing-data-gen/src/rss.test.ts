@@ -127,8 +127,9 @@ describe("rss", () => {
     expect(html).toContain(`<span style="color:${RSS_ADDED_COLOR}">+`);
     expect(html).toContain(">Blocs</a>");
     expect(html).toContain(">Les Hommes</a>");
-    // Details are collapsed by default
-    expect(html).toContain("<details><summary>Details</summary>");
+    // The details are rendered as a plain list, not a details element (issue #390)
+    expect(html).toContain("<li>");
+    expect(html).not.toContain("<details");
     // The world-root ancestors above the feed region are not rendered
     expect(html).not.toContain("Québec");
   });

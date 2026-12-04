@@ -2267,6 +2267,8 @@ msgstr ""
 
 #: src/lib/components/rss-feed-button.svelte
 #: src/lib/components/rss-feed-button.svelte
+#: src/lib/components/rss-feed-button.svelte
+#: src/lib/components/rss-feed-button.svelte
 msgid "Subscribe to the RSS feed of recently added or edited climbs"
 msgstr ""
 
@@ -4553,18 +4555,14 @@ msgstr ""
 msgid "Hover or click a grade to see its equivalents across all displayed scales."
 msgstr ""
 
-#: src/lib/components/rss-feed-button.svelte
-msgid "Subscribed: click to remove the feed from your ATProto repository"
-msgstr ""
+#~ msgid "Subscribed: click to remove the feed from your ATProto repository"
+#~ msgstr ""
 
-#: src/lib/components/rss-feed-button.svelte
-#: src/lib/components/rss-feed-button.svelte
-msgid "Save the feed subscription to your ATProto repository"
-msgstr ""
+#~ msgid "Save the feed subscription to your ATProto repository"
+#~ msgstr ""
 
-#: src/lib/components/rss-feed-button.svelte
-msgid "Remove the feed subscription from your ATProto repository"
-msgstr ""
+#~ msgid "Remove the feed subscription from your ATProto repository"
+#~ msgstr ""
 
 #: src/routes/grade-comparison/alpinism/+page.svelte
 msgid "Bloknote - Alpinism Grade Comparison"
@@ -4597,4 +4595,48 @@ msgstr ""
 #. 0: id
 #: src/lib/components/diagnostics-panel.svelte
 msgid "Could not load node {0} from OSM to apply this fix."
+msgstr ""
+
+#: src/lib/components/rss-feed-button.svelte
+msgid "You are subscribed: open to unsubscribe or get the feed"
+msgstr ""
+
+#: src/lib/components/rss-feed-button.svelte
+msgid "Manage your feed subscription"
+msgstr ""
+
+#: src/lib/components/rss-feed-button.svelte
+msgid "Checking your subscription..."
+msgstr ""
+
+#: src/lib/components/rss-feed-button.svelte
+msgid "You are subscribed: recent climbs and edits of this region appear in your ATProto feed."
+msgstr ""
+
+#: src/lib/components/rss-feed-button.svelte
+msgid "Unsubscribe"
+msgstr ""
+
+#: src/lib/components/rss-feed-button.svelte
+msgid "Save the subscription to your ATProto repository, or get the feed directly."
+msgstr ""
+
+#: src/lib/components/rss-feed-button.svelte
+msgid "Subscribe on ATProto"
+msgstr ""
+
+#: src/lib/components/rss-feed-button.svelte
+msgid "Copied"
+msgstr ""
+
+#: src/lib/components/rss-feed-button.svelte
+msgid "Copy URL"
+msgstr ""
+
+#: src/lib/components/rss-feed-button.svelte
+msgid "Open the feed"
+msgstr ""
+
+#: src/lib/components/rss-feed-button.svelte
+msgid "RSS feed"
 msgstr ""
