@@ -1,0 +1,11 @@
+import { error } from "@sveltejs/kit";
+import { DOC_SECTIONS } from "../sections.ts";
+
+/** Prerender one page per documentation section (issue #388) */
+export const entries = DOC_SECTIONS.map((section) => ({ section: section.id }));
+
+export function load({ params }) {
+  const section = DOC_SECTIONS.find((s) => s.id === params.section);
+  if (!section) error(404, "Unknown documentation page");
+  return { section };
+}
