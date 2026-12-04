@@ -1,11 +1,13 @@
 <script lang="ts">
   import { Button } from "#components/ui/button/index.js";
-  import { apiUrl } from "#lib/data/network/api-url.js";
+  import { resolve } from "$app/paths";
+  import { atproto } from "#lib/data/network/atproto.svelte.js";
   import { cn } from "#lib/utils.js";
 
   let { slug, class: className }: { slug: string; class?: string } = $props();
 
-  const feedUrl = $derived(apiUrl(slug, "feed.xml"));
+  // The feed is served next to the page itself (issue #380), not under /api/
+  const feedUrl = $derived(`${resolve("/world/[...slug]", { slug }).replace(/\/$/, "")}/feed.xml`);
 
   // The feed only exists for areas with recent edits: probe it before showing the button
   let available = $state<boolean>();
@@ -22,6 +24,36 @@
       });
     return () => (cancelled = true);
   });
+
+  // With a connected ATProto account, subscribing stores an org.bloknote.feed.subscription
+  // record in the user's PDS instead of just opening the feed (issue #380)
+  let subscribed = $state<boolean>();
+  let busy = $state(false);
+  $effect(() => {
+    if (!available || !atproto.configured) return;
+    let cancelled = false;
+    atproto
+      .listFeedSubscriptions()
+      .then((entries) => {
+        if (!cancelled) subscribed = entries.some((entry) => entry.subject === slug);
+      })
+      .catch(() => {
+        if (!cancelled) subscribed = undefined;
+      });
+    return () => (cancelled = true);
+  });
+
+  async function toggleSubscription() {
+    if (busy || !atproto.configured) return;
+    busy = true;
+    try {
+      subscribed = await atproto.toggleFeedSubscription(slug);
+    } catch (error) {
+      console.error("Could not update the feed subscription", error);
+    } finally {
+      busy = false;
+    }
+  }
 </script>
 
 <svelte:head>
@@ -31,16 +63,35 @@
 </svelte:head>
 
 {#if available}
-  <Button
-    class={cn(className)}
-    variant="outline"
-    size="icon-sm"
-    href={feedUrl}
-    target="_blank"
-    rel="noopener noreferrer"
-    title="Subscribe to the RSS feed of recently added or edited climbs"
-    aria-label="Subscribe to the RSS feed of recently added or edited climbs"
-  >
-    <span class="icon-[lucide--rss] shrink-0 size-4"></span>
-  </Button>
+  {#if atproto.configured}
+    <Button
+      class={cn(className)}
+      variant={subscribed ? "default" : "outline"}
+      size="icon-sm"
+      aria-pressed={subscribed}
+      disabled={busy}
+      onclick={toggleSubscription}
+      title={subscribed
+        ? "Subscribed: click to remove the feed from your ATProto repository"
+        : "Save the feed subscription to your ATProto repository"}
+      aria-label={subscribed
+        ? "Remove the feed subscription from your ATProto repository"
+        : "Save the feed subscription to your ATProto repository"}
+    >
+      <span class="icon-[lucide--rss] shrink-0 size-4"></span>
+    </Button>
+  {:else}
+    <Button
+      class={cn(className)}
+      variant="outline"
+      size="icon-sm"
+      href={feedUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      title="Subscribe to the RSS feed of recently added or edited climbs"
+      aria-label="Subscribe to the RSS feed of recently added or edited climbs"
+    >
+      <span class="icon-[lucide--rss] shrink-0 size-4"></span>
+    </Button>
+  {/if}
 {/if}

@@ -1,6 +1,6 @@
 import { svelteDevtools } from "@sveltejs/vite-devtools-svelte";
 import { execSync } from "child_process";
-import { cpSync, createReadStream, existsSync, statSync } from "fs";
+import { cpSync, createReadStream, existsSync, mkdirSync, readdirSync, statSync } from "fs";
 import { basename, join, normalize, resolve } from "path";
 import { fileURLToPath } from "url";
 import adapter from "@sveltejs/adapter-static";
@@ -26,7 +26,6 @@ const API_FILES = new Set([
   "cliffs.json",
   "download.json",
   "data-version.json",
-  "feed.xml",
 ]);
 
 function getAppVersion(): string {
@@ -44,6 +43,7 @@ function getAppVersion(): string {
  * prerendered. The dev server serves it from the generated folder, and the build copies it.
  */
 function climbingApi(): Plugin {
+  const WORLD_FEED_SUFFIX = "/feed.xml";
   return {
     name: "bloknote-static-api",
     buildStart() {
@@ -66,6 +66,15 @@ function climbingApi(): Plugin {
           createReadStream(indexFile).pipe(res);
           return;
         }
+        // RSS feeds live next to their page (issue #380): /world/<slug>/feed.xml
+        if (pathname.startsWith(`${BASE}/world/`) && pathname.endsWith(WORLD_FEED_SUFFIX)) {
+          const region = pathname.slice(`${BASE}/world/`.length, -WORLD_FEED_SUFFIX.length);
+          const file = normalize(join(WORLD_DIR, region, "feed.xml"));
+          if (!file.startsWith(WORLD_DIR) || !existsSync(file) || !statSync(file).isFile()) return next();
+          res.setHeader("content-type", "application/rss+xml");
+          createReadStream(file).pipe(res);
+          return;
+        }
         if (!pathname.startsWith(API_PREFIX) || !API_FILES.has(basename(pathname))) return next();
 
         const file = normalize(join(WORLD_DIR, pathname.slice(API_PREFIX.length)));
@@ -76,6 +85,19 @@ function climbingApi(): Plugin {
       });
     },
   };
+}
+
+/** Copies the generated feed.xml files next to their prerendered page: build/world/<slug>/feed.xml (issue #380) */
+function copyWorldFeeds(dir: string, target: string) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const source = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      copyWorldFeeds(source, join(target, entry.name));
+    } else if (entry.name === "feed.xml") {
+      mkdirSync(target, { recursive: true });
+      cpSync(source, join(target, entry.name));
+    }
+  }
 }
 
 // The fallback lets unknown URLs load the app client-side, which renders the "not found" page
@@ -109,6 +131,7 @@ export default defineConfig({
               recursive: true,
               filter: (source) => statSync(source).isDirectory() || API_FILES.has(basename(source)),
             });
+            copyWorldFeeds(WORLD_DIR, join("build", "world"));
           }
         },
       },

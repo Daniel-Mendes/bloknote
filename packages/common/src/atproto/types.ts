@@ -8,6 +8,7 @@
  * and keeps the few helpers that are not part of the lexicon schemas.
  */
 import type * as ActorSettings from "../lexicons/org/bloknote/actor/settings.defs.ts";
+import type * as FeedSubscriptionLex from "../lexicons/org/bloknote/feed/subscription.defs.ts";
 import type { AscentInfo, AscentOutcome, AttemptStyle, SendStyle } from "../lexicons/org/bloknote/logbook/tick.defs.ts";
 import type * as TickLex from "../lexicons/org/bloknote/logbook/tick.defs.ts";
 import type * as BookmarkLex from "../lexicons/org/bloknote/osm/bookmark.defs.ts";
@@ -43,6 +44,9 @@ export type CommentRecord = AppRecord<CommentLex.Main, "createdAt">;
 export type RatingRecord = AppRecord<RatingLex.Main, "createdAt">;
 
 export type StarRecord = AppRecord<BookmarkLex.Main, "createdAt">;
+
+/** Record corresponding to org.bloknote.feed.subscription: an RSS feed the account follows */
+export type FeedSubscriptionRecord = AppRecord<FeedSubscriptionLex.Main, "createdAt">;
 
 /** An opinion about the value of a specific OSM field (org.bloknote.osm.opinion) */
 export type OpinionRecord = AppRecord<OpinionLex.Main, "createdAt">;

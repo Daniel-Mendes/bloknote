@@ -4594,6 +4594,19 @@ msgstr ""
 msgid "Hover or click a grade to see its equivalents across all displayed scales."
 msgstr ""
 
+#: src/lib/components/rss-feed-button.svelte
+msgid "Subscribed: click to remove the feed from your ATProto repository"
+msgstr ""
+
+#: src/lib/components/rss-feed-button.svelte
+#: src/lib/components/rss-feed-button.svelte
+msgid "Save the feed subscription to your ATProto repository"
+msgstr ""
+
+#: src/lib/components/rss-feed-button.svelte
+msgid "Remove the feed subscription from your ATProto repository"
+msgstr ""
+
 #: src/routes/grade-comparison/alpinism/+page.svelte
 msgid "Bloknote - Alpinism Grade Comparison"
 msgstr ""

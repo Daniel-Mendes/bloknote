@@ -2,6 +2,7 @@ import { browser } from "$app/env";
 import { MAX_RATING } from "@bloknote/common";
 import type {
   CommentRecord,
+  FeedSubscriptionRecord,
   OsmElementRef,
   RatingRecord,
   SettingsRecord,
@@ -37,6 +38,8 @@ const TICK_COLLECTION = "org.bloknote.logbook.tick";
 const STAR_COLLECTION = "org.bloknote.osm.bookmark";
 const COMMENT_COLLECTION = "org.bloknote.osm.comment";
 const RATING_COLLECTION = "org.bloknote.osm.rating";
+/** RSS feed subscriptions, synced to the PDS so readers can follow region changes (issue #380) */
+const FEED_SUBSCRIPTION_COLLECTION = "org.bloknote.feed.subscription";
 const SETTINGS_COLLECTION = "org.bloknote.actor.settings";
 /** All synced preferences live in a single fixed-rkey record per account (issue #187) */
 const SETTINGS_RKEY = "self";
@@ -61,7 +64,7 @@ const PRODUCTION_CLIENT_ID = "https://ecstrema.github.io/bloknote/client-metadat
  * permission is needed. Must stay in sync with static/client-metadata.json.
  */
 const OAUTH_SCOPE =
-  "atproto repo:org.bloknote.logbook.tick?action=create&action=update&action=delete repo:org.bloknote.osm.bookmark?action=create&action=delete repo:org.bloknote.osm.comment?action=create&action=delete repo:org.bloknote.osm.rating?action=create&action=delete repo:org.bloknote.actor.settings?action=create&action=update blob:* repo:app.bsky.actor.profile?action=create&action=update rpc:app.bsky.actor.getPreferences?l=*";
+  "atproto repo:org.bloknote.logbook.tick?action=create&action=update&action=delete repo:org.bloknote.osm.bookmark?action=create&action=delete repo:org.bloknote.osm.comment?action=create&action=delete repo:org.bloknote.osm.rating?action=create&action=delete repo:org.bloknote.actor.settings?action=create&action=update repo:org.bloknote.feed.subscription?action=create&action=delete blob:* repo:app.bsky.actor.profile?action=create&action=update rpc:app.bsky.actor.getPreferences?l=*";
 
 export interface AtProtoSession {
   did: string;
@@ -89,6 +92,10 @@ export interface LocalCommentEntry extends CommentRecord {
 export interface LocalRatingEntry extends RatingRecord {
   uri?: string;
   label?: string;
+}
+
+export interface LocalFeedSubscriptionEntry extends FeedSubscriptionRecord {
+  uri?: string;
 }
 
 /**
@@ -1117,6 +1124,37 @@ class AtProtoClient {
 
   isStarred(feature: OsmFeature): boolean {
     return this.stars.some((s) => sameElementRef(s.subject, { type: feature.type, id: feature.id }));
+  }
+
+  /**
+   * The feed subscriptions of the account (issue #380), loaded on demand and cached for the
+   * session: listRecords is a public endpoint, so this stays cheap, but the button is the only
+   * consumer and re-fetching on every render would be wasteful.
+   */
+  #feedSubscriptions?: Promise<LocalFeedSubscriptionEntry[]>;
+
+  listFeedSubscriptions(): Promise<LocalFeedSubscriptionEntry[]> {
+    this.#feedSubscriptions ??= this.#listRemote<LocalFeedSubscriptionEntry>(FEED_SUBSCRIPTION_COLLECTION);
+    return this.#feedSubscriptions;
+  }
+
+  /**
+   * Subscribes to or unsubscribes from the RSS feed of a region (issue #380) by writing an
+   * org.bloknote.feed.subscription record to the PDS. Returns the new subscribed state.
+   */
+  async toggleFeedSubscription(slug: string): Promise<boolean> {
+    const entries = await this.listFeedSubscriptions();
+    const existing = entries.find((entry) => entry.subject === slug);
+    this.#feedSubscriptions = undefined;
+    if (existing) {
+      if (existing.uri) await this.#deleteRemoteRecord(FEED_SUBSCRIPTION_COLLECTION, existing.uri);
+      return false;
+    }
+    await this.#createRemoteRecord(FEED_SUBSCRIPTION_COLLECTION, {
+      subject: slug,
+      createdAt: new Date().toISOString(),
+    });
+    return true;
   }
 
   async toggleStar(feature: OsmFeature): Promise<boolean> {
