@@ -101,6 +101,53 @@ describe("climbing grades", () => {
   });
 });
 
+describe("partly aided routes (issue #387)", () => {
+  const partlyAided = {
+    climbing: "route",
+    "climbing:grade:french:min": "7b",
+    "climbing:grade:aid": "A0",
+  };
+
+  it("uses the grade-when-aided min grade as the route's grade, not the aid level", () => {
+    expect(getGrade(partlyAided)).toEqual({
+      v: { v: "7b", scale: "French" },
+      source: "climbing:grade:french:min",
+    });
+  });
+
+  it("keeps the free grade ahead of the min grade when both exist", () => {
+    expect(getGrade({ ...partlyAided, "climbing:grade:french": "8a" })).toEqual({
+      v: { v: "8a", scale: "French" },
+      source: "climbing:grade:french",
+    });
+  });
+
+  it("falls back to the min grade when the route only has climbing:aid=yes", () => {
+    expect(getGrade({ climbing: "route_bottom", "climbing:aid": "yes", "climbing:grade:french:min": "6c" })).toEqual({
+      v: { v: "6c", scale: "French" },
+      source: "climbing:grade:french:min",
+    });
+  });
+
+  it("returns the aid level when no min grade exists", () => {
+    expect(getGrade({ climbing: "route", "climbing:grade:aid": "A2" })).toEqual({
+      v: { v: "A2", scale: "Aid" },
+      source: "climbing:grade:aid",
+    });
+  });
+
+  it("does not read range min tags on areas as aided grades", () => {
+    expect(
+      getGrade({
+        climbing: "area",
+        "climbing:aid": "yes",
+        "climbing:grade:french:min": "6a",
+        "climbing:grade:french:max": "8a",
+      }),
+    ).toBeUndefined();
+  });
+});
+
 describe("sac_scale on via ferratas (issue #234)", () => {
   it("uses sac_scale as the written grade of a via ferrata", () => {
     expect(getGrade({ climbing: "via_ferrata", sac_scale: "T3" })).toEqual({
