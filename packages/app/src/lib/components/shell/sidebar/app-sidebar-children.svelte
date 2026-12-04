@@ -94,8 +94,7 @@
 {/if}
 
 {#snippet showItem(slug: string)}
-  {let child = item.children?.[slug]}
-  {#if child && searchFilter.current.matches(slug, child)}
-    <AppSidebarNode bind:item={child} {slug} />
+  {#if item.children?.[slug] && searchFilter.current.matches(slug, item.children[slug])}
+    <AppSidebarNode bind:item={item.children[slug]} {slug} />
   {/if}
 {/snippet}
