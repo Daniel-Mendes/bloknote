@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { OsmFeature } from "osm-api";
+import type { OsmNode, OsmWay } from "osm-api";
 import type { DataJSON } from "@bloknote/climbing-data-gen";
 import type { DataTree } from "#lib/types.js";
 import {
@@ -7,7 +8,17 @@ import {
   diagnosticFixesForPlace,
   getFeatureDiagnostics,
   getSubtreeDiagnosticStatus,
+  type WayDiagnosticsContext,
 } from "./diagnostics.js";
+
+/** Builds a live OSM API way context for the tests: the API metadata fields are not needed */
+const wayContext = (
+  routeWaysByNode: [number, Record<string, unknown>[]][] = [],
+  nodesByWay: [number, Record<string, unknown>[]][] = [],
+): WayDiagnosticsContext => ({
+  routeWaysByNodeId: new Map(routeWaysByNode.map(([id, ways]) => [id, ways as unknown as OsmWay[]])),
+  nodesByWayId: new Map(nodesByWay.map(([id, nodes]) => [id, nodes as unknown as OsmNode[]])),
+});
 
 function route(tags: Record<string, string>): OsmFeature {
   return { type: "node", id: 1, lat: 0, lon: 0, tags } as OsmFeature;
@@ -323,6 +334,19 @@ describe("collectSubtreeDiagnostics", () => {
       tags: { sport: "climbing", climbing: "area", name },
       members: members.map((ref) => ({ type: "node" as const, ref, role: "" })),
     }) as unknown as OsmFeature;
+  const wayFeature = (id: number, name: string, tags: Record<string, string> = {}): OsmFeature =>
+    ({
+      type: "way",
+      id,
+      nodes: [70, 71],
+      tags: { sport: "climbing", climbing: "route", name, ...tags },
+    }) as unknown as OsmFeature;
+  const cragElements = {
+    "world/crag": { type: "relation", id: 10, tags: { sport: "climbing", climbing: "area", name: "Crag" } },
+    "world/crag/sector": sectorFeature(100, "Sector A", []),
+  } as unknown as Record<string, DataJSON>;
+  const cragRoot = { feature: { type: "relation", id: 10, tags: { name: "Crag" } } } as unknown as DataTree;
+  const emptyWayContext = { routeWaysByNodeId: new Map(), nodesByWayId: new Map() };
 
   it("flags a route referenced by two sectors and offers keep-only fixes (issue #278)", () => {
     const dbElements = {
@@ -360,6 +384,108 @@ describe("collectSubtreeDiagnostics", () => {
     const entries = collectSubtreeDiagnostics(root, "world/crag", dbElements, () => undefined);
     const routeA = entries.find((e) => e.slug === "world/crag/sector-a/route");
     expect(routeA?.diagnostics.some((d) => d.id === "duplicate:parents")).toBe(false);
+  });
+
+  it("flags a sector member node that belongs to a route way and offers to reference the way (issue #392)", () => {
+    const dbElements = {
+      ...cragElements,
+      "world/crag/sector/route": routeFeature(1, "Node Route"),
+    } as unknown as Record<string, DataJSON>;
+    const ctx = wayContext([
+      [1, [{ type: "way", id: 555, nodes: [1, 2], tags: { sport: "climbing", climbing: "route", name: "Way Route" } }]],
+    ]);
+
+    const entries = collectSubtreeDiagnostics(cragRoot, "world/crag", dbElements, () => undefined);
+    expect(entries.find((e) => e.slug === "world/crag/sector/route")?.diagnostics.some((d) => d.id === "way:member-node")).toBe(false);
+
+    const withWays = collectSubtreeDiagnostics(cragRoot, "world/crag", dbElements, () => undefined, ctx);
+    const node = withWays.find((e) => e.slug === "world/crag/sector/route");
+    const diag = node?.diagnostics.find((d) => d.id === "way:member-node");
+    expect(diag).toBeDefined();
+    expect(diag!.fixes![0]!.patch).toEqual({
+      replaceRelationMemberIn: {
+        relationSlug: "world/crag/sector",
+        from: { type: "node", id: 1 },
+        to: { type: "way", id: 555 },
+      },
+    });
+  });
+
+  it("offers to drop the node member when the route way is already referenced too (issue #392)", () => {
+    const dbElements = {
+      ...cragElements,
+      "world/crag/sector/route": routeFeature(1, "Node Route"),
+      "world/crag/sector/way-555": wayFeature(555, "Way Route"),
+    } as unknown as Record<string, DataJSON>;
+    const sectorWithBoth = {
+      type: "relation",
+      id: 100,
+      tags: { sport: "climbing", climbing: "area", name: "Sector A" },
+      members: [
+        { type: "node", ref: 1, role: "" },
+        { type: "way", ref: 555, role: "" },
+      ],
+    } as unknown as OsmFeature;
+    const elements = { ...dbElements, "world/crag/sector": sectorWithBoth };
+    const ctx = wayContext(
+      [[1, [{ type: "way", id: 555, nodes: [1, 2], tags: { sport: "climbing", climbing: "route", name: "Way Route" } }]]],
+    );
+
+    const entries = collectSubtreeDiagnostics(cragRoot, "world/crag", elements, () => undefined, ctx);
+    const diag = entries
+      .find((e) => e.slug === "world/crag/sector/route")
+      ?.diagnostics.find((d) => d.id === "way:member-node");
+    expect(diag).toBeDefined();
+    expect(diag!.fixes![0]!.patch).toEqual({ removeFromRelations: ["world/crag/sector"] });
+  });
+
+  it("flags a grade set on a node of a route way and offers to move it to the way (issue #392)", () => {
+    const dbElements = {
+      ...cragElements,
+      "world/crag/sector/way-555": wayFeature(555, "Way Route"),
+    } as unknown as Record<string, DataJSON>;
+    const ctx = wayContext([], [
+      [
+        555,
+        [
+          { type: "node", id: 70, lat: 0, lon: 0, tags: { name: "Bottom", "climbing:grade:french": "6a" } },
+          { type: "node", id: 71, lat: 0.001, lon: 0, tags: {} },
+        ],
+      ],
+    ]);
+
+    const entries = collectSubtreeDiagnostics(cragRoot, "world/crag", dbElements, () => undefined, ctx);
+    const way = entries.find((e) => e.slug === "world/crag/sector/way-555");
+    const diag = way?.diagnostics.find((d) => d.id === "way:grade-on-node");
+    expect(diag).toBeDefined();
+    expect(diag!.fixes![0]!.patch).toEqual({
+      set: { "climbing:grade:french": "6a" },
+      wayNodeRemove: { id: 70, keys: ["climbing:grade:french"] },
+    });
+
+    // Without the live way data (offline), no grade-on-node diagnostic
+    const offline = collectSubtreeDiagnostics(cragRoot, "world/crag", dbElements, () => undefined, emptyWayContext);
+    expect(offline.find((e) => e.slug === "world/crag/sector/way-555")?.diagnostics.some((d) => d.id === "way:grade-on-node")).toBe(false);
+  });
+
+  it("does not flag multipitch ways or ways that already carry a grade (issue #392)", () => {
+    const ctx = wayContext([], [[555, [{ type: "node", id: 70, lat: 0, lon: 0, tags: { "climbing:grade:french": "6a" } }]]]);
+    const hasGradeOnNode = (wayTags: Record<string, string>): boolean => {
+      const dbElements = {
+        ...cragElements,
+        "world/crag/sector/way-555": wayFeature(555, "Way Route", wayTags),
+      } as unknown as Record<string, DataJSON>;
+      const entries = collectSubtreeDiagnostics(cragRoot, "world/crag", dbElements, () => undefined, ctx);
+      return entries
+        .find((e) => e.slug === "world/crag/sector/way-555")
+        ?.diagnostics.some((d) => d.id === "way:grade-on-node") ?? false;
+    };
+
+    // A multipitch way keeps the grades on its nodes: every pitch has its own grade
+    expect(hasGradeOnNode({ "climbing:multipitch": "yes" })).toBe(false);
+    expect(hasGradeOnNode({ "climbing:pitches": "3" })).toBe(false);
+    // A way that already carries a grade is fine
+    expect(hasGradeOnNode({ "climbing:grade:french": "6b" })).toBe(false);
   });
 
   it("summarizes subtree diagnostic severity without counts", () => {

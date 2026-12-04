@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { DataJSON } from "@bloknote/climbing-data-gen";
-  import type { OsmFeature } from "osm-api";
+  import { getFeature, type OsmFeature } from "osm-api";
   import { untrack } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
   import { getItemUrl } from "#components/shell/sidebar/utils.js";
@@ -19,9 +19,12 @@
     getAreaKindLabel,
     type DiagnosticPatch,
     type DiagnosticSeverity,
+    type WayDiagnosticsContext,
   } from "#lib/data/parse/diagnostics.js";
+  import { collectWayDiagnosticsContext } from "#lib/data/parse/way-diagnostics.js";
   import { getLocalizedName } from "#lib/data/parse/localized-name.js";
   import { getParentSlug, getParentSlugs } from "#lib/helpers/slug.js";
+  import { snapshot } from "#lib/helpers/svelte.svelte.js";
   import type { DataTree } from "#lib/types.js";
 
   let { item, slug }: { item: DataTree; slug: string } = $props();
@@ -38,6 +41,8 @@
   const fixingSlugs = new SvelteSet<string>();
   let fixError = $state<string>();
   let diagnosticsRevision = $state(0);
+  /** Live OSM API way data (issue #392): undefined while gathering, empty maps offline */
+  let wayContext = $state.raw<WayDiagnosticsContext | undefined>();
 
   const isAreaLike = $derived(item.feature.type === "geographic" || featureToType(item.feature) === "area");
 
@@ -68,9 +73,29 @@
 
   const allEntries = $derived.by(() => {
     void diagnosticsRevision;
+    void wayContext;
     return collectSubtreeDiagnostics(item, slug, dbElements, (entrySlug) =>
       appState.tree.getReactiveNode(entrySlug),
     );
+  });
+
+  // Gathers the live route-way data (issue #392) once the subtree elements are known
+  $effect(() => {
+    void diagnosticsRevision;
+    const targetSlug = slug;
+    if (!isAreaLike || !localDb.ready) {
+      wayContext = undefined;
+      return;
+    }
+    let cancelled = false;
+    collectWayDiagnosticsContext(item, targetSlug, dbElements, (entrySlug) =>
+      appState.tree.getReactiveNode(entrySlug),
+    ).then((context) => {
+      if (!cancelled) wayContext = context;
+    });
+    return () => {
+      cancelled = true;
+    };
   });
 
   const categories = $derived.by(() => {
@@ -159,6 +184,33 @@
     fixError = undefined;
     fixingSlugs.add(targetSlug);
     try {
+      // Removing grade tags from a node of a route way (issue #392): the node only carries the way
+      // geometry and is usually not in the data tree, so it is edited like the way node moves
+      // (issue #375), through the pending changes. Combined with the tag patch set on the way.
+      if (patch.wayNodeRemove) {
+        const { id, keys } = patch.wayNodeRemove;
+        const [node] = await getFeature("node", id).catch(() => []);
+        if (!node) {
+          fixError = `Could not load node ${id} from OSM to apply this fix.`;
+          return;
+        }
+        const final = snapshot(node);
+        final.tags ??= {};
+        for (const key of keys) delete final.tags[key];
+        appState.osmUser.markAsDirty(node, `way-node/n${id}`, final);
+      }
+
+      // Replacing a relation member (issue #392) targets the parent relation, not the element
+      if (patch.replaceRelationMemberIn) {
+        const { relationSlug, from, to } = patch.replaceRelationMemberIn;
+        if (!(await ensureNodeLoaded(relationSlug))) {
+          fixError = `Could not load "${relationSlug}" to apply this fix.`;
+          return;
+        }
+        appState.replaceRelationMember(relationSlug, from, to);
+        return;
+      }
+
       // Removing the element from sectors (issue #278) targets the parent relations, not the
       // element itself: each relation is loaded, then the member is dropped from its members
       if (patch.removeFromRelations) {

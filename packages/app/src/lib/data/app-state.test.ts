@@ -83,6 +83,25 @@ describe("commonParentSlug", () => {
   });
 });
 
+describe("AppState.replaceRelationMember", () => {
+  it("swaps a member for another one keeping its role, with undo (issue #392)", () => {
+    const { state, tree } = makeState();
+    const cragSlug = "europe/france/fontainebleau/crag-a";
+
+    state.replaceRelationMember(cragSlug, { type: "node", id: 101 }, { type: "way", id: 555 });
+    const crag = tree.getReactiveNode(cragSlug)!.feature as OsmRelation;
+    expect(crag.members).toEqual([
+      { type: "way", ref: 555, role: "" },
+      { type: "node", ref: 102, role: "" },
+    ]);
+    expect(state.osmUser.changes.get(cragSlug)).toBeDefined();
+
+    state.undoStack.undo();
+    expect((tree.getReactiveNode(cragSlug)!.feature as OsmRelation).members.map((m) => m.ref)).toEqual([101, 102]);
+    expect(state.osmUser.changes.size).toBe(0);
+  });
+});
+
 describe("AppState.createSectorWithItems", () => {
   it("creates a new sector, moves selected routes into it, and supports undo/redo", () => {
     const { state, tree, cragNode } = makeState();

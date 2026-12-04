@@ -1,5 +1,5 @@
 import type { DataJSON } from "@bloknote/climbing-data-gen";
-import type { Key, OsmFeature, Tags } from "osm-api";
+import type { Key, OsmFeature, OsmNode, OsmRelation, OsmWay, Tags } from "osm-api";
 import type { DataTree } from "#lib/types.js";
 import {
   classifyClimbStyle,
@@ -29,6 +29,20 @@ export interface DiagnosticPatch {
    * used by the "route in multiple sectors" fixes.
    */
   removeFromRelations?: string[];
+  /**
+   * Replaces the member `from` of the relation at `relationSlug` with `to` (issue #392): a route
+   * mapped as a way must be referenced by its sector through the whole way, not one of its nodes.
+   */
+  replaceRelationMemberIn?: {
+    relationSlug: string;
+    from: RelationMemberRef;
+    to: RelationMemberRef;
+  };
+  /**
+   * Grade keys to remove from a node of a route way (issue #392): the node only carries the way
+   * geometry and is usually not part of the data tree, so it is edited outside of it.
+   */
+  wayNodeRemove?: { id: number; keys: Key[] };
 }
 
 export interface DiagnosticFix {
@@ -37,6 +51,24 @@ export interface DiagnosticFix {
 }
 
 export type DiagnosticResolver = "climbing-style" | "grade" | "name";
+
+/** A typed OSM element reference, as found in relation members */
+export interface RelationMemberRef {
+  type: "node" | "way" | "relation";
+  id: number;
+}
+
+/**
+ * Live OSM API data used by the route-way diagnostics (issue #392): which climbing route ways
+ * contain the route nodes of the subtree, and the tagged nodes of the route ways of the subtree.
+ * Empty maps offline, where these diagnostics are simply not shown.
+ */
+export interface WayDiagnosticsContext {
+  /** Climbing route ways containing each node id */
+  routeWaysByNodeId: Map<number, OsmWay[]>;
+  /** Nodes (with their tags) of each climbing route way of the subtree, by way id */
+  nodesByWayId: Map<number, OsmNode[]>;
+}
 
 export interface TagDiagnostic {
   id: string;
@@ -365,6 +397,80 @@ export function getFeatureDiagnostics(
   return diagnostics;
 }
 
+/**
+ * Diagnostic for a route node that is a member of its sector relation while the route itself is
+ * mapped as an OSM way containing that node (issue #392): the sector should reference the whole
+ * way, not one of its nodes.
+ */
+function routeWayMemberNodeDiagnostic(
+  feature: OsmFeature,
+  parent: OsmRelation,
+  parentSlug: string,
+  wayContext: WayDiagnosticsContext,
+): TagDiagnostic | undefined {
+  const ways = wayContext.routeWaysByNodeId.get(feature.id);
+  if (!ways || ways.length === 0) return undefined;
+  const wayLabel = (way: OsmWay) => getName(way) ?? `way ${way.id}`;
+  return {
+    id: "way:member-node",
+    severity: "warning",
+    title: "Route way referenced by one of its nodes",
+    description: `This node belongs to ${ways
+      .map((way) => `route "${wayLabel(way)}"`)
+      .join(", ")}, mapped as a way. A route mapped as a way should be referenced by this sector through the whole way, not one of its nodes.`,
+    tags: [],
+    fixes: ways.map((way) =>
+      parent.members.some((member) => member.type === "way" && member.ref === way.id)
+        ? {
+            label: `Remove the node member ("${wayLabel(way)}" is already referenced)`,
+            patch: { removeFromRelations: [parentSlug] },
+          }
+        : {
+            label: `Reference the whole way "${wayLabel(way)}" instead`,
+            patch: {
+              replaceRelationMemberIn: {
+                relationSlug: parentSlug,
+                from: { type: "node", id: feature.id },
+                to: { type: "way", id: way.id },
+              },
+            },
+          },
+    ),
+  };
+}
+
+/**
+ * Diagnostic for a route way whose grade sits on one of its geometry nodes instead of the way
+ * itself (issue #392). Multipitch ways are skipped: every pitch carries its own grade there.
+ */
+function wayGradeOnNodeDiagnostic(way: OsmFeature, wayContext: WayDiagnosticsContext): TagDiagnostic | undefined {
+  const tags: Tags = way.tags ?? {};
+  const pitches = Number(tags["climbing:pitches"]?.trim());
+  if (tags["climbing:multipitch"] === "yes" || (Number.isInteger(pitches) && pitches > 1)) return undefined;
+  if (GRADE_KEYS.some((key) => nonEmpty(tags[key]))) return undefined;
+  const gradedNodes = (wayContext.nodesByWayId.get(way.id) ?? []).filter((node) =>
+    GRADE_KEYS.some((key) => nonEmpty(node.tags?.[key])),
+  );
+  if (gradedNodes.length === 0) return undefined;
+  return {
+    id: "way:grade-on-node",
+    severity: "warning",
+    title: "Grade set on a node of the way",
+    description: `The route is mapped as a way, so the whole way should carry the grade. It is currently set on ${gradedNodes
+      .map((node) => getName(node) ?? `node ${node.id}`)
+      .join(", ")}.`,
+    tags: [],
+    fixes: gradedNodes.map((node) => {
+      const keys = GRADE_KEYS.filter((key) => nonEmpty(node.tags?.[key]));
+      const set = Object.fromEntries(keys.map((key) => [key, node.tags![key]!]));
+      return {
+        label: `Move the grade from ${getName(node) ?? `node ${node.id}`} to the way`,
+        patch: { set, wayNodeRemove: { id: node.id, keys } },
+      };
+    }),
+  };
+}
+
 export interface DiagnosticEntry {
   slug: string;
   feature: OsmFeature;
@@ -412,17 +518,32 @@ export function collectLoadedOsmNodes(root: DataTree, rootSlug: string): Map<str
   return map;
 }
 
-export function collectSubtreeDiagnostics(
+/**
+ * Merges the subtree elements of the database dataset and the reactive tree, so the diagnostics
+ * also see the elements with pending edits (issue #177)
+ */
+export function mergeSubtreeElements(
   root: DataTree,
   rootSlug: string,
   dbElements: Record<string, DataJSON>,
   getReactiveNode: (slug: string) => DataTree | undefined,
-): DiagnosticEntry[] {
+): Map<string, OsmFeature> {
   const merged = new Map<string, OsmFeature>();
   for (const [entrySlug, data] of Object.entries(dbElements)) {
     if (data.type !== "geographic") merged.set(entrySlug, data);
   }
   for (const [entrySlug, feature] of collectLoadedOsmNodes(root, rootSlug)) merged.set(entrySlug, feature);
+  return merged;
+}
+
+export function collectSubtreeDiagnostics(
+  root: DataTree,
+  rootSlug: string,
+  dbElements: Record<string, DataJSON>,
+  getReactiveNode: (slug: string) => DataTree | undefined,
+  wayContext?: WayDiagnosticsContext,
+): DiagnosticEntry[] {
+  const merged = mergeSubtreeElements(root, rootSlug, dbElements, getReactiveNode);
 
   const effectiveBySlug = new Map<string, OsmFeature>();
   // Routes that are members of several sectors of the subtree (issue #278): the same OSM element
@@ -488,6 +609,14 @@ export function collectSubtreeDiagnostics(
     const parentSlug = slash === -1 ? undefined : entrySlug.slice(0, slash);
     const parent = parentSlug === undefined ? undefined : effectiveBySlug.get(parentSlug);
     const diagnostics = getFeatureDiagnostics(effective, childrenByParent.get(entrySlug), parent);
+    if (wayContext && parent?.type === "relation" && parentSlug !== undefined) {
+      const memberNode = routeWayMemberNodeDiagnostic(effective, parent, parentSlug, wayContext);
+      if (memberNode) diagnostics.push(memberNode);
+    }
+    if (wayContext && effective.type === "way") {
+      const gradeOnNode = wayGradeOnNodeDiagnostic(effective, wayContext);
+      if (gradeOnNode) diagnostics.push(gradeOnNode);
+    }
     const multipleSectors = multipleSectorsDiagnostic({
       slug: entrySlug,
       parentSlug: slash === -1 ? "" : entrySlug.slice(0, slash),

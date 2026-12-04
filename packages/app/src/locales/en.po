@@ -1445,7 +1445,9 @@ msgid "This removes the selected items from the tree and marks them for deletion
 msgstr "This removes the selected items from the tree and marks them for deletion in your pending OpenStreetMap changeset."
 
 #. 0: relationSlug
+#. 0: relationSlug
 #. 0: targetSlug
+#: src/lib/components/diagnostics-panel.svelte
 #: src/lib/components/diagnostics-panel.svelte
 #: src/lib/components/diagnostics-panel.svelte
 msgid "Could not load \"{0}\" to apply this fix."
@@ -4591,3 +4593,8 @@ msgstr "Backspace"
 #: src/lib/components/shell/sidebar/within-place-input.svelte
 msgid "Filter by place"
 msgstr "Filter by place"
+
+#. 0: id
+#: src/lib/components/diagnostics-panel.svelte
+msgid "Could not load node {0} from OSM to apply this fix."
+msgstr "Could not load node {0} from OSM to apply this fix."
