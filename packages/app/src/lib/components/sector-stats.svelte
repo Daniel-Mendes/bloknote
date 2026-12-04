@@ -58,6 +58,8 @@
     ice: "Ice, mixed & dry tooling",
     aid: "Aid",
     viaFerrata: "Via ferrata",
+    // No OSM grade tag maps to an alpinism scale, so no alpinism discipline is ever computed
+    alpinism: "Alpinism",
   };
   const hasCharts = $derived(
     stats?.disciplines.some((discipline) =>

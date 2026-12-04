@@ -7,10 +7,10 @@
   import {
     allBoulderScales,
     allRouteScales,
-    allViaFerrataScales,
     convertGrade,
     fb,
     french,
+    frenchAlpinism,
     getScale,
     husler,
     type Scale,
@@ -20,19 +20,21 @@
   import { settings } from "#lib/data/settings.svelte.js";
   import AboutDialog from "./about-dialog.svelte";
   import { gradingScales, type GradingScaleType, type PreferredScaleId } from "#lib/data/grading-scales.svelte.js";
+  import { UI_VIA_FERRATA_SCALES } from "#lib/data/grading-scale-ids.js";
   import { i18n, locales, localeNames, setLocale } from "#lib/i18n.svelte.js";
   import * as Popover from "#components/ui/popover/index.js";
   import * as Table from "#components/ui/table/index.js";
 
   // Reference grades of each discipline, converted into every scale to build the examples (issue #223)
-  const REFERENCE_GRADES: Record<GradingScaleType, { from: Scale; grades: string[] }> = {
+  const REFERENCE_GRADES: Record<GradingScaleType | "alpinism", { from: Scale; grades: string[] }> = {
     route: { from: french, grades: ["6a", "7a", "8a"] },
     boulder: { from: fb, grades: ["5A", "6A", "7A"] },
     viaFerrata: { from: husler, grades: ["K2", "K4", "K5"] },
+    alpinism: { from: frenchAlpinism, grades: ["PD", "D", "TD"] },
   } as const;
 
   function scaleExamples(scale: Scale): string {
-    const reference = REFERENCE_GRADES[scale.gradeType as GradingScaleType];
+    const reference = REFERENCE_GRADES[scale.gradeType as GradingScaleType | "alpinism"];
     return reference.grades
       .map((grade) => convertGrade(grade, reference.from, scale))
       .filter((grade): grade is string => grade !== undefined)
@@ -229,7 +231,7 @@
       {@render scaleTable(
         "via-ferrata",
         "viaFerrata",
-        allViaFerrataScales,
+        UI_VIA_FERRATA_SCALES,
         "Compare via ferrata grades",
         resolve("/grade-comparison/via-ferrata"),
       )}

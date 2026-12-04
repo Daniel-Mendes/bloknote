@@ -37,7 +37,6 @@
   });
 
   function osmTag(scale: Scale<T>): string | undefined {
-    if (scale.id === "SAC") return "sac_scale";
     if (scale.id === "Huesler") return "via_ferrata_scale";
     return scale.osmTagName ? `climbing:grade:${scale.osmTagName}` : undefined;
   }

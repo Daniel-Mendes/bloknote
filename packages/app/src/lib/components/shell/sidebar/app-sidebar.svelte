@@ -23,9 +23,8 @@
   import * as ContextMenu from "#components/ui/context-menu/index.js";
   import * as DropdownMenu from "#components/ui/dropdown-menu/index.js";
   import { atproto } from "#lib/data/network/atproto.svelte.js";
-  import { scaleIdToTag } from "@bloknote/osm-climbing";
   import { ROUTE_STYLE_LABELS } from "@bloknote/osm-climbing";
-  import { allScales } from "@bloknote/holy-grade";
+  import { CONVERTIBLE_SCALES } from "#lib/data/grading-scale-ids.js";
   import SidebarBulkDialogs, { type BulkDialogKind } from "./sidebar-bulk-dialogs.svelte";
   import SidebarStatus from "./sidebar-status.svelte";
   import { SidebarSelection, setSidebarSelection } from "./selection.svelte";
@@ -192,7 +191,6 @@
   setSidebarSelection(selection);
 
   let bulkDialog = $state<BulkDialogKind>(null);
-  const convertibleScales = allScales.filter((s) => !!scaleIdToTag(s.id));
   const styleOptions = Object.entries(ROUTE_STYLE_LABELS).filter(([k]) => k !== "other" && k !== "viaferrata");
 
   const INDENT_STEP_PX = 15;
@@ -466,7 +464,7 @@
                 <ContextMenu.Sub>
                   <ContextMenu.SubTrigger>Change grading system</ContextMenu.SubTrigger>
                   <ContextMenu.SubContent>
-                    {#each convertibleScales as scale (scale.id)}
+                    {#each CONVERTIBLE_SCALES as scale (scale.id)}
                       <ContextMenu.Item onclick={() => appState.bulkChangeGradingScale(selection.slugs, scale.id)}>
                         {scale.name} ({scale.id})
                       </ContextMenu.Item>

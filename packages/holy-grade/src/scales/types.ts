@@ -1,4 +1,4 @@
-export type GradeType = "route" | "boulder" | "ice" | "aid" | "danger" | "viaFerrata";
+export type GradeType = "route" | "boulder" | "ice" | "aid" | "danger" | "viaFerrata" | "alpinism";
 
 export type GradeMapping = Map<string, number>;
 
@@ -36,6 +36,11 @@ export interface Scale<T extends ScaleId = ScaleId> {
   /** This scale's grades are tagged on OSM as `climbing:grade:<osmTagName>`. */
   osmTagName?: string;
   /**
+   * Additional grade types this scale also serves. The primary type is `gradeType`; e.g. the
+   * French alpinism scale (`gradeType: "alpinism"`) also grades via ferratas.
+   */
+  alsoFor?: GradeType[];
+  /**
    * How many times this scale's OSM tag was last seen, as a rough popularity indicator.
    * A static snapshot (not live) — there's no generator refreshing this anymore.
    */
@@ -48,7 +53,15 @@ export type IceScaleId = "WI" | "Mixed" | "DryTooling";
 export type AidScaleId = "Aid" | "CleanAid";
 export type DangerScaleId = "UKAdj" | "YDSDanger";
 export type ViaFerrataScaleId = "Huesler" | "Schall" | "SAC";
-export type ScaleId = RouteScaleId | BoulderScaleId | IceScaleId | AidScaleId | DangerScaleId | ViaFerrataScaleId;
+export type AlpinismScaleId = "FrenchAlpinism";
+export type ScaleId =
+  | RouteScaleId
+  | BoulderScaleId
+  | IceScaleId
+  | AidScaleId
+  | DangerScaleId
+  | ViaFerrataScaleId
+  | AlpinismScaleId;
 
 export interface ParsedGrade {
   /** The primary technical / difficulty grade (e.g. "5.10a", "5b", "6a", "V5") */

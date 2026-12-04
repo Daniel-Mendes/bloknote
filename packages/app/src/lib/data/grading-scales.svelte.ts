@@ -3,7 +3,6 @@ import type { SettingsRecord } from "@bloknote/common";
 import {
   getScale,
   type BoulderScaleId,
-  type GradeType,
   type RouteScaleId,
   type ViaFerrataScaleId,
 } from "@bloknote/holy-grade";
@@ -30,13 +29,16 @@ const EMPTY_KNOWN = { route: [], boulder: [], viaFerrata: [] };
 
 function scaleType(scaleId: PreferredScaleId): GradingScaleType {
   if (scaleId === "FB" || scaleId === "Hueco") return "boulder";
-  if (scaleId === "Huesler" || scaleId === "Schall") return "viaFerrata";
+  // The French alpinism scale also serves via ferratas: its preferences live with them
+  if (scaleId === "Huesler" || scaleId === "Schall" || scaleId === "FrenchAlpinism") return "viaFerrata";
   return "route";
 }
 
 /** Whether the id actually resolves to a known scale of this type (issue #229: stale/legacy storage must not crash) */
 export function isValidScaleId(scaleId: PreferredScaleId, type: GradingScaleType): boolean {
-  return getScale(scaleId)?.gradeType === (type as GradeType);
+  const scale = getScale(scaleId);
+  if (!scale) return false;
+  return scale.gradeType === type || (scale.alsoFor?.includes(type) ?? false);
 }
 
 /** Drops unknown or mistyped scale ids coming from storage (e.g. legacy `"local"` values, issue #229) */

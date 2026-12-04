@@ -15,6 +15,7 @@ import {
   husler,
   schall,
   sac,
+  frenchAlpinism,
   convertGrade,
   allScales,
   parseGrade,
@@ -240,6 +241,36 @@ describe("Via ferrata: Hüsler <-> Schall", () => {
     expect(sac.normalize("difficult_alpine_hiking")).toBe("T6");
     expect(convertGrade("T3", sac, husler)).toBe("K3");
     expect(convertGrade("T5", sac, schall)).toBe("TD");
+  });
+});
+
+describe("Alpinism: French alpinism <-> Hüsler", () => {
+  it.each([
+    ["F", "K1"],
+    ["F/PD", "K1/K2"],
+    ["PD", "K2"],
+    ["PD/AD", "K2/K3"],
+    ["AD", "K3"],
+    ["AD/D", "K3/K4"],
+    ["D", "K4"],
+    ["D/TD", "K4/K5"],
+    ["TD", "K5"],
+    ["TD/ED", "K5/K6"],
+    ["ED", "K6"],
+  ])("French alpinism %s <-> Hüsler %s", (alpinismGrade, huslerGrade) => {
+    expect(convertGrade(alpinismGrade, frenchAlpinism, husler)).toBe(huslerGrade);
+    expect(convertGrade(huslerGrade, husler, frenchAlpinism)).toBe(alpinismGrade);
+  });
+
+  it("ranks ABO above ED", () => {
+    expect(convertGrade("ABO", frenchAlpinism, schall)).toBe("ED");
+    expect(convertGrade("ED", schall, frenchAlpinism)).toBe("ED");
+  });
+
+  it("accepts the + transition forms and the full French names", () => {
+    expect(frenchAlpinism.normalize("PD+")).toBe("PD/AD");
+    expect(frenchAlpinism.normalize("Assez difficile")).toBe("AD");
+    expect(frenchAlpinism.normalize("abominable")).toBe("ABO");
   });
 });
 

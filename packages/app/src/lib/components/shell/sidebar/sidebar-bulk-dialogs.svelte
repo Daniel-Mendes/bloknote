@@ -8,10 +8,9 @@
   import { commonParentSlug, getAppState } from "#lib/data/app-state.js";
   // Scale ids are identifiers: the default comes from a plain module that wuchale never
   // processes, so the "French" literal cannot be rewritten to a translation (issue #229).
-  import { DEFAULT_SCALES } from "#lib/data/grading-scale-ids.js";
+  import { DEFAULT_SCALES, CONVERTIBLE_SCALES } from "#lib/data/grading-scale-ids.js";
   import { atproto } from "#lib/data/network/atproto.svelte.js";
   import { getLocalizedName } from "#lib/data/parse/localized-name.js";
-  import { scaleIdToTag } from "@bloknote/osm-climbing";
   import { ROUTE_STYLE_LABELS } from "@bloknote/osm-climbing";
   import {
     collectOrphanRoutes,
@@ -22,7 +21,7 @@
   import { collectRegionParentOptions, type ParentOption } from "#lib/data/region-locator.js";
   import { getParentSlug } from "#lib/helpers/slug.js";
   import { ascentFromStyle, type TickStyle } from "@bloknote/common";
-  import { allScales, type ScaleId } from "@bloknote/holy-grade";
+  import { type ScaleId } from "@bloknote/holy-grade";
   import type { OsmFeature } from "osm-api";
   import type { SidebarSelection } from "./selection.svelte.js";
   import { getItemUrl } from "./utils.js";
@@ -66,7 +65,6 @@
 
   const suggestedClusters = $derived(clusterRoutes(orphanRoutes, Number(clusterThreshold)));
 
-  const convertibleScales = allScales.filter((s) => !!scaleIdToTag(s.id));
   const styleOptions = Object.entries(ROUTE_STYLE_LABELS).filter(([k]) => k !== "other" && k !== "viaferrata");
   const moveTargetParentSlug = $derived(commonParentSlug(selection.slugs));
   const moveTargetParent = $derived(
@@ -315,7 +313,7 @@
           <Dialog.Description>Convert existing grades on {selection.size} selected items.</Dialog.Description>
         </Dialog.Header>
         <Select aria-label="Target grading system" bind:value={targetScaleId}>
-          {#each convertibleScales as scale (scale.id)}
+          {#each CONVERTIBLE_SCALES as scale (scale.id)}
             <option value={scale.id}>{scale.name} ({scale.id})</option>
           {/each}
         </Select>

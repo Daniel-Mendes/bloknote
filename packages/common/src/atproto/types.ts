@@ -105,6 +105,7 @@ export type GradeScaleId =
   | "YDSDanger"
   | "Huesler"
   | "Schall"
+  | "FrenchAlpinism"
   | "SAC";
 
 /**

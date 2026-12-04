@@ -98,6 +98,8 @@ export const DIFFICULTY_RANGE: Record<GradeType, DifficultyRange> = {
   aid: { beginner: 0, intermediate: 2, advanced: 6, pro: 9, max: 13 },
   danger: { beginner: 3, intermediate: 12, advanced: 21, pro: 30, max: 37 },
   viaFerrata: { beginner: 1, intermediate: 2, advanced: 4, pro: 5, max: 6 },
+  // Anchored on the French alpinism scale's grades: F, PD/AD, D, TD/ED — plus headroom above ABO
+  alpinism: { beginner: 10, intermediate: 25, advanced: 40, pro: 55, max: 75 },
 };
 
 function checkDangerToken(token: string): { grade: string; scale: DangerScaleId } | undefined {

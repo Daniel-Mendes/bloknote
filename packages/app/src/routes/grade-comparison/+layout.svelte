@@ -37,6 +37,12 @@
     },
 
     {
+      id: "alpinism",
+      label: "Alpinism",
+      href: resolve("grade-comparison/alpinism"),
+    },
+
+    {
       id: "via-ferrata",
       label: "Via ferrata",
       href: resolve("grade-comparison/via-ferrata"),

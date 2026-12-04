@@ -4551,3 +4551,12 @@ msgstr ""
 #: src/routes/settings/about-dialog.svelte
 msgid "<0/> Join the chat"
 msgstr ""
+
+#: src/lib/components/sector-stats.svelte
+#: src/routes/grade-comparison/+layout.svelte
+msgid "Alpinism"
+msgstr ""
+
+#: src/routes/grade-comparison/alpinism/+page.svelte
+msgid "Bloknote - Alpinism Grade Comparison"
+msgstr ""
