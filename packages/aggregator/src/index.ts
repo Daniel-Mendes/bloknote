@@ -1,12 +1,12 @@
 import { serve } from "bun";
 
-import app from "./api";
 import { migrate } from "./database/migrate";
 
 async function main() {
   // Ensure the database is ready before either service starts.
   await migrate();
 
+  const { default: app } = await import("./api");
   const { startIndexer } = await import("./ingestion/indexer");
 
   // Start the HTTP API.
