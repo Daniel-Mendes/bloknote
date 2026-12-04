@@ -3113,13 +3113,11 @@ msgstr "Download new climbing data"
 msgid "Everything is up to date (checked at {0})."
 msgstr "Everything is up to date (checked at {0})."
 
-#: src/routes/settings/about-dialog.svelte
-msgid "Star on GitHub"
-msgstr "Star on GitHub"
+#~ msgid "Star on GitHub"
+#~ msgstr "Star on GitHub"
 
-#: src/routes/settings/about-dialog.svelte
-msgid "Report an issue"
-msgstr "Report an issue"
+#~ msgid "Report an issue"
+#~ msgstr "Report an issue"
 
 #: src/lib/components/error-dialog.svelte
 #: src/routes/settings/about-dialog.svelte
@@ -4009,9 +4007,8 @@ msgstr "The closest crag or sector is selected automatically. Use the breadcrumb
 msgid "Submit an issue"
 msgstr "Submit an issue"
 
-#: src/routes/settings/about-dialog.svelte
-msgid "Join the chat"
-msgstr "Join the chat"
+#~ msgid "Join the chat"
+#~ msgstr "Join the chat"
 
 #: src/routes/docs/+page.svelte
 msgid "<0>Join the Bloknote chat on Colibri</0> to ask questions, share feedback, or follow development."
@@ -4542,3 +4539,15 @@ msgstr "This deletes the data stored in this browser and redownloads it, which f
 #: src/lib/components/sector-stats.svelte
 msgid "Try again"
 msgstr "Try again"
+
+#: src/routes/settings/about-dialog.svelte
+msgid "<0/> Star on GitHub"
+msgstr "<0/> Star on GitHub"
+
+#: src/routes/settings/about-dialog.svelte
+msgid "<0/> Report an issue"
+msgstr "<0/> Report an issue"
+
+#: src/routes/settings/about-dialog.svelte
+msgid "<0/> Join the chat"
+msgstr "<0/> Join the chat"

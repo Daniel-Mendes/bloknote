@@ -3113,13 +3113,11 @@ msgstr ""
 msgid "Everything is up to date (checked at {0})."
 msgstr ""
 
-#: src/routes/settings/about-dialog.svelte
-msgid "Star on GitHub"
-msgstr ""
+#~ msgid "Star on GitHub"
+#~ msgstr ""
 
-#: src/routes/settings/about-dialog.svelte
-msgid "Report an issue"
-msgstr ""
+#~ msgid "Report an issue"
+#~ msgstr ""
 
 #: src/lib/components/error-dialog.svelte
 #: src/routes/settings/about-dialog.svelte
@@ -4009,9 +4007,8 @@ msgstr ""
 msgid "Submit an issue"
 msgstr ""
 
-#: src/routes/settings/about-dialog.svelte
-msgid "Join the chat"
-msgstr ""
+#~ msgid "Join the chat"
+#~ msgstr ""
 
 #: src/routes/docs/+page.svelte
 msgid "<0>Join the Bloknote chat on Colibri</0> to ask questions, share feedback, or follow development."
@@ -4541,4 +4538,16 @@ msgstr ""
 
 #: src/lib/components/sector-stats.svelte
 msgid "Try again"
+msgstr ""
+
+#: src/routes/settings/about-dialog.svelte
+msgid "<0/> Star on GitHub"
+msgstr ""
+
+#: src/routes/settings/about-dialog.svelte
+msgid "<0/> Report an issue"
+msgstr ""
+
+#: src/routes/settings/about-dialog.svelte
+msgid "<0/> Join the chat"
 msgstr ""
