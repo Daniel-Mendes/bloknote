@@ -21,7 +21,6 @@
     boundaryPolygons,
     countVertices,
     mergeBoundaries,
-    mergeBoundariesAtPoints,
     positionKey,
     rectangleBoundary,
     splitBoundary,

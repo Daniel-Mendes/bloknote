@@ -11,8 +11,8 @@
 - Uniform identifier format: `<type>:<id>` (e.g. `node:12345`, `way:67890`, `relation:101112`).
 - Functions in `src/helpers.ts`:
   - `getStaticIdentifier(type, id)`: builds a typed `OsmIdentifier`.
-  - `getTypeAndIdFromStaticIdentifier(identifier)`: parses an `OsmIdentifier`.
   - `parseOsmPathSegment(segment)`: extracts type and numeric ID from URL slugs formatted like `node-12345`.
+  - `haversineMeters(a, b)`: great-circle distance in meters (the single shared implementation across the monorepo, benchmarked against the alternatives it replaced).
 
 ### OSM Index Bucket Sharding
 
@@ -28,7 +28,6 @@
 
 - `src/atproto/types.ts`: TypeScript interfaces mirroring the AT Protocol Lexicons (`org.bloknote.*`) for ticks (`TickRecord`), comments (`CommentRecord`), ratings (`RatingRecord`), bookmarks (`StarRecord`), and user profiles (`ProfileRecord`), along with ATProto Spaces wrappers.
 - `src/atproto/stats.ts`: `computeUserStats(ticks)` dynamically aggregates user statistics (sends, attempts, style breakdown, grade pyramid) client-side from ticks without requiring a separate stats record.
-- `src/atproto/recovery.ts`: `findOsmRecoveryCandidates` and `relinkOsmElement` provide candidate recovery matching when an OpenStreetMap element is deleted/converted, using historical element data queried from the OSM API history.
 
 ---
 

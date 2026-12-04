@@ -4,7 +4,6 @@ import {
   getScale,
   type BoulderScaleId,
   type RouteScaleId,
-  type ViaFerrataScaleId,
 } from "@bloknote/holy-grade";
 import { DEFAULT_SCALES, type GradingScaleType, type PreferredScaleId } from "./grading-scale-ids.js";
 import { recordToScales, scalesToRecordFields, type StoredScales } from "./grading-scale-record.js";

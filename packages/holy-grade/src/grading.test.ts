@@ -19,7 +19,6 @@ import {
   convertGrade,
   allScales,
   parseGrade,
-  parseGradeWithDanger,
   wi,
   mixed,
   dryTooling,
@@ -297,7 +296,7 @@ describe("Grade mapping uniqueness rule", () => {
         if (!rankToGrades.has(rank)) rankToGrades.set(rank, []);
         rankToGrades.get(rank)!.push(grade);
       }
-      for (const [rank, grades] of rankToGrades) {
+      for (const [, grades] of rankToGrades) {
         if (grades.length > 1) {
           // If grades share a rank, they MUST be equivalent notations in YDS
           expect(scale.id).toBe("YDS");
@@ -454,10 +453,6 @@ describe("Grade mapping uniqueness rule", () => {
     it("returns undefined for invalid strings", () => {
       expect(parseGrade("")).toBeUndefined();
       expect(parseGrade("not a grade")).toBeUndefined();
-    });
-
-    it("parseGradeWithDanger is an alias for parseGrade", () => {
-      expect(parseGradeWithDanger("E1 5b")).toEqual(parseGrade("E1 5b"));
     });
   });
 });

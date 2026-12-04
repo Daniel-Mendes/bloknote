@@ -1,13 +1,6 @@
 import { allScales, getScale, ukAdj, ukTech, yds, ydsDanger } from "./scales";
 import type { DangerScaleId, GradeType, ParsedGrade, Scale, ScaleId } from "./scales/types";
 
-/** Whether `grade` (after normalization) is a valid grade for the given scale. */
-export function isValidGrade(scale: Scale | ScaleId, grade: string): boolean {
-  return typeof scale === "string"
-    ? getScale(scale)?.normalize(grade) !== undefined
-    : scale.normalize(grade) !== undefined;
-}
-
 /**
  * Finds the grade in `scale` whose rank is closest to `reference`, via the reverse table —
  * used to translate a cursor/pointer position on the comparison chart's shared axis (which
@@ -307,5 +300,3 @@ export function parseGrade(gradeString: string, scaleHint?: ScaleId): ParsedGrad
 
   return undefined;
 }
-
-export const parseGradeWithDanger = parseGrade;

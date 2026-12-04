@@ -439,7 +439,7 @@ export function collectSubtreeDiagnostics(
   for (const entrySlug of merged.keys()) effectiveBySlug.set(entrySlug, effectiveFeature(entrySlug));
 
   const childrenByParent = new Map<string, OsmFeature[]>();
-  for (const [entrySlug, feature] of merged) {
+  for (const [entrySlug] of merged) {
     const slash = entrySlug.lastIndexOf("/");
     const parentSlug = slash === -1 ? "" : entrySlug.slice(0, slash);
     const effective = effectiveBySlug.get(entrySlug)!;
@@ -482,7 +482,7 @@ export function collectSubtreeDiagnostics(
   }
 
   const list: DiagnosticEntry[] = [];
-  for (const [entrySlug, feature] of merged) {
+  for (const [entrySlug] of merged) {
     const effective = effectiveBySlug.get(entrySlug)!;
     const slash = entrySlug.lastIndexOf("/");
     const parentSlug = slash === -1 ? undefined : entrySlug.slice(0, slash);

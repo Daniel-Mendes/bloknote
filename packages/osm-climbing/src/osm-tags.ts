@@ -315,10 +315,6 @@ export function getLength(tags: Tags): number | undefined {
   return parseClimbingLength(tags["climbing:length"])?.meters;
 }
 
-export function getDescription(tags: Tags): string | undefined {
-  return tags.description || undefined;
-}
-
 export function getCoordinates(element: OsmFeature): Coordinates | undefined {
   if (element.type === "node") return { lon: element.lon, lat: element.lat };
   // @ts-ignore
@@ -331,8 +327,6 @@ export function getCoordinates(element: OsmFeature): Coordinates | undefined {
     return { lon: element.geometry[0].lon, lat: element.geometry[0].lat };
   }
 }
-
-export type ProcessingError = "GradeParsingError" | "GradeMissingScaleSpecifier";
 
 /** We add the source tag to the processed value, so we can bind to it and modify the right value. */
 export type WithSourceTag<T> = { v: T; source: Key };

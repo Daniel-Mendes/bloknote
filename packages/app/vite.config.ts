@@ -1,4 +1,3 @@
-import { svelteDevtools } from "@sveltejs/vite-devtools-svelte";
 import { execSync } from "child_process";
 import { cpSync, createReadStream, existsSync, mkdirSync, readdirSync, statSync } from "fs";
 import { basename, join, normalize, resolve } from "path";

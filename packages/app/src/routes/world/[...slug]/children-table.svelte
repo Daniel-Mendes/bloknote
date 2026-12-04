@@ -1,6 +1,5 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
-  import { featureToType } from "#lib/data/parse/data.js";
   import { getLocalizedName } from "#lib/data/parse/localized-name.js";
   import { extractRouteStyle, getGrade, isProjectRoute, ROUTE_STYLE_LABELS } from "@bloknote/osm-climbing";
   import { getAreaKindLabel } from "#lib/data/parse/diagnostics.js";

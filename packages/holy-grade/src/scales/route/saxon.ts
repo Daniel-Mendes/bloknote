@@ -1,5 +1,5 @@
 import type { Scale } from "../types";
-import { buildReverseTable, normalizeFromGradeMappings, numeralAlternateNames } from "../builder";
+import { buildReverseTable, normalizeFromGradeMappings } from "../builder";
 
 // Numbers are hand-picked to line up with French (see french.ts): Saxon VIIb = 61 =
 // French 6a, Saxon IXa = 73 = French 7a, Saxon Xb = 81 = French 7c, Saxon XIa = 85 = French 8a,

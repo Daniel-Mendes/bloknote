@@ -135,6 +135,9 @@ msgstr "Opening hours: {0}"
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
+#: src/lib/components/location-map.svelte
+#: src/lib/components/location-map.svelte
+#: src/lib/components/location-map.svelte
 msgid "FeatureCollection"
 msgstr "FeatureCollection"
 
@@ -144,10 +147,12 @@ msgstr "FeatureCollection"
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
+#: src/lib/components/location-map.svelte
 msgid "Feature"
 msgstr "Feature"
 
 #: src/lib/components/geo-heatmap.svelte
+#: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
@@ -346,6 +351,7 @@ msgstr "This tag already exists"
 #: src/lib/components/editable/editable-textarea.svelte
 #: src/lib/components/opening-hours.svelte
 #: src/lib/components/shell/sidebar/app-sidebar-node.svelte
+#: src/lib/components/shell/sidebar/within-place-input.svelte
 #: src/lib/components/topo/topo-overlay.svelte
 #: src/routes/grade-comparison/GradeComparisonChart.svelte
 #: src/routes/settings/logbook/logbook-bar-chart.svelte
@@ -358,6 +364,7 @@ msgstr "Enter"
 
 #: src/lib/components/editable/editable-tags.svelte
 #: src/lib/components/shell/sidebar/app-sidebar-node.svelte
+#: src/lib/components/shell/sidebar/within-place-input.svelte
 #: src/routes/world/[...slug]/+page.svelte
 msgid "Escape"
 msgstr "Escape"
@@ -744,10 +751,13 @@ msgid "ArrowRight"
 msgstr "ArrowRight"
 
 #: src/lib/components/shell/sidebar/app-sidebar.svelte
+#: src/lib/components/shell/sidebar/within-place-input.svelte
 msgid "ArrowUp"
 msgstr "ArrowUp"
 
 #: src/lib/components/shell/sidebar/app-sidebar.svelte
+#: src/lib/components/shell/sidebar/within-place-input.svelte
+#: src/lib/components/shell/sidebar/within-place-input.svelte
 msgid "ArrowDown"
 msgstr "ArrowDown"
 
@@ -4506,13 +4516,11 @@ msgstr "Alpinism"
 msgid "Show all climbs graded {0} in this place"
 msgstr "Show all climbs graded {0} in this place"
 
-#: src/lib/components/shell/sidebar/search-dialog.svelte
-msgid "Within place, e.g. europe/france"
-msgstr "Within place, e.g. europe/france"
+#~ msgid "Within place, e.g. europe/france"
+#~ msgstr "Within place, e.g. europe/france"
 
-#: src/lib/components/shell/sidebar/search-dialog.svelte
-msgid "Filter by place slug"
-msgstr "Filter by place slug"
+#~ msgid "Filter by place slug"
+#~ msgstr "Filter by place slug"
 
 #: src/lib/components/shell/sidebar/search-dialog.svelte
 msgid "Only show results inside the place you are browsing"
@@ -4571,3 +4579,15 @@ msgstr "Location picked — click again to move the pin, or drag it to adjust."
 #: src/lib/components/tick-osm-dialog.svelte
 msgid "Click on the map to drop the location pin."
 msgstr "Click on the map to drop the location pin."
+
+#: src/lib/components/shell/sidebar/within-place-input.svelte
+msgid "Place name..."
+msgstr "Place name..."
+
+#: src/lib/components/shell/sidebar/within-place-input.svelte
+msgid "Backspace"
+msgstr "Backspace"
+
+#: src/lib/components/shell/sidebar/within-place-input.svelte
+msgid "Filter by place"
+msgstr "Filter by place"

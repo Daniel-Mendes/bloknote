@@ -14,7 +14,6 @@ import type * as TickLex from "../lexicons/org/bloknote/logbook/tick.defs.ts";
 import type * as BookmarkLex from "../lexicons/org/bloknote/osm/bookmark.defs.ts";
 import type * as CommentLex from "../lexicons/org/bloknote/osm/comment.defs.ts";
 import type * as OsmDefs from "../lexicons/org/bloknote/osm/defs.defs.ts";
-import type * as OpinionLex from "../lexicons/org/bloknote/osm/opinion.defs.ts";
 import type * as RatingLex from "../lexicons/org/bloknote/osm/rating.defs.ts";
 
 /** Makes the generated record's $type optional (it is only stamped on the PDS record) and its
@@ -26,9 +25,6 @@ type AppRecord<T extends { $type: string }, DateTimes extends keyof T = never> =
 
 /** Reference to an OpenStreetMap element (node, way, or relation) — org.bloknote.osm.defs#elementRef */
 export type OsmElementRef = OsmDefs.ElementRef;
-
-/** Backward-compatibility alias for OsmElementRef */
-export type OsmSubjectRef = OsmElementRef;
 
 /**
  * Record corresponding to org.bloknote.logbook.tick.
@@ -47,9 +43,6 @@ export type StarRecord = AppRecord<BookmarkLex.Main, "createdAt">;
 
 /** Record corresponding to org.bloknote.feed.subscription: an RSS feed the account follows */
 export type FeedSubscriptionRecord = AppRecord<FeedSubscriptionLex.Main, "createdAt">;
-
-/** An opinion about the value of a specific OSM field (org.bloknote.osm.opinion) */
-export type OpinionRecord = AppRecord<OpinionLex.Main, "createdAt">;
 
 /** Record corresponding to org.bloknote.actor.settings: the user's synced preferences (grading scales, theme, language) */
 export type SettingsRecord = AppRecord<ActorSettings.Main>;
@@ -79,11 +72,6 @@ export function ascentFromStyle(style: TickStyle, hangs?: number): TickAscent {
     : { outcome: "send", sendStyle: style as SendStyle };
 }
 
-export interface GeoPoint {
-  latitude: number;
-  longitude: number;
-}
-
 export interface ClimbingGradeRef {
   scale: GradeScaleId;
   value: string;
@@ -111,20 +99,6 @@ export type GradeScaleId =
   | "Schall"
   | "FrenchAlpinism"
   | "SAC";
-
-/**
- * Wrapper for records stored in or retrieved from an ATProto repository or Space.
- * Used when managing public vs private data via ATProto spaces.
- */
-export interface SpaceRecordEntry<T> {
-  uri: string;
-  cid: string;
-  value: T;
-  /** Space DID or identifier when stored in an ATProto space */
-  space?: string;
-  /** True if stored in a private permissioned space rather than the public repo */
-  isPrivate?: boolean;
-}
 
 /** Upper bound of {@link RatingRecord.rating}: 120 is divisible by 3, 4, 5, 6, 8, and 10 */
 export const MAX_RATING = 120;

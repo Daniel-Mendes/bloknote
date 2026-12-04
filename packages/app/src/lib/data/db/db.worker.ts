@@ -21,7 +21,6 @@ import type {
   MapElementFeature,
   NearbyCandidate,
   OsmRefEntry,
-  SearchFilters,
   TickRouteMatch,
 } from "./types";
 import { getSubtreeDiagnosticStatus, type DiagnosticStatus } from "#lib/data/parse/diagnostics.js";
@@ -224,6 +223,9 @@ async function doBuild(url: string, version: string, bytes: number | undefined) 
       for (let i = 0; i < slugs.length; i++) {
         const feature = records[slugs[i]!]!;
         const gradeRef = feature.type === "geographic" ? undefined : getGradeReference(feature.tags ?? {});
+        // computeClimbStats is the most expensive part of the build: compute it once per element
+        // and reuse it for both indexed columns
+        const stats = feature.type === "geographic" ? undefined : computeClimbStats(feature);
         insertElement
           .bind([
             slugs[i],
@@ -231,13 +233,8 @@ async function doBuild(url: string, version: string, bytes: number | undefined) 
             JSON.stringify(feature),
             featureToType(feature) ?? "other",
             gradeRef ?? null,
-            feature.type === "geographic"
-              ? null
-              : (computeClimbStats(feature).disciplines.map((entry) => entry.type).join(",") || null),
-            feature.type === "geographic"
-              ? null
-              : (computeClimbStats(feature).disciplines.flatMap((entry) => entry.styles.map((style) => style.style)).join(",") ||
-                null),
+            stats?.disciplines.map((entry) => entry.type).join(",") || null,
+            stats?.disciplines.flatMap((entry) => entry.styles.map((style) => style.style)).join(",") || null,
             feature.type === "geographic" ? null : `${feature.type}-${feature.id}`,
           ])
           .stepReset();

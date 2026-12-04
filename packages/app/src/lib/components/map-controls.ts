@@ -1,4 +1,4 @@
-import type { IControl, Map as MapLibreMap, TerrainSpecification } from "#lib/maplibre.js";
+import type { Map as MapLibreMap, TerrainSpecification } from "#lib/maplibre.js";
 
 /**
  * Free global elevation data (terrarium-encoded PNG tiles), used by the TerrainControl.
