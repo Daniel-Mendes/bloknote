@@ -29,6 +29,8 @@
     ["multipitch", "Multi-pitch"] as const,
   ];
   const onExplorePage = $derived(page.url.pathname === resolve("/explore"));
+  /** Slug of the world page the dialog was opened from, for the "within this place" shortcut (issue #385) */
+  const currentPlaceSlug = $derived(page.params.slug ?? "");
 
   /** The premade "from your logbook" filters the user can toggle (issue #166) */
   const PREMADE_FILTERS = [
@@ -51,7 +53,7 @@
   }[];
 
   let textInput = $state<HTMLInputElement | null>(null);
-  const emptyFilters = (): SearchFilters => ({ text: "", types: [], styles: [], tags: [] });
+  const emptyFilters = (): SearchFilters => ({ text: "", types: [], styles: [], tags: [], within: undefined });
   let draftFilters = $state<SearchFilters>(emptyFilters());
   let draftGradeText = $state({ min: "", max: "" });
   let draftPremades = $state<PremadeFilterKind[]>([]);
@@ -90,7 +92,7 @@
       value: tag.value,
     }));
     tagRows = [...seed, emptyRow()];
-    draftFilters = $state.snapshot(searchState.filters);
+    draftFilters = { ...$state.snapshot(searchState.filters), within: searchState.filters.within ?? "" };
     draftGradeText = { ...searchState.gradeText };
     draftPremades = [...searchState.premades];
     draftMinLengthText = searchState.minLengthText;
@@ -169,7 +171,8 @@
       draftGradeText.min.trim() !== "" ||
       draftGradeText.max.trim() !== "" ||
       draftPremades.length > 0 ||
-      draftMinLengthText.trim() !== "",
+      draftMinLengthText.trim() !== "" ||
+      (draftFilters.within ?? "").trim() !== "",
   );
 
   function toggle<T extends string>(list: T[], item: T): T[] {
@@ -318,6 +321,26 @@
             aria-invalid={maxInvalid}
             bind:value={draftGradeText.max}
           />
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <Input
+            placeholder="Within place, e.g. europe/france"
+            class="h-8 min-w-56 flex-1"
+            aria-label="Filter by place slug"
+            bind:value={draftFilters.within}
+          />
+          {#if currentPlaceSlug}
+            <Button
+              size="sm"
+              variant="outline"
+              onclick={() => (draftFilters.within = currentPlaceSlug)}
+              title="Only show results inside the place you are browsing"
+            >
+              <span class="icon-[lucide--map-pin] shrink-0 size-3.5"></span>
+              This place
+            </Button>
+          {/if}
         </div>
 
         <!-- Tag filter rows (issue #269): no add button, the bottom row is always ready for a new query -->

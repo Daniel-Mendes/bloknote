@@ -4560,6 +4560,22 @@ msgstr ""
 msgid "Show all climbs graded {0} in this place"
 msgstr ""
 
+#: src/lib/components/shell/sidebar/search-dialog.svelte
+msgid "Within place, e.g. europe/france"
+msgstr ""
+
+#: src/lib/components/shell/sidebar/search-dialog.svelte
+msgid "Filter by place slug"
+msgstr ""
+
+#: src/lib/components/shell/sidebar/search-dialog.svelte
+msgid "Only show results inside the place you are browsing"
+msgstr ""
+
+#: src/lib/components/shell/sidebar/search-dialog.svelte
+msgid "<0/> This place"
+msgstr ""
+
 #: src/routes/grade-comparison/alpinism/+page.svelte
 msgid "Bloknote - Alpinism Grade Comparison"
 msgstr ""

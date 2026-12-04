@@ -81,9 +81,9 @@ class SearchState {
       this.premades.length > 0 ||
       this.minLength !== undefined ||
       this.filters.discipline !== undefined ||
-      this.filters.within !== undefined
-      || this.filters.ungraded === true
-      || this.filters.gyms === true
+      !!this.filters.within ||
+      this.filters.ungraded === true ||
+      this.filters.gyms === true
     );
   }
 
