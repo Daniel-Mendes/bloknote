@@ -78,6 +78,9 @@
       if (!version) return;
       const published = String(version);
       if (published === localDb.dataVersion) return;
+      // Already announced this version: reassigning would re-fire the announcement toast on
+      // every check while the dataset is not updated (issue #383)
+      if (dataUpdate?.version === published) return;
       dataUpdate = { version: published, date, bytes };
     } catch (error) {
       console.error("Failed to check for updated climbing data:", error);
