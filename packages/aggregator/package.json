@@ -1,0 +1,17 @@
+{
+  "name": "aggregator",
+  "scripts": {
+    "dev": "bun run --hot src/index.ts",
+    "db:migrate": "bun run src/database/migrate.ts"
+  },
+  "dependencies": {
+    "hono": "^4.13.16"
+  },
+  "devDependencies": {
+    "@atproto/lex": "catalog:",
+    "@bloknote/common": "workspace:*",
+    "@bsky/jetstream": "catalog:",
+    "@types/bun": "catalog:",
+    "typescript": "catalog:"
+  }
+}

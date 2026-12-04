@@ -37,7 +37,10 @@ describe("OSM recovery mechanism", () => {
       },
     ];
 
-    const candidates = findOsmRecoveryCandidates(historicalDeletedNode, nearbyFeatures);
+    const candidates = findOsmRecoveryCandidates(
+      historicalDeletedNode,
+      nearbyFeatures,
+    );
 
     expect(candidates.length).toBeGreaterThan(0);
     // Highest confidence candidate should be Biographie as way:987654
@@ -73,7 +76,10 @@ describe("OSM recovery mechanism", () => {
       },
     ];
 
-    const candidates = findOsmRecoveryCandidates(historicalDeletedNode, features);
+    const candidates = findOsmRecoveryCandidates(
+      historicalDeletedNode,
+      features,
+    );
     expect(candidates.length).toBe(1);
     expect(candidates[0]?.feature.id).toBe(222);
     expect(candidates[0]?.nameMatch).toBe("exact");
