@@ -84,6 +84,21 @@ describe("French <-> YDS", () => {
   });
 });
 
+describe("Low YDS grades (issue #386)", () => {
+  it("supports 5.0-5.2 with unique ranks below 5.3", () => {
+    expect(yds.normalize("5.0")).toBe("5.0");
+    expect(yds.normalize("5.1")).toBe("5.1");
+    expect(yds.normalize("5.2")).toBe("5.2");
+    expect(yds.normalize("5.1/2")).toBe("5.1/5.2");
+    expect(yds.normalize("5.2/3")).toBe("5.2/5.3");
+    expect(yds.gradeMapping.get("5.1")).toBeLessThan(yds.gradeMapping.get("5.2")!);
+    expect(yds.gradeMapping.get("5.2")!).toBeLessThan(yds.gradeMapping.get("5.3")!);
+    // Low-end grades convert monotonically to French
+    expect(convertGrade("5.1", yds, french)).toBe("1c");
+    expect(convertGrade("5.2", yds, french)).toBe("1c+");
+  });
+});
+
 describe("Fontainebleau (FB) <-> Hueco (V-scale)", () => {
   it.each([
     ["7C", "V9"],
