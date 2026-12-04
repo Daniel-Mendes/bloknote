@@ -4517,3 +4517,28 @@ msgstr "Only the pages you visited are stored: search may be incomplete."
 #: src/lib/components/shell/sidebar/sidebar-status.svelte
 msgid "Download all data"
 msgstr "Download all data"
+
+#: src/lib/components/sector-stats.svelte
+#: src/routes/world/+error.svelte
+msgid "Error details"
+msgstr "Error details"
+
+#: src/lib/components/sector-stats.svelte
+msgid "The graphs failed to render."
+msgstr "The graphs failed to render."
+
+#: src/routes/world/+error.svelte
+msgid "Rebuilding…"
+msgstr "Rebuilding…"
+
+#: src/routes/world/+error.svelte
+msgid "Rebuild the local database"
+msgstr "Rebuild the local database"
+
+#: src/routes/world/+error.svelte
+msgid "This deletes the data stored in this browser and redownloads it, which fixes a corrupted local database."
+msgstr "This deletes the data stored in this browser and redownloads it, which fixes a corrupted local database."
+
+#: src/lib/components/sector-stats.svelte
+msgid "Try again"
+msgstr "Try again"

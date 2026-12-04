@@ -4523,3 +4523,28 @@ msgstr ""
 #: src/lib/components/shell/sidebar/sidebar-status.svelte
 msgid "Download all data"
 msgstr ""
+
+#: src/lib/components/sector-stats.svelte
+#: src/routes/world/+error.svelte
+msgid "Error details"
+msgstr ""
+
+#: src/lib/components/sector-stats.svelte
+msgid "The graphs failed to render."
+msgstr ""
+
+#: src/routes/world/+error.svelte
+msgid "Rebuilding…"
+msgstr ""
+
+#: src/routes/world/+error.svelte
+msgid "Rebuild the local database"
+msgstr ""
+
+#: src/routes/world/+error.svelte
+msgid "This deletes the data stored in this browser and redownloads it, which fixes a corrupted local database."
+msgstr ""
+
+#: src/lib/components/sector-stats.svelte
+msgid "Try again"
+msgstr ""

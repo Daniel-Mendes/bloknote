@@ -124,9 +124,27 @@
   });
 </script>
 
-{#if error}
-  <p class="rounded-md border border-destructive/40 p-3 text-sm text-destructive">{error}</p>
-{:else if loading && !stats}
+<svelte:boundary>
+  {#snippet failed(error, reset)}
+    <div class="flex flex-col gap-2 rounded-md border border-destructive/40 p-3 text-sm">
+      <p class="text-destructive">The graphs failed to render.</p>
+      <details>
+        <summary class="cursor-pointer text-muted-foreground underline underline-offset-2">
+          Error details
+        </summary>
+        <pre class="mt-2 max-h-48 overflow-auto rounded bg-muted p-2 text-xs whitespace-pre-wrap">{error instanceof Error
+            ? `${error.message}\n${error.stack ?? ""}`
+            : String(error)}</pre>
+      </details>
+      <div>
+        <Button size="xs" variant="outline" onclick={() => reset()}>Try again</Button>
+      </div>
+    </div>
+  {/snippet}
+
+  {#if error}
+    <p class="rounded-md border border-destructive/40 p-3 text-sm text-destructive">{error}</p>
+  {:else if loading && !stats}
   <Loader class="h-24" />
 {:else if !localDb.ready && !building}
   <div class="flex items-center gap-2 rounded-md border border-dashed p-4 text-sm text-muted-foreground">
@@ -209,3 +227,4 @@
     Not much climbing data here yet. Charts will appear when routes or gyms are added.
   </div>
 {/if}
+</svelte:boundary>

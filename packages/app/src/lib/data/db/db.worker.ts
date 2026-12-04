@@ -256,19 +256,35 @@ async function doBuild(url: string, version: string, bytes: number | undefined) 
   });
 }
 
-function getSubtreeRows(db: Database, slug: string) {
-  const rows = slug
-    ? db.selectArrays("SELECT slug, parent_slug, data FROM elements WHERE slug = ? OR substr(slug, 1, ?) = ?", [
-        slug,
-        slug.length + 1,
-        `${slug}/`,
-      ])
-    : db.selectArrays("SELECT slug, parent_slug, data FROM elements");
-  return rows.map(([slug, parentSlug, data]) => ({
-    slug: slug as string,
-    parentSlug: parentSlug as string,
-    data: data as string,
-  }));
+/**
+ * Streams the subtree rows from SQLite one row at a time. A big subtree (the whole world is
+ * ~100k elements and ~45MB of JSON) materialized at once exhausted the memory of mobile
+ * browsers and crashed the app while computing the graphs (issue #364).
+ */
+function* iterateSubtreeRows(
+  db: Database,
+  rootSlug: string,
+): Generator<{ slug: string; parentSlug: string; feature: DataJSON }> {
+  const stmt = db.prepare(
+    rootSlug === ""
+      ? "SELECT slug, parent_slug, data FROM elements"
+      // The range scan narrows to the subtree via the primary key index, and the substr
+      // condition keeps siblings sharing a string prefix (e.g. `…/seine-et-marne2`) out
+      : "SELECT slug, parent_slug, data FROM elements WHERE slug = ? OR (slug >= ? AND slug < ? AND substr(slug, 1, ?) = ?)",
+  );
+  try {
+    if (rootSlug !== "") {
+      stmt.bind([rootSlug, `${rootSlug}/`, subtreeUpper(rootSlug), rootSlug.length + 1, `${rootSlug}/`]);
+    }
+    while (stmt.step()) {
+      const slug = stmt.get(0) as string;
+      const parentSlug = stmt.get(1) as string;
+      const feature = JSON.parse(stmt.get(2) as string) as DataJSON;
+      yield { slug, parentSlug, feature };
+    }
+  } finally {
+    stmt.finalize();
+  }
 }
 
 async function computeSubtreeStats(
@@ -276,48 +292,82 @@ async function computeSubtreeStats(
   rootSlug: string,
 ): Promise<{ stats: SectorStats; children: Record<string, SectorStats> }> {
   const revision = statsRevision;
-  const rows = getSubtreeRows(db, rootSlug);
-  const childSlugs = new Map<string, string[]>();
-  for (const row of rows) {
-    childSlugs.set(row.parentSlug, (childSlugs.get(row.parentSlug) ?? []).concat(row.slug));
-  }
 
-  const ownStats = new Map<string, SectorStats>();
-  for (let index = 0; index < rows.length; index++) {
-    const row = rows[index]!;
-    const feature = JSON.parse(row.data) as DataJSON;
-    ownStats.set(
-      row.slug,
-      feature.type === "geographic" ? emptySectorStats() : computeClimbStats(feature as OsmFeature),
-    );
-    if (index > 0 && index % 500 === 0) await new Promise((resolve) => setTimeout(resolve));
-  }
-
-  let computations = 0;
-  const compute = async (slug: string): Promise<SectorStats> => {
-    const cached = subtreeStatsCache.get(slug);
-    if (cached) return cached;
-    const children = childSlugs.get(slug) ?? [];
-    const childStats: SectorStats[] = [];
-    for (const child of children) childStats.push(await compute(child));
-    const aggregate = mergeSectorStats([ownStats.get(slug) ?? emptySectorStats(), ...childStats]);
-    if (revision === statsRevision && (children.length > 0 || slug === rootSlug)) {
-      subtreeStatsCache.set(slug, aggregate);
+  // The whole subtree is already cached (a previous identical run): only the direct children
+  // need resolving, from the cache or from their own row for the leaves.
+  if (subtreeStatsCache.has(rootSlug)) {
+    const children: Record<string, SectorStats> = {};
+    for (const [slug, data] of db.selectArrays("SELECT slug, data FROM elements WHERE parent_slug = ?", [rootSlug])) {
+      const cached = subtreeStatsCache.get(slug as string);
+      if (cached) {
+        children[slug as string] = cached;
+        continue;
+      }
+      const feature = JSON.parse(data as string) as DataJSON;
+      children[slug as string] = feature.type === "geographic" ? emptySectorStats() : computeClimbStats(feature as OsmFeature);
     }
-    if (++computations % 500 === 0) await new Promise((resolve) => setTimeout(resolve));
-    return aggregate;
-  };
+    return { stats: subtreeStatsCache.get(rootSlug)!, children };
+  }
 
-  const stats = await compute(rootSlug);
+  // Per-element stats and children lists, built while streaming the rows. Each feature is
+  // dropped as soon as its stats are computed, so only the (small) stats stay in memory.
+  const ownStats = new Map<string, SectorStats>();
+  const childSlugs = new Map<string, string[]>();
+  let rows = 0;
+  for (const { slug, parentSlug, feature } of iterateSubtreeRows(db, rootSlug)) {
+    childSlugs.set(parentSlug, (childSlugs.get(parentSlug) ?? []).concat(slug));
+    ownStats.set(slug, feature.type === "geographic" ? emptySectorStats() : computeClimbStats(feature as OsmFeature));
+    if (++rows % 500 === 0) await new Promise((resolve) => setTimeout(resolve));
+  }
+
+  // Bottom-up aggregation over an explicit stack: recursion on the world tree creates tens of
+  // thousands of pending promises. Each child aggregate is folded into its parent and released,
+  // so only the aggregates worth caching (and the root's result) stay in memory.
+  const aggregates = new Map<string, SectorStats>();
+  const stack: { slug: string; entered: boolean }[] = [{ slug: rootSlug, entered: false }];
+  let computations = 0;
+  while (stack.length > 0) {
+    const frame = stack.pop()!;
+    if (!frame.entered) {
+      // Subtrees cached by a previous run are used as-is
+      if (aggregates.has(frame.slug) || subtreeStatsCache.has(frame.slug)) continue;
+      stack.push({ slug: frame.slug, entered: true });
+      for (const child of childSlugs.get(frame.slug) ?? []) stack.push({ slug: child, entered: false });
+      continue;
+    }
+    const children = childSlugs.get(frame.slug) ?? [];
+    const aggregate = mergeSectorStats([
+      ownStats.get(frame.slug) ?? emptySectorStats(),
+      ...children.map((child) => subtreeStatsCache.get(child) ?? aggregates.get(child) ?? emptySectorStats()),
+    ]);
+    ownStats.delete(frame.slug);
+    if (frame.slug !== rootSlug) {
+      // Consumed by the parent during its own merge
+      for (const child of children) aggregates.delete(child);
+      if (revision === statsRevision && children.length > 0) subtreeStatsCache.set(frame.slug, aggregate);
+    }
+    aggregates.set(frame.slug, aggregate);
+    if (++computations % 500 === 0) await new Promise((resolve) => setTimeout(resolve));
+  }
+
+  const rootChildren = childSlugs.get(rootSlug) ?? [];
   const result = {
-    stats,
+    stats: aggregates.get(rootSlug) ?? emptySectorStats(),
     children: Object.fromEntries(
-      await Promise.all(
-        (childSlugs.get(rootSlug) ?? []).map(async (slug) => [slug, await compute(slug)] as const),
-      ),
+      rootChildren.map((slug) => [slug, subtreeStatsCache.get(slug) ?? aggregates.get(slug) ?? emptySectorStats()]),
     ),
   };
-  return revision === statsRevision ? result : computeSubtreeStats(db, rootSlug);
+  if (revision === statsRevision) {
+    subtreeStatsCache.set(rootSlug, result.stats);
+    // Return the cached (shared) instances so subsequent callers reuse them
+    return {
+      stats: subtreeStatsCache.get(rootSlug)!,
+      children: Object.fromEntries(
+        rootChildren.map((slug) => [slug, subtreeStatsCache.get(slug) ?? result.children[slug]!]),
+      ),
+    };
+  }
+  return computeSubtreeStats(db, rootSlug);
 }
 
 /** Lowercases, strips diacritics and punctuation: used to compare route and area names (issue #154) */

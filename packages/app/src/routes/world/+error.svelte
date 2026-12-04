@@ -6,6 +6,7 @@
   import { resolve } from "$app/paths";
   import { Button } from "#components/ui/button/index.js";
   import { dataClient } from "#lib/data/network/data-client.js";
+  import { localDb } from "#lib/data/db/local-db.svelte.js";
   import { getLocalizedName } from "#lib/data/parse/localized-name.js";
   import { getParentSlug } from "#lib/helpers/slug.js";
   import { pageTitle } from "#lib/page-title.js";
@@ -14,6 +15,17 @@
   const slug = $derived(page.params.slug ?? "");
   let nearest = $state<{ slug: string; feature: DataJSON } | undefined>();
   let searching = $state(true);
+  let rebuilding = $state(false);
+
+  /** Wipes the local SQLite database and reloads: the next load redownloads everything (issue #378) */
+  async function rebuildDatabase() {
+    rebuilding = true;
+    try {
+      await localDb.destroy();
+    } finally {
+      window.location.reload();
+    }
+  }
 
   /** Current slug of the OSM feature referenced by a path segment or an `id` query value, if it still exists. */
   async function findByOsmId(reference: string): Promise<string | undefined> {
@@ -69,12 +81,29 @@
     {/if}
   {:else}
     <p class="text-muted-foreground">{page.error?.message}</p>
+    <!-- Crash details for experienced users (issue #378) -->
+    <details>
+      <summary class="cursor-pointer text-sm text-muted-foreground underline underline-offset-2">
+        Error details
+      </summary>
+      <pre class="mt-2 max-h-48 overflow-auto rounded bg-muted p-2 text-xs whitespace-pre-wrap">{page.error instanceof Error
+          ? `${page.error.message}\n${(page.error as Error & { stack?: string }).stack ?? ""}`
+          : (page.error?.message ?? "Unknown error")}</pre>
+    </details>
   {/if}
   {#if !searching || page.status !== 404}
-    <div>
+    <div class="flex flex-col items-start gap-2">
       <Button href={resolve("/world/[...slug]", { slug: nearest?.slug ?? "" })}>
         {nearest ? "Go to the closest page" : "Go to the world"}
       </Button>
+      {#if page.status !== 404 && localDb.hasMarker}
+        <Button variant="outline" disabled={rebuilding} onclick={rebuildDatabase}>
+          {rebuilding ? "Rebuilding…" : "Rebuild the local database"}
+        </Button>
+        <p class="text-xs text-muted-foreground">
+          This deletes the data stored in this browser and redownloads it, which fixes a corrupted local database.
+        </p>
+      {/if}
     </div>
   {/if}
 </div>
