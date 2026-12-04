@@ -380,9 +380,9 @@
 
         <p class="text-xs text-muted-foreground">
           {#if pickedCoordinates}
-            Location: {pickedCoordinates.lat.toFixed(5)}, {pickedCoordinates.lon.toFixed(5)} — click again to adjust.
+            Location picked — click again to move the pin, or drag it to adjust.
           {:else}
-            Click on the map to pick the location.
+            Click on the map to drop the location pin.
           {/if}
           {#if createNames.length > 0}
             {createNames.join(" › ")} will be created under {baseName}.

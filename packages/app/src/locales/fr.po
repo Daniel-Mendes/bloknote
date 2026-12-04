@@ -9,6 +9,7 @@ msgstr ""
 "X-Plurals-Order: one, many, other\n"
 
 #: src/routes/settings/+layout.svelte
+#: src/routes/settings/logbook/ticks-list.svelte
 msgid "World"
 msgstr "Monde"
 
@@ -2579,9 +2580,8 @@ msgstr ""
 msgid "{0} will be created under {1}."
 msgstr ""
 
-#: src/lib/components/tick-osm-dialog.svelte
-msgid "Click on the map to pick the location."
-msgstr ""
+#~ msgid "Click on the map to pick the location."
+#~ msgstr ""
 
 #: src/lib/components/tick-osm-dialog.svelte
 msgid "Creating..."
@@ -2595,10 +2595,8 @@ msgstr ""
 msgid "The location from the logbook is matched against the map data, level by level. Click an existing level to pick it as the parent, or click missing levels to create them — the lowest down selection becomes the parent of the route."
 msgstr ""
 
-#. 0: pickedCoordinates.lat.toFixed(5); 1: pickedCoordinates.lon.toFixed(5)
-#: src/lib/components/tick-osm-dialog.svelte
-msgid "Location: {0}, {1} — click again to adjust."
-msgstr ""
+#~ msgid "Location: {0}, {1} — click again to adjust."
+#~ msgstr ""
 
 #: src/routes/settings/logbook/ticks-list.svelte
 msgid "Open in OSM"
@@ -4566,4 +4564,16 @@ msgstr ""
 
 #: src/routes/grade-comparison/alpinism/+page.svelte
 msgid "Bloknote - Alpinism Grade Comparison"
+msgstr ""
+
+#: src/lib/components/location-map.svelte
+msgid "Drag this pin to adjust the location"
+msgstr ""
+
+#: src/lib/components/tick-osm-dialog.svelte
+msgid "Location picked — click again to move the pin, or drag it to adjust."
+msgstr ""
+
+#: src/lib/components/tick-osm-dialog.svelte
+msgid "Click on the map to drop the location pin."
 msgstr ""

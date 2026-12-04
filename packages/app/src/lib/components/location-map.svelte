@@ -46,11 +46,14 @@
     movedCliffs,
     type CliffPoint,
   } from "#lib/data/cliffs.svelte.js";
+  import { getFallbackCoordinates } from "#lib/data/route-location.js";
   import MapLegend from "./map-legend.svelte";
 
   // One map (and WebGL context) for the whole app: kept across page navigation.
   let shared: { map: MapLibreMap; element: HTMLDivElement } | undefined;
   let dragMarker: Marker | undefined;
+  /** Pin dropped at the picked location while placing a route or sector (issue #389) */
+  let placementMarker: Marker | undefined;
   let currentOnmove: ((position: { lat: number; lon: number }) => void) | undefined;
   let currentOnmapclick: ((position: { lat: number; lon: number }) => void) | undefined;
   let activePlacementMode: "route" | "sector" | null = null;
@@ -262,6 +265,42 @@
           currentOnmove({ lat: lngLat.lat, lon: lngLat.lng });
         }
       });
+    }
+  }
+
+  /**
+   * Pin dropped at the clicked location while a route or sector is being placed (issue #389): the
+   * user does not care about the coordinates, the pin shows what will be created, and it can be
+   * dragged to adjust the position (which reports back through the same onmapclick callback).
+   * Only removed here: the pin is created lazily on the first placement click, since a Marker
+   * without a position would sit at (0, 0).
+   */
+  function updatePlacementMarker() {
+    if (!activePlacementMode) {
+      placementMarker?.remove();
+      placementMarker = undefined;
+    }
+  }
+
+  /** Creates or moves the placement pin at the picked position */
+  function placePlacementPin(map: MapLibreMap, position: { lat: number; lon: number }) {
+    if (!placementMarker) {
+      placementMarker = new Marker({ color: "#2563eb", draggable: true })
+        .setLngLat([position.lon, position.lat])
+        .addTo(map);
+      const element = placementMarker.getElement();
+      element.title = "Drag this pin to adjust the location";
+      element.style.cursor = "grab";
+      // Freeze the camera while the pin is dragged, like the other draggable markers
+      element.addEventListener("pointerdown", () => map.dragPan.disable());
+      element.addEventListener("pointerup", () => map.dragPan.enable());
+      placementMarker.on("dragend", () => {
+        map.dragPan.enable();
+        const lngLat = placementMarker!.getLngLat();
+        currentOnmapclick?.({ lat: lngLat.lat, lon: lngLat.lng });
+      });
+    } else {
+      placementMarker.setLngLat([position.lon, position.lat]);
     }
   }
 
@@ -583,6 +622,21 @@
     return mapElementsLoad;
   }
 
+  /**
+   * Pushes the locally created elements (routes, sectors, cliffs, …) into the map cache: the map
+   * may not have been mounted when they were created (e.g. from the logbook "Add to OSM" dialog),
+   * and loadMapElements skips everything once allElementsLoaded, so they would never show up
+   * until a reload (issue #389).
+   */
+  function syncLocalNodes(map: MapLibreMap) {
+    for (const [slug, node] of dataClient.getLocalNodes()) {
+      if (loadedSlugs.has(slug)) continue;
+      const feature = node.feature;
+      if (feature.type === "geographic") continue;
+      updateOrAddElement(map, slug, feature as OsmFeature, getFallbackCoordinates(slug));
+    }
+  }
+
   function updateOrAddElement(
     map: MapLibreMap,
     slug: string,
@@ -900,7 +954,9 @@
           return;
         }
         if (activePlacementMode && currentOnmapclick) {
-          currentOnmapclick({ lat: e.lngLat.lat, lon: e.lngLat.lng });
+          const position = { lat: e.lngLat.lat, lon: e.lngLat.lng };
+          placePlacementPin(map, position);
+          currentOnmapclick(position);
           return;
         }
         // Cluster clicks are handled by the layer handler above (issue #196)
@@ -1123,6 +1179,15 @@
   function updateDraggableMarker() {
     if (!attached || !shared) return;
     currentOnmove = onmove;
+    // While a route or sector is being placed, the placement pin replaces the feature marker:
+    // two pins would be confusing, and the pin is what the user is positioning (issue #389)
+    if (activePlacementMode) {
+      if (dragMarker) {
+        dragMarker.remove();
+        dragMarker = undefined;
+      }
+      return;
+    }
     // Cliffs are mapped as ways: highlighting their individual points through the selected-cliff
     // line layer replaces the center marker (see issue #153)
     if (isCurrentCliff()) {
@@ -1154,6 +1219,7 @@
 
     const onMapReady = () => {
       void loadMapElements(map);
+      syncLocalNodes(map);
       if (currentFeature && currentFeature.type !== "geographic") {
         updateOrAddElement(map, currentSlug, currentFeature as OsmFeature, fallbackCoordinates);
       }
@@ -1184,6 +1250,9 @@
       attached = false;
       ro.disconnect();
       map.off("zoom", updateDraggableMarker);
+      // When the placement dialog closes (or any host unmounts), the pin is dropped with it
+      placementMarker?.remove();
+      placementMarker = undefined;
       if (element.parentElement === host) element.remove();
     };
   });
@@ -1195,6 +1264,14 @@
     }
   });
 
+  // Locally created elements are mirrored into the database asynchronously: once it is ready they
+  // can be pushed into the map cache as well (issue #389)
+  $effect(() => {
+    if (localDb.ready && shared?.map && attached) {
+      syncLocalNodes(shared.map);
+    }
+  });
+
   // Add or update current feature if downloaded or updated upstream
   $effect(() => {
     if (currentSlug && currentFeature && currentFeature.type !== "geographic" && shared?.map) {
@@ -1202,12 +1279,13 @@
     }
   });
 
-  // Sync placement mode cursor and click handler
+  // Sync placement mode cursor, click handler and placement pin
   $effect(() => {
     activePlacementMode = placementMode;
     currentOnmapclick = onmapclick;
     if (attached && shared?.map) {
       shared.map.getCanvas().style.cursor = placementMode ? "crosshair" : "";
+      updatePlacementMarker();
     }
   });
 

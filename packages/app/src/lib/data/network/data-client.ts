@@ -62,6 +62,11 @@ class DataClient {
     return this.#localNodes.get(slug);
   }
 
+  /** All locally created nodes with their slugs, to sync them into a freshly mounted map (issue #389) */
+  getLocalNodes(): [string, DataTree][] {
+    return [...this.#localNodes];
+  }
+
   private async localReady(): Promise<boolean> {
     if (!browser) return false;
     if (localDb.status === "ready") return true;

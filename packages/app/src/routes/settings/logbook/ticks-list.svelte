@@ -267,7 +267,11 @@
   const placeTree = $derived.by(() => {
     if (sortMode !== "places") return undefined;
     const root: PlaceNode = { name: "", children: [], ticks: [], total: 0 };
-    const nodes = new Map<string, PlaceNode>([["", root]]);
+    // The hierarchy starts at the world root, so every placed route can be navigated to from the
+    // top of the tree (issue #389)
+    const worldNode: PlaceNode = { slug: "", name: "World", children: [], ticks: [], total: 0 };
+    root.children.push(worldNode);
+    const nodes = new Map<string, PlaceNode>([["", worldNode]]);
     const ensure = (slug: string): PlaceNode => {
       const existing = nodes.get(slug);
       if (existing) return existing;
@@ -310,7 +314,8 @@
       bucket.ticks.push(tick);
     }
     const order = (node: PlaceNode): number => {
-      node.children.sort((a, b) => a.name.localeCompare(b.name));
+      // The world root always comes first, the unlinked bucket after every place
+      node.children.sort((a, b) => (a.slug === "" ? -1 : b.slug === "" ? 1 : a.name.localeCompare(b.name)));
       node.total = node.ticks.length + node.children.reduce((sum, child) => sum + order(child), 0);
       return node.total;
     };
@@ -574,7 +579,19 @@
     <li class="[content-visibility:auto] [contain-intrinsic-size:auto_2rem]">
       <details open>
         <summary class="cursor-pointer select-none text-xs font-medium text-muted-foreground">
-          {node.name} ({node.total})
+          {#if node.slug !== undefined}
+            <!-- The place name navigates to the place page (issue #389); the rest of the summary toggles -->
+            <a
+              href={resolve("/world/[...slug]", { slug: node.slug })}
+              class="font-medium text-foreground underline-offset-2 hover:underline"
+              onclick={(e) => e.stopPropagation()}
+            >
+              {node.name}
+            </a>
+          {:else}
+            {node.name}
+          {/if}
+          ({node.total})
         </summary>
         <ul class="ms-2 flex flex-col gap-1 border-s ps-3 pt-1">
           {#each node.children as child (child.slug ?? child.name)}
