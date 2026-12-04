@@ -3874,10 +3874,8 @@ msgstr "{0} climbs by {1} grade"
 msgid "Filter all {0} {1}"
 msgstr "Filter all {0} {1}"
 
-#. 0: labelById.get(bin.id)
-#: src/lib/components/charts/grade-histogram.svelte
-msgid "Show all {0} climbs in this place"
-msgstr "Show all {0} climbs in this place"
+#~ msgid "Show all {0} climbs in this place"
+#~ msgstr "Show all {0} climbs in this place"
 
 #. 0: STAT_STYLE_LABELS[style.style]
 #: src/lib/components/charts/grade-histogram.svelte
@@ -4556,6 +4554,11 @@ msgstr "<0/> Join the chat"
 #: src/routes/grade-comparison/+layout.svelte
 msgid "Alpinism"
 msgstr "Alpinism"
+
+#. 0: labelById.get(bin.id)
+#: src/lib/components/charts/grade-histogram.svelte
+msgid "Show all climbs graded {0} in this place"
+msgstr "Show all climbs graded {0} in this place"
 
 #: src/routes/grade-comparison/alpinism/+page.svelte
 msgid "Bloknote - Alpinism Grade Comparison"
