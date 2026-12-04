@@ -640,4 +640,32 @@ export const CLIMBING_LAYERS: LayerSpecification[] = [
       "line-opacity": 0.85,
     },
   },
+  {
+    // Lines of the route ways around the current view, fetched live from the OSM API: they show
+    // without being selected, next to their clustered center points (issues #280, #375)
+    id: "route-ways",
+    type: "line",
+    source: "route-ways",
+    minzoom: 14,
+    filter: ["==", ["geometry-type"], "LineString"],
+    paint: {
+      "line-color": "#64748b",
+      "line-width": 2.5,
+      "line-opacity": DIMMED_OPACITY,
+    },
+  },
+  {
+    // Nodes of the currently open route way: drag them to reshape the route (issue #375)
+    id: "way-points",
+    type: "circle",
+    source: "way-points",
+    minzoom: 14,
+    filter: ["==", ["geometry-type"], "Point"],
+    paint: {
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 14, 3.5, 18, 6],
+      "circle-color": ["case", ["get", "pending"], "#d97706", "#2563eb"],
+      "circle-stroke-color": "#ffffff",
+      "circle-stroke-width": 1.5,
+    },
+  },
 ];

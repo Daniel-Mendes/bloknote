@@ -21,9 +21,9 @@
   import type { MapElementFeature, MapElementFeatureCollection } from "#lib/data/db/types.js";
   import type { FeatureCollection } from "geojson";
   import { FEATURE_COLORS } from "@bloknote/osm-climbing";
-  import type { OsmFeature } from "osm-api";
-  import { getFeature } from "osm-api";
+  import type { OsmFeature, OsmNode } from "osm-api";
   import { featureToType } from "#lib/data/parse/data.js";
+  import { getRouteWays, movedWayNodes, type RouteWayGeometry } from "#lib/data/route-ways.svelte.js";
   import { setMapCenterProvider } from "./map-center.js";
   import { addTerrainSource } from "./map-controls.js";
   import { searchState } from "./shell/sidebar/search-state.svelte.js";
@@ -34,7 +34,6 @@
     cliffPopupHtml,
     featureToMapElement,
     formatPopupHtml,
-    orderedWayCoordinates,
     partitionMapElements,
     VECTOR_STYLE,
   } from "./location-map-helper.js";
@@ -239,6 +238,87 @@
 
   // ---------------------------------------------------------------------------------------------
 
+  // ---------------------------------------------------------------------------------------------
+  // Route ways (issue #375)
+  // ---------------------------------------------------------------------------------------------
+
+  /** Fetched geometry of the route ways around the current view */
+  let routeWaysData: RouteWayGeometry[] = $state.raw([]);
+  /** Ref of a route way node being dragged, with its live position */
+  let draggingWayNode: { nodeId: number; lon: number; lat: number } | undefined = $state.raw();
+  /** Whether the nodes of the currently open route way can be dragged (logged in, editable page) */
+  let wayNodesEditable = false;
+  let currentOnWayNodeMove: ((node: OsmNode, position: { lat: number; lon: number }) => void) | undefined;
+  /** Way context of the current page, kept for the redraws happening during a node drag */
+  let wayContext: { wayId: number | undefined; slug: string } = { wayId: undefined, slug: "" };
+
+  /** Current position of a way node: the live drag wins, then the pending moves, then OSM */
+  function wayNodePosition(node: OsmNode): [number, number] {
+    if (draggingWayNode?.nodeId === node.id) return [draggingWayNode.lon, draggingWayNode.lat];
+    const moved = movedWayNodes.get(node.id);
+    return moved ? [moved.final.lon, moved.final.lat] : [node.lon, node.lat];
+  }
+
+  /** Pushes the route way geometry into the map sources: sibling lines, highlighted line, nodes */
+  function refreshWaySources(map: MapLibreMap) {
+    const current = routeWaysData.find((geometry) => geometry.way.id === wayContext.wayId);
+    const others = routeWaysData.filter((geometry) => geometry.way.id !== wayContext.wayId);
+    const lineFeature = (geometry: RouteWayGeometry, elementType: string) => ({
+      type: "Feature" as const,
+      geometry: { type: "LineString" as const, coordinates: geometry.nodes.map(wayNodePosition) },
+      properties: { slug: wayContext.slug, elementType, wayId: geometry.way.id },
+    });
+    map.getSource<GeoJSONSource>("route-ways")?.setData({
+      type: "FeatureCollection",
+      features: others.map((geometry) => lineFeature(geometry, "route-way")),
+    });
+    map.getSource<GeoJSONSource>("way-line")?.setData({
+      type: "FeatureCollection",
+      features: current ? [lineFeature(current, "way-line")] : [],
+    });
+    map.getSource<GeoJSONSource>("way-points")?.setData({
+      type: "FeatureCollection",
+      features: (current?.nodes ?? []).map((node) => ({
+        type: "Feature" as const,
+        geometry: { type: "Point" as const, coordinates: wayNodePosition(node) },
+        properties: { nodeId: node.id, pending: movedWayNodes.has(node.id), elementType: "way-node" },
+      })),
+    });
+  }
+
+  /** Starts dragging a node of the currently open route way (issue #375) */
+  function onWayNodeMouseDown(map: MapLibreMap, e: MapLayerMouseEvent) {
+    const nodeId = e.features?.[0]?.properties?.nodeId as number | undefined;
+    if (!wayNodesEditable || activePlacementMode || nodeId === undefined || e.originalEvent?.button !== 0) return;
+    e.preventDefault();
+    // Freeze the camera while the point is dragged, like the draggable markers do
+    map.dragPan.disable();
+    map.getCanvas().style.cursor = "grabbing";
+    const onMove = (ev: MapMouseEvent) => {
+      draggingWayNode = { nodeId, lon: ev.lngLat.lng, lat: ev.lngLat.lat };
+      refreshWaySources(map);
+    };
+    map.on("mousemove", onMove);
+    window.addEventListener(
+      "mouseup",
+      () => {
+        map.off("mousemove", onMove);
+        map.dragPan.enable();
+        map.getCanvas().style.cursor = "";
+        const drag = draggingWayNode;
+        draggingWayNode = undefined;
+        if (drag?.nodeId === nodeId) {
+          const node = routeWaysData.flatMap((geometry) => geometry.nodes).find((n) => n.id === nodeId);
+          if (node && currentOnWayNodeMove) currentOnWayNodeMove(node, { lat: drag.lat, lon: drag.lon });
+          // The pending move is drawn by the effect watching the moved nodes
+        } else {
+          refreshWaySources(map);
+        }
+      },
+      { once: true },
+    );
+  }
+
   function setMarkerPosition(coords: { lat: number; lon: number }, draggable = false) {
     if (!shared) return;
     const map = shared.map;
@@ -416,6 +496,20 @@
     if (!map.getSource("way-line")) {
       // Geometry of the way mapped as the currently open route (issue #280)
       map.addSource("way-line", {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: [] },
+      });
+    }
+    if (!map.getSource("route-ways")) {
+      // Lines of the route ways around the current view, fetched live from the OSM API (issue #375)
+      map.addSource("route-ways", {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: [] },
+      });
+    }
+    if (!map.getSource("way-points")) {
+      // Nodes of the currently open route way, draggable when editing (issue #375)
+      map.addSource("way-points", {
         type: "geojson",
         data: { type: "FeatureCollection", features: [] },
       });
@@ -912,8 +1006,12 @@
         const features = map.queryRenderedFeatures(e.point, { layers: interactiveLayers });
         const feature = cliffFeature ?? features.find((f) => !f.properties?.dimmed);
         if (!feature) {
-          map.getCanvas().style.cursor = "";
-          popup.remove();
+          // Nodes of the open route way grab the cursor when they can be dragged (issue #375)
+          const wayNode = wayNodesEditable
+            ? map.queryRenderedFeatures(e.point, { layers: ["way-points"] })[0]
+            : undefined;
+          map.getCanvas().style.cursor = wayNode ? "grab" : "";
+          if (!wayNode) popup.remove();
           return;
         }
         map.getCanvas().style.cursor = "pointer";
@@ -994,6 +1092,12 @@
         if (!draggingCliff) map.getCanvas().style.cursor = "";
       });
 
+      // Dragging a node of the currently open route way moves it (issue #375)
+      map.on("mousedown", "way-points", (e) => onWayNodeMouseDown(map, e));
+      map.on("mouseleave", "way-points", () => {
+        if (!draggingWayNode) map.getCanvas().style.cursor = "";
+      });
+
       map.on("moveend", (e) => {
         if ((e as { originalEvent?: unknown }).originalEvent) {
           userPositioned = true;
@@ -1040,6 +1144,9 @@
     cliffsEditable = false,
     oncliffmove,
     oncliffcreate,
+    routeWays = [],
+    wayEditable = false,
+    onwaynodemove,
   }: {
     currentSlug?: string;
     currentFeature?: OsmFeature | GeographicFolderElement | undefined;
@@ -1062,6 +1169,11 @@
     cliffsEditable?: boolean;
     oncliffmove?: (ref: string, position: { lat: number; lon: number }) => void;
     oncliffcreate?: (position: { lat: number; lon: number }) => void;
+    /** Ids of the route ways (children of the current item) drawn as lines on the map (issue #375) */
+    routeWays?: number[];
+    /** When set, the nodes of the currently open route way can be dragged (issue #375) */
+    wayEditable?: boolean;
+    onwaynodemove?: (node: OsmNode, position: { lat: number; lon: number }) => void;
   } = $props();
 
   let host: HTMLDivElement;
@@ -1352,42 +1464,46 @@
     if (attached && shared?.map) applyHighlightFilters(shared.map, currentSlug);
   });
 
-  // Ways mapped as routes (issue #280): fetch the line geometry live from the OSM API and draw
-  // it on the map. The way also shows as its center point, clustered like the other routes.
+  // Ways mapped as routes (issues #280, #375): fetch the line geometry live from the OSM API and
+  // draw the route ways of the current view as lines, next to their clustered center points. The
+  // currently open route way is highlighted, and its nodes are draggable when editing.
   $effect(() => {
     const map = shared?.map;
-    const source = map?.getSource<GeoJSONSource>("way-line");
+    if (!attached || !map) return;
     const feature = currentFeature;
-    if (!attached || !map || !source) return;
-    if (!feature || feature.type !== "way" || feature.id < 0 || featureToType(feature) !== "route") {
-      source.setData({ type: "FeatureCollection", features: [] });
-      return;
+    const currentWayId =
+      feature && feature.type === "way" && feature.id > 0 && featureToType(feature) === "route"
+        ? feature.id
+        : undefined;
+    wayNodesEditable = wayEditable;
+    currentOnWayNodeMove = onwaynodemove;
+    // Navigating to another page drops the ways of the previous one right away
+    if (wayContext.slug !== currentSlug || wayContext.wayId !== currentWayId) {
+      wayContext = { wayId: currentWayId, slug: currentSlug };
+      routeWaysData = [];
+      refreshWaySources(map);
     }
+    const ids = [...new Set([...(currentWayId ? [currentWayId] : []), ...routeWays])];
+    if (ids.length === 0) return;
     let cancelled = false;
-    getFeature("way", feature.id, true)
-      .then((features) => {
-        if (cancelled) return;
-        const coordinates = orderedWayCoordinates(feature, features);
-        source.setData({
-          type: "FeatureCollection",
-          features:
-            coordinates.length >= 2
-              ? [
-                  {
-                    type: "Feature",
-                    geometry: { type: "LineString", coordinates },
-                    properties: { slug: currentSlug, elementType: "way-line" },
-                  },
-                ]
-              : [],
-        });
-      })
-      .catch(() => {
-        // Offline: the way keeps showing as its center point only
-      });
+    getRouteWays(ids).then((geometries) => {
+      if (cancelled) return;
+      routeWaysData = geometries;
+      refreshWaySources(map);
+    });
     return () => {
       cancelled = true;
     };
+  });
+
+  // Redraws the way sources when the pending node moves change (edits and live drags)
+  $effect(() => {
+    const map = shared?.map;
+    if (!attached || !map) return;
+    routeWaysData;
+    void movedWayNodes.size;
+    for (const change of movedWayNodes.values()) void change.final;
+    refreshWaySources(map);
   });
 
   // Fade the elements excluded by the active search filters on the map (issue #215). The dimming
