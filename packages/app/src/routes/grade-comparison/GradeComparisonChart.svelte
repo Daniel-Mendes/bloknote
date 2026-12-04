@@ -1,4 +1,6 @@
 <script lang="ts" generics="T extends ScaleId">
+  import { Axis, Chart, Layer, Text } from "layerchart/svg";
+  import { scaleBand, scaleLinear } from "d3-scale";
   import type { Scale, ScaleId } from "@bloknote/holy-grade";
   import { getGradeFromReference } from "@bloknote/holy-grade";
   import { mode } from "#lib/data/mode.svelte.js";
@@ -7,7 +9,9 @@
 
   let { scales }: { scales: Scale<T>[] } = $props();
   let selectedReference = $state<number>();
+  let hoveredReference = $state<number>();
   let usage = $state<Record<string, number>>();
+  let width = $state(0);
 
   const references = $derived(
     [...new Set(scales.flatMap((scale) => [...scale.gradeMapping.values()]))].sort((a, b) => a - b),
@@ -20,7 +24,20 @@
       ) as Record<T, string>,
     })),
   );
-  const selected = $derived(rows.find((row) => row.reference === selectedReference));
+  /** One point per grade of every scale: x = scale, y = absolute difficulty reference (issue #366) */
+  const points = $derived(
+    scales.flatMap((scale) =>
+      [...scale.gradeMapping].map(([grade, ref]) => ({ scaleId: scale.id, grade, ref, scale })),
+    ),
+  );
+  const xDomain = $derived(scales.map((scale) => scale.id));
+  const yDomain = $derived([references[0]! - 1, (references.at(-1) ?? 0) + 1]);
+  const height = $derived(
+    Math.min(1100, Math.max(380, ((references.at(-1) ?? 0) - (references[0] ?? 0)) * 10)),
+  );
+  const padding = { top: 12, right: 12, bottom: 44, left: 40 };
+  const activeReference = $derived(hoveredReference ?? selectedReference);
+  const selected = $derived(rows.find((row) => row.reference === activeReference));
 
   $effect(() => {
     if (!localDb.ready) return;
@@ -41,67 +58,122 @@
     return scale.osmTagName ? `climbing:grade:${scale.osmTagName}` : undefined;
   }
 
-  function choose(reference: number) {
+  function choose(reference: number, event?: KeyboardEvent) {
+    if (event && event.key !== "Enter" && event.key !== " ") return;
+    event?.preventDefault();
     selectedReference = selectedReference === reference ? undefined : reference;
   }
 </script>
 
-{#snippet gradeCell(row: (typeof rows)[number], scale: Scale<T>)}
-  {@const grade = row.grades[scale.id]}
-  <button
-    type="button"
-    class="flex min-h-9 w-full items-center justify-center gap-1.5 px-2 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
-    aria-pressed={selectedReference === row.reference}
-    onclick={() => choose(row.reference)}
-  >
-    <span
-      class="size-2 shrink-0 rounded-full"
-      style:background-color={getColorFromGrade(grade, scale.id, mode.current === "dark")}
-    ></span>
-    <span>{grade}</span>
-  </button>
-{/snippet}
-
 <div class="flex min-w-0 flex-col gap-5">
-  <div
-    class="max-h-[70vh] max-w-full overflow-auto rounded-md border"
-    aria-label="Grade comparison table"
-  >
-    <table class="w-full border-collapse text-sm" style:min-width={`${scales.length * 108 + 70}px`}>
-      <thead class="sticky top-0 z-10 bg-muted/95 backdrop-blur">
-        <tr>
-          <th class="sticky left-0 z-20 border-b border-r bg-muted px-2 py-2 text-xs font-medium text-muted-foreground">
-            Level
-          </th>
-          {#each scales as scale (scale.id)}
-            <th scope="col" class="min-w-24 border-b px-2 py-2 font-semibold">
-              <span>{scale.flags} {scale.name}</span>
-              <span class="mt-0.5 block text-[10px] font-normal text-muted-foreground">{scale.usedIn}</span>
-            </th>
-          {/each}
-        </tr>
-      </thead>
-      <tbody>
-        {#each rows as row (row.reference)}
-          <tr class={selectedReference === row.reference ? "bg-primary/8" : "odd:bg-muted/20"}>
-            <th scope="row" class="sticky left-0 z-[1] border-r bg-background/95 px-2 py-1 text-xs text-muted-foreground">
-              {row.reference}
-            </th>
-            {#each scales as scale (scale.id)}
-              <td class="border-b border-l">
-                {@render gradeCell(row, scale)}
-              </td>
-            {/each}
-          </tr>
-        {/each}
-      </tbody>
-    </table>
+  <div class="max-h-[70vh] min-w-0 overflow-auto rounded-md border" aria-label="Grade comparison chart">
+    <div bind:clientWidth={width} style:min-width={`${scales.length * 112}px`}>
+      {#if width > 0}
+        <Chart
+          data={points}
+          x="scaleId"
+          y="ref"
+          {xDomain}
+          {yDomain}
+          xScale={scaleBand().paddingInner(0.55).paddingOuter(0.35)}
+          yScale={scaleLinear()}
+          {height}
+          {width}
+          {padding}
+        >
+          {#snippet children({ context })}
+            <Layer
+              role="img"
+              aria-label="Grade comparison point cloud"
+              onmouseleave={() => (hoveredReference = undefined)}
+            >
+              <Axis placement="left" grid rule={false} />
+              <Axis placement="bottom" format={() => ""} rule />
+              <!-- Scale labels along the bottom -->
+              {#each scales as scale (scale.id)}
+                {@const cx = (context.xScale(scale.id) ?? 0) + (context.xScale.bandwidth?.() ?? 0) / 2}
+                <text
+                  x={cx}
+                  y={(context.yScale(yDomain[0]) ?? 0) + 18}
+                  text-anchor="middle"
+                  class="fill-foreground"
+                  font-size="11"
+                  font-weight="600"
+                >
+                  {scale.flags} {scale.id}
+                </text>
+                <text
+                  x={cx}
+                  y={(context.yScale(yDomain[0]) ?? 0) + 32}
+                  text-anchor="middle"
+                  class="fill-muted-foreground"
+                  font-size="9"
+                >
+                  {scale.usedIn}
+                </text>
+              {/each}
+              <!-- Guide line + equivalent grade labels of the hovered/selected difficulty level -->
+              {#if activeReference !== undefined && context.yScale(activeReference) !== undefined}
+                {@const y = context.yScale(activeReference)!}
+                {@const first = context.xScale(xDomain[0]) ?? 0}
+                {@const last = (context.xScale(xDomain.at(-1)!) ?? 0) + (context.xScale.bandwidth?.() ?? 0)}
+                <line x1={first - 6} x2={last + 6} {y} class="stroke-border" stroke-dasharray="4 3" />
+                {#each points as point (`${point.scaleId}:${point.grade}`)}
+                  {#if point.ref === activeReference}
+                    {@const cx = (context.xScale(point.scaleId) ?? 0) + (context.xScale.bandwidth?.() ?? 0) / 2}
+                    <Text
+                      x={cx}
+                      y={y - 10}
+                      textAnchor="middle"
+                      fontSize={11}
+                      value={point.grade}
+                      class="fill-foreground font-semibold"
+                    />
+                  {/if}
+                {/each}
+              {/if}
+              {#each points as point (`${point.scaleId}:${point.grade}`)}
+                {@const cx = (context.xScale(point.scaleId) ?? 0) + (context.xScale.bandwidth?.() ?? 0) / 2}
+                {@const cy = context.yScale(point.ref) ?? 0}
+                {@const active = activeReference === point.ref}
+                {@const dimmed = activeReference !== undefined && !active}
+                <g
+                  role="button"
+                  tabindex="0"
+                  aria-label="{point.scale.name}: {point.grade}"
+                  aria-pressed={selectedReference === point.ref}
+                  class="cursor-pointer outline-none"
+                  onclick={() => choose(point.ref)}
+                  onkeydown={(event) => choose(point.ref, event)}
+                  onmouseenter={() => (hoveredReference = point.ref)}
+                  onfocus={() => (hoveredReference = point.ref)}
+                >
+                  <title>
+                    {point.scale.flags} {point.scale.name}: {point.grade} · level {point.ref}
+                  </title>
+                  {#if active}
+                    <circle {cx} {cy} r={8} class="fill-accent/50" />
+                  {/if}
+                  <circle
+                    {cx}
+                    {cy}
+                    r={active ? 4.5 : 3.5}
+                    fill={getColorFromGrade(point.grade, point.scaleId, mode.current === "dark")}
+                    opacity={dimmed ? 0.3 : 1}
+                  />
+                </g>
+              {/each}
+            </Layer>
+          {/snippet}
+        </Chart>
+      {/if}
+    </div>
   </div>
 
   {#if selected}
     <section class="rounded-md border p-4" aria-live="polite">
       <p class="text-xs font-semibold uppercase text-muted-foreground">Equivalent grades</p>
-      <p class="mt-1 text-sm text-muted-foreground">Select any grade row to compare it across these scales.</p>
+      <p class="mt-1 text-sm text-muted-foreground">Hover or select a grade to compare it across these scales.</p>
       <div class="mt-3 grid gap-2 sm:grid-cols-2">
         {#each scales as scale (scale.id)}
           <div class="flex items-center justify-between gap-3 rounded bg-muted/40 px-3 py-2">
@@ -113,7 +185,7 @@
     </section>
   {:else}
     <p class="text-xs text-muted-foreground">
-      Click a grade to see its equivalents across all displayed scales.
+      Hover or click a grade to see its equivalents across all displayed scales.
     </p>
   {/if}
 

@@ -347,6 +347,7 @@ msgstr "Ce tag existe déjà"
 #: src/lib/components/opening-hours.svelte
 #: src/lib/components/shell/sidebar/app-sidebar-node.svelte
 #: src/lib/components/topo/topo-overlay.svelte
+#: src/routes/grade-comparison/GradeComparisonChart.svelte
 #: src/routes/settings/logbook/logbook-bar-chart.svelte
 #: src/routes/settings/logbook/logbook-calendar.svelte
 #: src/routes/settings/logbook/logbook-progression-chart.svelte
@@ -4310,25 +4311,21 @@ msgstr ""
 msgid "First ascensionist"
 msgstr ""
 
-#: src/routes/grade-comparison/GradeComparisonChart.svelte
-msgid "Grade comparison table"
-msgstr ""
+#~ msgid "Grade comparison table"
+#~ msgstr ""
 
-#: src/routes/grade-comparison/GradeComparisonChart.svelte
-msgid "Level"
-msgstr ""
+#~ msgid "Level"
+#~ msgstr ""
 
 #: src/routes/grade-comparison/GradeComparisonChart.svelte
 msgid "Equivalent grades"
 msgstr ""
 
-#: src/routes/grade-comparison/GradeComparisonChart.svelte
-msgid "Select any grade row to compare it across these scales."
-msgstr ""
+#~ msgid "Select any grade row to compare it across these scales."
+#~ msgstr ""
 
-#: src/routes/grade-comparison/GradeComparisonChart.svelte
-msgid "Click a grade to see its equivalents across all displayed scales."
-msgstr ""
+#~ msgid "Click a grade to see its equivalents across all displayed scales."
+#~ msgstr ""
 
 #: src/routes/grade-comparison/GradeComparisonChart.svelte
 #: src/routes/grade-comparison/GradeComparisonChart.svelte
@@ -4580,6 +4577,27 @@ msgstr ""
 
 #: src/lib/components/shell/sidebar/search-dialog.svelte
 msgid "<0/> This place"
+msgstr ""
+
+#: src/routes/grade-comparison/GradeComparisonChart.svelte
+msgid "Grade comparison chart"
+msgstr ""
+
+#: src/routes/grade-comparison/GradeComparisonChart.svelte
+msgid "Grade comparison point cloud"
+msgstr ""
+
+#. 0: point.scale.flags; 1: point.scale.name; 2: point.grade; 3: point.ref
+#: src/routes/grade-comparison/GradeComparisonChart.svelte
+msgid "{0} {1}: {2} · level {3}"
+msgstr ""
+
+#: src/routes/grade-comparison/GradeComparisonChart.svelte
+msgid "Hover or select a grade to compare it across these scales."
+msgstr ""
+
+#: src/routes/grade-comparison/GradeComparisonChart.svelte
+msgid "Hover or click a grade to see its equivalents across all displayed scales."
 msgstr ""
 
 #: src/routes/grade-comparison/alpinism/+page.svelte
