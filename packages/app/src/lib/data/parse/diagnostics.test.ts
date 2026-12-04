@@ -277,6 +277,13 @@ describe("getFeatureDiagnostics", () => {
     expect(diags.some((d) => d.id === "missing:sport")).toBe(false);
   });
 
+  it("accepts via_ferrata_scale values with a +/- suffix (issue #395)", () => {
+    const diags = getFeatureDiagnostics(
+      route({ highway: "via_ferrata", name: "Ferrata", via_ferrata_scale: "3+" }),
+    );
+    expect(diags.some((d) => d.id.startsWith("invalid:"))).toBe(false);
+  });
+
   it("still flags missing sport=climbing on regular routes", () => {
     const diags = getFeatureDiagnostics(route({ climbing: "route_bottom", name: "Route" }));
     expect(diags.some((d) => d.id === "missing:sport")).toBe(true);

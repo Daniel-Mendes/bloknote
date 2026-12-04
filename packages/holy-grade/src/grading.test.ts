@@ -245,6 +245,19 @@ describe("Via ferrata: Hüsler <-> Schall", () => {
     expect(convertGrade("via_ferrata_scale=6".split("=")[1]!, husler, schall)).toBe("ED");
   });
 
+  it("accepts OSM's +/- via_ferrata_scale suffixes for the top or bottom of a grade (issue #395)", () => {
+    // The top of a grade sits at the transition to the next one, the bottom at the previous one
+    expect(husler.normalize("3+")).toBe("K3/K4");
+    expect(husler.normalize("3-")).toBe("K2/K3");
+    expect(husler.normalize("5+")).toBe("K5/K6");
+    expect(husler.normalize("2-")).toBe("K1/K2");
+    // The extremes clamp to the pure grades
+    expect(husler.normalize("1-")).toBe("K1");
+    expect(husler.normalize("6+")).toBe("K6");
+    expect(convertGrade("3+", husler, schall)).toBe("AD/D");
+    expect(convertGrade("3-", husler, schall)).toBe("PD/AD");
+  });
+
   it("accepts the full French names in the Schall scale", () => {
     expect(schall.normalize("Très difficile")).toBe("TD");
     expect(schall.normalize("extrêmement difficile")).toBe("ED");

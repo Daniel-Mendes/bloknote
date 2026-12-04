@@ -6,6 +6,7 @@ import {
   getClimbingStyles,
   getEmail,
   getGrade,
+  getGradeReference,
   getLength,
   getPhone,
   getRelatedGradeScales,
@@ -98,6 +99,14 @@ describe("climbing grades", () => {
     ["SAC", "sac_scale"],
   ] as const)("maps scale %s to %s", (scale, key) => {
     expect(scaleIdToTag(scale)).toBe(key);
+  });
+
+  it("reads OSM's +/- via_ferrata_scale suffixes (issue #395)", () => {
+    // The raw value is kept, like the plain numeric forms, but it now resolves to a Hüsler rank
+    expect(getGrade({ via_ferrata_scale: "3+" })).toMatchObject({ v: { scale: "Huesler", v: "3+" } });
+    expect(getGrade({ via_ferrata_scale: "2-" })).toMatchObject({ v: { scale: "Huesler", v: "2-" } });
+    expect(getGradeReference({ via_ferrata_scale: "3+" })).toBe(35);
+    expect(getGradeReference({ via_ferrata_scale: "2-" })).toBe(15);
   });
 });
 
