@@ -14,12 +14,6 @@
 <img
   src={`${base}/logo.svg`}
   alt=""
-  class={cn("size-6 shrink-0 dark:hidden", isDev && "grayscale opacity-60", className)}
-  aria-hidden="true"
-/>
-<img
-  src={`${base}/logo-dark.svg`}
-  alt=""
-  class={cn("hidden size-6 shrink-0 dark:block", isDev && "grayscale opacity-60", className)}
+  class={cn("size-6 shrink-0", className)}
   aria-hidden="true"
 />
