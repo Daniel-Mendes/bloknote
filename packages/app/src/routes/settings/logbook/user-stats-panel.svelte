@@ -38,9 +38,12 @@
   let {
     filter,
     onfilter,
+    onlength,
   }: {
     filter?: LogbookFilter;
     onfilter: (filter: LogbookFilter) => void;
+    /** Clicking the climbed distance opens the ticks ordered and editable by length (issue #398) */
+    onlength: () => void;
   } = $props();
 
   type ResolvedRef = {
@@ -171,16 +174,27 @@
       {/if}
     </div>
 
-    {#snippet metric(label: string, value: string, detail: string)}
+    {#snippet metric(label: string, value: string, detail: string, onclick?: () => void)}
       <div class="rounded-md border p-3">
         <p class="text-xs text-muted-foreground">{label}</p>
-        <p class="mt-1 text-xl font-semibold">{value}</p>
+        {#if onclick}
+          <button
+            type="button"
+            class="mt-1 text-xl font-semibold underline-offset-2 hover:underline"
+            title="Show the climbs by length"
+            {onclick}
+          >
+            {value}
+          </button>
+        {:else}
+          <p class="mt-1 text-xl font-semibold">{value}</p>
+        {/if}
         <p class="text-[11px] text-muted-foreground">{detail}</p>
       </div>
     {/snippet}
 
     <div class="grid gap-3 sm:grid-cols-3">
-      {@render metric("Distance climbed", `${(distance.meters / 1000).toFixed(distance.meters >= 10_000 ? 0 : 1)} km`, `${distance.missingRoutes} routes without a length`)}
+      {@render metric("Distance climbed", `${(distance.meters / 1000).toFixed(distance.meters >= 10_000 ? 0 : 1)} km`, `${distance.missingRoutes} routes without a length`, onlength)}
       {@render metric("Longest streak", `${streak} days`, "Consecutive climbing days")}
       {@render metric("Mapped sends", String(mappedTicks), "Unique climbed locations")}
     </div>

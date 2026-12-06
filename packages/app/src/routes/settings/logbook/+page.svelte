@@ -12,12 +12,14 @@
     serializeLogbookFilter,
     toggleLogbookFilter,
     type LogbookFilter,
+    type LogbookSortMode,
   } from "./logbook-filter.js";
   import { browser } from "$app/env";
 
   let filter = $state<LogbookFilter | undefined>(
     browser ? parseLogbookFilter(page.url.searchParams.get("tickFilter")) : undefined,
   );
+  let sort = $state<LogbookSortMode>("places");
 
   $effect(() => {
     const next = parseLogbookFilter(page.url.searchParams.get("tickFilter"));
@@ -49,7 +51,7 @@
     </section>
   {:else}
     <TickImport />
-    <UserStatsPanel {filter} onfilter={setFilter} />
-    <TicksList {filter} onclear={() => filter && setFilter(filter)} />
+    <UserStatsPanel {filter} onfilter={setFilter} onlength={() => (sort = "length")} />
+    <TicksList {filter} bind:sort onclear={() => filter && setFilter(filter)} />
   {/if}
 </Tabs.Content>

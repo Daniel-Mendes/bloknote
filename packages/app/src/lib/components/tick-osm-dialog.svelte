@@ -12,8 +12,8 @@
   import { atproto, type LocalTickEntry } from "#lib/data/network/atproto.svelte.js";
   import { getLocalizedName } from "#lib/data/parse/localized-name.js";
   import { setFallbackCoordinates } from "#lib/data/route-location.js";
+  import { ensureNodeInTree } from "#lib/data/tree.js";
   import type { DataJSON } from "@bloknote/climbing-data-gen";
-  import type { DataTree } from "#lib/types.js";
   import type { Key, OsmFeature } from "osm-api";
 
   /**
@@ -43,7 +43,7 @@
   }
 
   let open = $state(true);
-  let step = $state<1 | 2>(1);
+  let step = $state<0 | 1 | 2>(appState.osmUser.loggedIn ? 1 : 0);
   let loading = $state(false);
   let saving = $state(false);
   let error = $state<string>();
@@ -109,7 +109,14 @@
   const mapBounds = $derived(base?.data.type === "geographic" ? base.data.bbox : undefined);
 
   $effect(() => {
+    // The dialog opens on the login page when the OSM session is missing (issue #398); once the
+    // popup login completes, continue straight into the location matching
+    if (appState.osmUser.loggedIn && step === 0) step = 1;
+  });
+
+  $effect(() => {
     let cancelled = false;
+    if (!appState.osmUser.loggedIn) return;
     loading = true;
     error = undefined;
     segments = [];
@@ -156,24 +163,6 @@
   function toggleCreate(i: number) {
     if (checkedCreate.has(i)) checkedCreate.delete(i);
     else checkedCreate.add(i);
-  }
-
-  /** Integrates the whole ancestor chain of `slug` into the app tree, reading the local dataset */
-  async function ensureNodeInTree(slug: string): Promise<DataTree | undefined> {
-    const parts = slug.split("/");
-    for (let i = 0; i < parts.length; i++) {
-      const ancestorSlug = parts.slice(0, i + 1).join("/");
-      if (appState.tree.getReactiveNode(ancestorSlug)) continue;
-      const data = await dataClient.getNode(ancestorSlug);
-      if (!data) return undefined;
-      appState.tree.integrateNodeIntoTree(
-        { feature: data, children: {} },
-        ancestorSlug,
-        i === 0 ? "" : parts.slice(0, i).join("/"),
-      );
-      if (!appState.tree.getReactiveNode(ancestorSlug)) return undefined;
-    }
-    return appState.tree.getReactiveNode(slug);
   }
 
   async function save() {
@@ -257,18 +246,44 @@
         Add "{tick.name}" to OpenStreetMap
       </Dialog.Title>
       <Dialog.Description>
-        {step === 1
-          ? "The location from the logbook is matched against the map data, level by level. Click an existing level to pick it as the parent, or click missing levels to create them — the lowest down selection becomes the parent of the route."
-          : `Pick the location of the route on the map of ${baseName}, then save. The route is created as a pending change you can undo and push to OpenStreetMap.`}
+        {step === 0
+          ? `Log in with your OpenStreetMap account to create the route for "${tick.name}" as a pending change you can undo and push.`
+          : step === 1
+            ? "The location from the logbook is matched against the map data, level by level. Click an existing level to pick it as the parent, or click missing levels to create them — the lowest down selection becomes the parent of the route."
+            : `Pick the location of the route on the map of ${baseName}, then save. The route is created as a pending change you can undo and push to OpenStreetMap.`}
       </Dialog.Description>
-      <ol class="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <li class={step === 1 ? "font-medium text-foreground" : ""}>1 · Parent</li>
-        <li aria-hidden="true">›</li>
-        <li class={step === 2 ? "font-medium text-foreground" : ""}>2 · Location</li>
-      </ol>
+      {#if step > 0}
+        <ol class="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <li class={step === 1 ? "font-medium text-foreground" : ""}>1 · Parent</li>
+          <li aria-hidden="true">›</li>
+          <li class={step === 2 ? "font-medium text-foreground" : ""}>2 · Location</li>
+        </ol>
+      {/if}
     </Dialog.Header>
 
-    {#if step === 1}
+    {#if step === 0}
+      <div class="flex flex-col items-start gap-3 py-2 text-sm">
+        <p class="text-muted-foreground">
+          Adding a route to OpenStreetMap requires an OSM account: the change is pushed as a regular
+          OSM edit, credited to your account.
+        </p>
+        <Button onclick={() => appState.osmUser.login()}>
+          <span aria-hidden="true" class="icon-[lucide--log-in] size-4"></span>
+          Log in with OpenStreetMap
+        </Button>
+        {#if error}
+          <p class="text-sm text-destructive">{error}</p>
+        {/if}
+      </div>
+
+      <Dialog.Footer>
+        <Dialog.Close>
+          {#snippet child({ props })}
+            <Button {...props} type="button" variant="outline">Cancel</Button>
+          {/snippet}
+        </Dialog.Close>
+      </Dialog.Footer>
+    {:else if step === 1}
       {#if loading}
         <p class="flex items-center gap-2 text-sm text-muted-foreground">
           <span aria-hidden="true" class="icon-[lucide--loader-circle] size-4 animate-spin"></span>
@@ -347,18 +362,6 @@
       </Dialog.Footer>
     {:else}
       <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
-        {#if !appState.osmUser.loggedIn}
-          <div
-            class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs"
-          >
-            <span>Log in with OpenStreetMap to add "{tick.name}".</span>
-            <Button size="xs" variant="outline" onclick={() => appState.osmUser.login()}>
-              <span aria-hidden="true" class="icon-[lucide--log-in] size-3.5"></span>
-              Log in
-            </Button>
-          </div>
-        {/if}
-
         {#await import("#lib/components/location-map.svelte")}
           <Loader class="h-96 shrink-0" />
         {:then { default: LocationMap }}

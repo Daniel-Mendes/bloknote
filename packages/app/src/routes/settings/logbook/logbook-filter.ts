@@ -2,6 +2,9 @@ import type { TickRecord } from "@bloknote/common";
 import type { Grade } from "#lib/types.js";
 
 export type LogbookFilterKind = "grade" | "period" | "weekday" | "ascent" | "style" | "day";
+
+/** Order of the ticks list; "length" is opened by clicking the climbed-distance stat (issue #398) */
+export type LogbookSortMode = "places" | "recent" | "name" | "grade" | "length";
 export interface LogbookFilter {
   kind: LogbookFilterKind;
   value: string;

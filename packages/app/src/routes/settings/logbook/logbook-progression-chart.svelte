@@ -21,6 +21,10 @@
   const progression = $derived(gradeProgression(data, resolution));
   const maximum = $derived(Math.max(1, ...progression.points.map((point) => point.reference)));
   const styles = $derived([...new Set(progression.points.map((point) => point.style))]);
+  let width = $state(0);
+  /** Reference → displayed grade, for the y axis labels (issue #398) */
+  const refLabels = $derived(new Map(progression.points.map((point) => [point.reference, point.grade])));
+  const refTicks = $derived([...new Set(progression.points.map((point) => point.reference))].sort((a, b) => a - b));
 
   function color(style: string): string {
     return ROUTE_STYLE_COLORS[style as keyof typeof ROUTE_STYLE_COLORS] ?? "var(--primary)";
@@ -39,23 +43,24 @@
     <option value="year">Yearly</option>
   </Select>
 </div>
-<div class="overflow-x-auto">
-  <Chart
-    data={progression.points}
-    x="period"
-    y="reference"
-    xDomain={progression.periods}
-    yDomain={[0, maximum * 1.05]}
-    xScale={scaleBand().padding(0.5)}
-    yScale={scaleLinear()}
-    width={Math.max(360, progression.periods.length * 54)}
-    height={190}
-    padding={{ top: 8, right: 12, bottom: 34, left: 34 }}
-  >
-    {#snippet children()}
-      <Layer role="img" aria-label="Maximum grade progression">
-        <Axis placement="left" grid rule={false} format={() => ""} />
-        <Axis placement="bottom" rule={false} />
+<div class="w-full" bind:clientWidth={width}>
+  {#if width > 0}
+    <Chart
+      data={progression.points}
+      x="period"
+      y="reference"
+      xDomain={progression.periods}
+      yDomain={[0, maximum * 1.05]}
+      xScale={scaleBand().padding(0.5)}
+      yScale={scaleLinear()}
+      {width}
+      height={190}
+      padding={{ top: 8, right: 12, bottom: 34, left: 34 }}
+    >
+      {#snippet children()}
+        <Layer role="img" aria-label="Maximum grade progression">
+          <Axis placement="left" grid rule={false} ticks={refTicks} format={(v) => refLabels.get(v) ?? ""} />
+          <Axis placement="bottom" rule={false} />
         {#each styles as style (style)}
           {@const points = progression.points.filter((point) => point.style === style)}
           <Spline data={points} stroke={color(style)} class="fill-none stroke-2" />
@@ -89,5 +94,6 @@
         {/each}
       </Layer>
     {/snippet}
-  </Chart>
+    </Chart>
+  {/if}
 </div>

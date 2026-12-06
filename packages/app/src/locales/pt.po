@@ -314,6 +314,7 @@ msgid "Add Grade"
 msgstr "Adicionar grau"
 
 #: src/lib/components/editable/editable-length.svelte
+#: src/routes/settings/logbook/tick-length.svelte
 msgid "Route length"
 msgstr "Comprimento da via"
 
@@ -418,6 +419,7 @@ msgstr "Adicionar"
 #: src/lib/components/map-add-dialog.svelte
 #: src/lib/components/shell/osm-changes.svelte
 #: src/lib/components/shell/sidebar/sidebar-bulk-dialogs.svelte
+#: src/lib/components/tick-osm-dialog.svelte
 #: src/lib/components/tick-osm-dialog.svelte
 #: src/lib/components/topo/topo-viewer.svelte
 #: src/routes/world/[...slug]/+page.svelte
@@ -1878,6 +1880,8 @@ msgid "Height"
 msgstr ""
 
 #: src/lib/components/editable/editable-length.svelte
+#: src/routes/settings/logbook/tick-length.svelte
+#: src/routes/settings/logbook/ticks-list.svelte
 msgid "Length"
 msgstr ""
 
@@ -2196,6 +2200,7 @@ msgid "Bloknote is built on OpenStreetMap: fix a name, add a grade, or map a mis
 msgstr ""
 
 #: src/lib/components/shell/edit-nudge.svelte
+#: src/lib/components/tick-osm-dialog.svelte
 msgid "<0/> Log in with OpenStreetMap"
 msgstr ""
 
@@ -2580,14 +2585,11 @@ msgstr ""
 msgid "Next: choose the location"
 msgstr ""
 
-#. 0: tick.name
-#: src/lib/components/tick-osm-dialog.svelte
-msgid "Log in with OpenStreetMap to add \"{0}\"."
-msgstr ""
+#~ msgid "Log in with OpenStreetMap to add \"{0}\"."
+#~ msgstr ""
 
-#: src/lib/components/tick-osm-dialog.svelte
-msgid "<0/> Log in"
-msgstr ""
+#~ msgid "<0/> Log in"
+#~ msgstr ""
 
 #. 0: createNames.join(" › "); 1: baseName
 #: src/lib/components/tick-osm-dialog.svelte
@@ -4151,9 +4153,8 @@ msgstr ""
 msgid "Filter {0}: {1} ticks"
 msgstr ""
 
-#: src/routes/settings/logbook/logbook-calendar.svelte
-msgid "Scroll to browse the last year. Darker squares mean more ticks."
-msgstr ""
+#~ msgid "Scroll to browse the last year. Darker squares mean more ticks."
+#~ msgstr ""
 
 #: src/routes/settings/logbook/ticks-list.svelte
 msgid "Clear filter <0/>"
@@ -4645,4 +4646,42 @@ msgstr ""
 
 #: src/lib/components/rss-feed-button.svelte
 msgid "RSS feed"
+msgstr ""
+
+#. 0: tick.name
+#: src/lib/components/tick-osm-dialog.svelte
+msgid "Log in with your OpenStreetMap account to create the route for \"{0}\" as a pending change you can undo and push."
+msgstr ""
+
+#: src/lib/components/tick-osm-dialog.svelte
+msgid "Adding a route to OpenStreetMap requires an OSM account: the change is pushed as a regular OSM edit, credited to your account."
+msgstr ""
+
+#: src/routes/settings/logbook/logbook-calendar.svelte
+msgid "Darker squares mean more ticks."
+msgstr ""
+
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "Show the climbs by length"
+msgstr ""
+
+#: src/routes/settings/logbook/tick-length.svelte
+msgid "<0/> m"
+msgstr ""
+
+#. 0: rematchFound.length; 1: rematchFound.length === 1 ? "tick" \\: "ticks"
+#: src/routes/settings/logbook/ticks-list.svelte
+msgid "Possible matches found in the map data for {0} unrecognized {1}."
+msgstr ""
+
+#: src/routes/settings/logbook/ticks-list.svelte
+msgid "Review"
+msgstr ""
+
+#: src/routes/settings/logbook/ticks-list.svelte
+msgid "Pick the right route for each tick below — changing the route links the tick to it."
+msgstr ""
+
+#: src/routes/settings/logbook/ticks-list.svelte
+msgid "Done"
 msgstr ""

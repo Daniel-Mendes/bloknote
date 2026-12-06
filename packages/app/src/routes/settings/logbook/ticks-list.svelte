@@ -6,7 +6,7 @@
   import { atproto, type LocalTickEntry } from "#lib/data/network/atproto.svelte.js";
   import { localDb } from "#lib/data/db/local-db.svelte.js";
   import { dataClient } from "#lib/data/network/data-client.js";
-  import { getGrade, getGradeReference } from "@bloknote/osm-climbing";
+  import { getGrade, getGradeReference, getLength } from "@bloknote/osm-climbing";
   import { getLocalizedName } from "#lib/data/parse/localized-name.js";
   import { getParentSlug } from "#lib/helpers/slug.js";
   import { extractRouteStyle, ROUTE_STYLE_LABELS } from "@bloknote/osm-climbing";
@@ -15,28 +15,31 @@
   import { ascentFromStyle, type TickStyle } from "@bloknote/common";
   import { getFeature, type OsmFeature, type Tags } from "osm-api";
   import TickOsmDialog from "#lib/components/tick-osm-dialog.svelte";
+  import TickLength from "./tick-length.svelte";
   import {
     matchesLogbookFilter,
     type LogbookFilter,
+    type LogbookSortMode,
   } from "./logbook-filter.js";
   import { displayLogbookGrade } from "./logbook-grade.js";
 
   let {
     filter,
     onclear,
+    sort = $bindable<LogbookSortMode>("places"),
   }: {
     filter?: LogbookFilter;
     onclear: () => void;
+    sort?: LogbookSortMode;
   } = $props();
 
-  type SortMode = "places" | "recent" | "name" | "grade";
-  const sortModes: { value: SortMode; label: string }[] = [
+  const sortModes: { value: LogbookSortMode; label: string }[] = [
     { value: "places", label: "Places" },
     { value: "recent", label: "Recent" },
     { value: "name", label: "Name" },
     { value: "grade", label: "Grade" },
+    { value: "length", label: "Length" },
   ];
-  let sortMode = $state<SortMode>("places");
 
   /** Distinct color per ascent style */
   const STYLE_BADGE_CLASSES: Record<TickStyle, string> = {
@@ -61,6 +64,7 @@
     grade?: Grade;
     gradeRef?: number;
     style?: string;
+    length?: number;
     /** Checked against a ready local database and absent from it: no need to re-check for a slug */
     notInDataset?: boolean;
     /** The dataset version the absence was checked against: a newer dataset may contain the element */
@@ -89,6 +93,7 @@
         grade: getGrade(tags)?.v,
         gradeRef: getGradeReference(tags),
         style: extractRouteStyle(tags),
+        length: getLength(tags),
       };
     } catch {
       return {};
@@ -133,6 +138,7 @@
               grade: getGrade(tags)?.v,
               gradeRef: getGradeReference(tags),
               style: extractRouteStyle(tags),
+              length: getLength(tags),
             };
           } else if (!cancelled) {
             // Locally created elements (not yet pushed to OSM) are resolved from memory: the
@@ -147,6 +153,7 @@
                 grade: getGrade(tags)?.v,
                 gradeRef: getGradeReference(tags),
                 style: extractRouteStyle(tags),
+                length: getLength(tags),
               };
             } else {
               const fromOsm = await resolveFromOsm(ref);
@@ -227,13 +234,21 @@
     return getGradeReference({ "climbing:grade": tick.grade } as Tags) ?? 0;
   }
 
+  /** Length of a tick's route, resolved against the local database */
+  function lengthFor(tick: LocalTickEntry): number | undefined {
+    return tick.subject ? resolved[`${tick.subject.type}-${tick.subject.id}`]?.length : undefined;
+  }
+
   const sortedTicks = $derived.by(() => {
     const ticks = [...atproto.ticks];
-    switch (sortMode) {
+    switch (sort) {
       case "name":
         return ticks.sort((a, b) => labelFor(a).localeCompare(labelFor(b)));
       case "grade":
         return ticks.sort((a, b) => gradeRefFor(b) - gradeRefFor(a));
+      case "length":
+        // Longest first; ticks without a length sit at the end
+        return ticks.sort((a, b) => (lengthFor(b) ?? -1) - (lengthFor(a) ?? -1));
       default:
         return ticks.sort((a, b) => (b.climbedAt ?? "").localeCompare(a.climbedAt ?? ""));
     }
@@ -265,7 +280,7 @@
 
   /** Groups the ticks under the places of their slug hierarchy (default "Places" mode) */
   const placeTree = $derived.by(() => {
-    if (sortMode !== "places") return undefined;
+    if (sort !== "places") return undefined;
     const root: PlaceNode = { name: "", children: [], ticks: [], total: 0 };
     // The hierarchy starts at the world root, so every placed route can be navigated to from the
     // top of the tree (issue #389)
@@ -324,7 +339,7 @@
   });
 
   $effect(() => {
-    if (sortMode !== "places" || !localDb.ready) return;
+    if (sort !== "places" || !localDb.ready) return;
     const slugs = new Set<string>();
     const walk = (node: PlaceNode) => {
       if (node.slug && placeNames[node.slug] === undefined) slugs.add(node.slug);
@@ -428,6 +443,18 @@
 
   /** The tick currently going through the "Add to OSM" dialog, shown over the ticks list (issue #201) */
   let addOsmTick = $state<LocalTickEntry | undefined>();
+
+  /**
+   * Unrecognized ticks for which the downloaded data now holds possible matches (issue #398):
+   * surfaced in a banner at the top asking the user to review and confirm them.
+   */
+  const rematchFound = $derived(
+    Object.entries(rematch)
+      .filter(([, found]) => found.candidates.length > 0)
+      .map(([id]) => atproto.ticks.find((t) => t.localId === id))
+      .filter((tick): tick is LocalTickEntry => tick !== undefined),
+  );
+  let reviewing = $state(false);
 </script>
 
 <section class="flex flex-col gap-3 rounded-md border p-3.5" aria-label="Your ticks">
@@ -442,7 +469,7 @@
           <span class="icon-[lucide--x] size-3" aria-hidden="true"></span>
         </Button>
       {/if}
-      <Select aria-label="Sort ticks" class="w-auto" bind:value={sortMode}>
+      <Select aria-label="Sort ticks" class="w-auto" bind:value={sort}>
         {#each sortModes as mode (mode.value)}
           <option value={mode.value}>{mode.label}</option>
         {/each}
@@ -452,6 +479,25 @@
 
   {#if error}
     <p class="text-xs text-destructive">{error}</p>
+  {/if}
+
+  {#if rematchFound.length > 0 && !reviewing}
+    <div
+      class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-xs"
+    >
+      <span>
+        Possible matches found in the map data for {rematchFound.length} unrecognized
+        {rematchFound.length === 1 ? "tick" : "ticks"}.
+      </span>
+      <Button size="xs" variant="outline" onclick={() => (reviewing = true)}>Review</Button>
+    </div>
+  {:else if reviewing && rematchFound.length > 0}
+    <div class="flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-xs">
+      <span class="text-muted-foreground">
+        Pick the right route for each tick below — changing the route links the tick to it.
+      </span>
+      <Button size="xs" variant="outline" onclick={() => (reviewing = false)}>Done</Button>
+    </div>
   {/if}
 
   {#snippet tickRow(tick: LocalTickEntry)}
@@ -484,6 +530,9 @@
           <HolyGrade class="text-xs font-semibold" grade={info.grade} />
         {:else if tick.grade}
           <span class="text-xs text-muted-foreground">{tick.grade}</span>
+        {/if}
+        {#if sort === "length" && info?.slug}
+          <TickLength slug={info.slug} length={info.length} />
         {/if}
         {#if info?.style}
           <span class="rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
@@ -593,7 +642,7 @@
           {/if}
           ({node.total})
         </summary>
-        <ul class="ms-2 flex flex-col gap-1 border-s ps-3 pt-1">
+        <ul class="ms-2.5 flex flex-col gap-1 border-s ps-1 pt-1">
           {#each node.children as child (child.slug ?? child.name)}
             {@render placeNode(child)}
           {/each}
@@ -609,7 +658,13 @@
     <p class="text-xs text-muted-foreground">
       {filter ? "No ticks match this chart filter." : "No ticks yet. Log them on a route page, or import a logbook above."}
     </p>
-  {:else if sortMode === "places"}
+  {:else if reviewing && rematchFound.length > 0}
+    <ul class="flex flex-col gap-2 text-sm">
+      {#each rematchFound as tick (tick.localId)}
+        {@render tickRow(tick)}
+      {/each}
+    </ul>
+  {:else if sort === "places"}
     <ul class="flex flex-col gap-1 text-sm">
       {#each placeTree!.children as node (node.slug ?? node.name)}
         {@render placeNode(node)}

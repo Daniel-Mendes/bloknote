@@ -9,25 +9,27 @@
   const days = $derived(calendarDays(data));
   const max = $derived(Math.max(1, ...days.map((day) => day.count)));
   const weeks = $derived([...new Set(days.map((day) => day.week))]);
+  let width = $state(0);
 
   function opacity(count: number): number {
     return count ? 0.3 + (count / max) * 0.7 : 0.08;
   }
 </script>
 
-<div class="overflow-x-auto pb-1">
-  <Chart
-    data={days}
-    x="week"
-    y="weekday"
-    xDomain={weeks}
-    yDomain={[0, 1, 2, 3, 4, 5, 6]}
-    xScale={scaleBand().paddingInner(0.18)}
-    yScale={scaleBand().paddingInner(0.18)}
-    width={weeks.length * 13 + 30}
-    height={118}
-    padding={{ top: 8, right: 6, bottom: 8, left: 0 }}
-  >
+<div class="w-full pb-1" bind:clientWidth={width}>
+  {#if width > 0}
+    <Chart
+      data={days}
+      x="week"
+      y="weekday"
+      xDomain={weeks}
+      yDomain={[0, 1, 2, 3, 4, 5, 6]}
+      xScale={scaleBand().paddingInner(0.18)}
+      yScale={scaleBand().paddingInner(0.18)}
+      {width}
+      height={118}
+      padding={{ top: 8, right: 6, bottom: 8, left: 0 }}
+    >
     {#snippet children({ context })}
       <Layer role="img" aria-label="Climbing activity over the last year">
         {#each days as day (day.key)}
@@ -58,6 +60,7 @@
         {/each}
       </Layer>
     {/snippet}
-  </Chart>
+    </Chart>
+  {/if}
 </div>
-<p class="text-[11px] text-muted-foreground">Scroll to browse the last year. Darker squares mean more ticks.</p>
+<p class="text-[11px] text-muted-foreground">Darker squares mean more ticks.</p>

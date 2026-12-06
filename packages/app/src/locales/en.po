@@ -314,6 +314,7 @@ msgid "Add Grade"
 msgstr "Add Grade"
 
 #: src/lib/components/editable/editable-length.svelte
+#: src/routes/settings/logbook/tick-length.svelte
 msgid "Route length"
 msgstr "Route length"
 
@@ -418,6 +419,7 @@ msgstr "Add"
 #: src/lib/components/map-add-dialog.svelte
 #: src/lib/components/shell/osm-changes.svelte
 #: src/lib/components/shell/sidebar/sidebar-bulk-dialogs.svelte
+#: src/lib/components/tick-osm-dialog.svelte
 #: src/lib/components/tick-osm-dialog.svelte
 #: src/lib/components/topo/topo-viewer.svelte
 #: src/routes/world/[...slug]/+page.svelte
@@ -1877,6 +1879,8 @@ msgid "Height"
 msgstr "Height"
 
 #: src/lib/components/editable/editable-length.svelte
+#: src/routes/settings/logbook/tick-length.svelte
+#: src/routes/settings/logbook/ticks-list.svelte
 msgid "Length"
 msgstr "Length"
 
@@ -2193,6 +2197,7 @@ msgid "Bloknote is built on OpenStreetMap: fix a name, add a grade, or map a mis
 msgstr "Bloknote is built on OpenStreetMap: fix a name, add a grade, or map a missing route — every climber benefits."
 
 #: src/lib/components/shell/edit-nudge.svelte
+#: src/lib/components/tick-osm-dialog.svelte
 msgid "<0/> Log in with OpenStreetMap"
 msgstr "<0/> Log in with OpenStreetMap"
 
@@ -2577,14 +2582,11 @@ msgstr "2 · Location"
 msgid "Next: choose the location"
 msgstr "Next: choose the location"
 
-#. 0: tick.name
-#: src/lib/components/tick-osm-dialog.svelte
-msgid "Log in with OpenStreetMap to add \"{0}\"."
-msgstr "Log in with OpenStreetMap to add \"{0}\"."
+#~ msgid "Log in with OpenStreetMap to add \"{0}\"."
+#~ msgstr "Log in with OpenStreetMap to add \"{0}\"."
 
-#: src/lib/components/tick-osm-dialog.svelte
-msgid "<0/> Log in"
-msgstr "<0/> Log in"
+#~ msgid "<0/> Log in"
+#~ msgstr "<0/> Log in"
 
 #. 0: createNames.join(" › "); 1: baseName
 #: src/lib/components/tick-osm-dialog.svelte
@@ -4146,9 +4148,8 @@ msgstr "Climbing activity over the last year"
 msgid "Filter {0}: {1} ticks"
 msgstr "Filter {0}: {1} ticks"
 
-#: src/routes/settings/logbook/logbook-calendar.svelte
-msgid "Scroll to browse the last year. Darker squares mean more ticks."
-msgstr "Scroll to browse the last year. Darker squares mean more ticks."
+#~ msgid "Scroll to browse the last year. Darker squares mean more ticks."
+#~ msgstr "Scroll to browse the last year. Darker squares mean more ticks."
 
 #: src/routes/settings/logbook/ticks-list.svelte
 msgid "Clear filter <0/>"
@@ -4640,3 +4641,41 @@ msgstr "Open the feed"
 #: src/lib/components/rss-feed-button.svelte
 msgid "RSS feed"
 msgstr "RSS feed"
+
+#. 0: tick.name
+#: src/lib/components/tick-osm-dialog.svelte
+msgid "Log in with your OpenStreetMap account to create the route for \"{0}\" as a pending change you can undo and push."
+msgstr "Log in with your OpenStreetMap account to create the route for \"{0}\" as a pending change you can undo and push."
+
+#: src/lib/components/tick-osm-dialog.svelte
+msgid "Adding a route to OpenStreetMap requires an OSM account: the change is pushed as a regular OSM edit, credited to your account."
+msgstr "Adding a route to OpenStreetMap requires an OSM account: the change is pushed as a regular OSM edit, credited to your account."
+
+#: src/routes/settings/logbook/logbook-calendar.svelte
+msgid "Darker squares mean more ticks."
+msgstr "Darker squares mean more ticks."
+
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "Show the climbs by length"
+msgstr "Show the climbs by length"
+
+#: src/routes/settings/logbook/tick-length.svelte
+msgid "<0/> m"
+msgstr "<0/> m"
+
+#. 0: rematchFound.length; 1: rematchFound.length === 1 ? "tick" \\: "ticks"
+#: src/routes/settings/logbook/ticks-list.svelte
+msgid "Possible matches found in the map data for {0} unrecognized {1}."
+msgstr "Possible matches found in the map data for {0} unrecognized {1}."
+
+#: src/routes/settings/logbook/ticks-list.svelte
+msgid "Review"
+msgstr "Review"
+
+#: src/routes/settings/logbook/ticks-list.svelte
+msgid "Pick the right route for each tick below — changing the route links the tick to it."
+msgstr "Pick the right route for each tick below — changing the route links the tick to it."
+
+#: src/routes/settings/logbook/ticks-list.svelte
+msgid "Done"
+msgstr "Done"
