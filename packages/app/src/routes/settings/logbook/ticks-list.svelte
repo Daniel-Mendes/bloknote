@@ -6,6 +6,7 @@
   import { atproto, type LocalTickEntry } from "#lib/data/network/atproto.svelte.js";
   import { localDb } from "#lib/data/db/local-db.svelte.js";
   import { dataClient } from "#lib/data/network/data-client.js";
+  import { fetchLatestDataUpdate } from "#lib/data/network/data-update.js";
   import { getGrade, getGradeReference, getLength } from "@bloknote/osm-climbing";
   import { getLocalizedName } from "#lib/data/parse/localized-name.js";
   import { getParentSlug } from "#lib/helpers/slug.js";
@@ -16,11 +17,7 @@
   import { getFeature, type OsmFeature, type Tags } from "osm-api";
   import TickOsmDialog from "#lib/components/tick-osm-dialog.svelte";
   import TickLength from "./tick-length.svelte";
-  import {
-    matchesLogbookFilter,
-    type LogbookFilter,
-    type LogbookSortMode,
-  } from "./logbook-filter.js";
+  import { matchesLogbookFilter, type LogbookFilter, type LogbookSortMode } from "./logbook-filter.js";
   import { displayLogbookGrade } from "./logbook-grade.js";
 
   let {
@@ -76,14 +73,21 @@
 
   /** Route candidates found again in the OSM data for subject-less ticks, by local tick id */
   let rematch = $state<
-    Record<string, { candidates: { slug: string; name: string; grade?: string; feature: OsmFeature }[] }>
+    Record<
+      string,
+      {
+        /** The dataset version the candidates were matched against: a newer one re-runs the match */
+        version?: string;
+        candidates: { slug: string; name: string; grade?: string; feature: OsmFeature }[];
+      }
+    >
   >({});
 
   let busy = $state(false);
   let error = $state<string>();
 
   /** Live OSM fallback for elements missing from the local dataset (routes added after it was built) */
-  async function resolveFromOsm(ref: string): Promise<ResolvedRef> {
+  async function resolveFromOsm(ref: string): Promise<ResolvedRef & { exists: boolean }> {
     const [type, id] = ref.split("-");
     try {
       const [feature] = await getFeature(type as "node" | "way" | "relation", Number(id));
@@ -94,9 +98,12 @@
         gradeRef: getGradeReference(tags),
         style: extractRouteStyle(tags),
         length: getLength(tags),
+        // Deleted elements come back with visible=false: they are gone from OSM, not missing
+        // from a stale dataset
+        exists: feature !== undefined && feature.visible !== false,
       };
     } catch {
-      return {};
+      return { exists: false };
     }
   }
 
@@ -157,6 +164,11 @@
               };
             } else {
               const fromOsm = await resolveFromOsm(ref);
+              // The route still exists on OSM while a ready database does not hold it: the local
+              // dataset can only be out of date, so the layout checks the published version and
+              // offers the update
+              if (fromOsm.exists && ready && localDb.ready) localDb.markUpstreamChanged();
+              const { exists: _exists, ...resolvedFromOsm } = fromOsm;
               // The absence is only cached when the lookup really ran against a ready database:
               // a data update may have started since the effect ran (the lookup then returned
               // nothing at all), and the refreshed dataset may contain the element after all.
@@ -164,8 +176,8 @@
               // off in that window, so the element is re-checked once the database is back.
               next[ref] =
                 ready && localDb.ready
-                  ? { ...fromOsm, notInDataset: true, datasetVersion: localDb.dataVersion }
-                  : fromOsm;
+                  ? { ...resolvedFromOsm, notInDataset: true, datasetVersion: localDb.dataVersion }
+                  : resolvedFromOsm;
             }
           }
         }
@@ -185,9 +197,15 @@
   });
 
   $effect(() => {
-    // Re-check subject-less ticks against the OSM data: routes may have been added since (issue #154)
+    // Re-check subject-less ticks against the OSM data: routes may have been added since (issue
+    // #154). Entries remember the dataset version they were matched against, so a data update
+    // re-runs the matching and routes added to the map since get merged automatically.
     const unmatched = atproto.ticks.filter((t) => !t.subject && t.name && t.localId);
-    const toCheck = unmatched.filter((t) => rematch[t.localId!] === undefined);
+    const version = localDb.ready ? localDb.dataVersion : undefined;
+    const toCheck = unmatched.filter((t) => {
+      const entry = rematch[t.localId!];
+      return entry === undefined || entry.version !== version;
+    });
     if (toCheck.length === 0 || !localDb.ready) return;
     let cancelled = false;
     (async () => {
@@ -195,18 +213,22 @@
         const batch = toCheck.slice(start, start + 20);
         const matches = await localDb.matchTicks(batch.map((t) => ({ name: t.name!, area: t.locationHint })));
         if (cancelled) return;
-        rematch = { ...rematch };
-        matches.forEach((found, index) => {
-          const entry = batch[index]!;
-          rematch[entry.localId!] = {
-            candidates: found.map((m) => ({
-              slug: m.slug,
-              name: (m.data as OsmFeature).tags?.name ?? "Unnamed",
-              grade: getGrade((m.data as OsmFeature).tags ?? {})?.v.v,
-              feature: m.data as OsmFeature,
-            })),
-          };
-        });
+        for (const [index, entry] of batch.entries()) {
+          const candidates = (matches[index] ?? []).map((m) => ({
+            slug: m.slug,
+            name: (m.data as OsmFeature).tags?.name ?? "Unnamed",
+            grade: getGrade((m.data as OsmFeature).tags ?? {})?.v.v,
+            feature: m.data as OsmFeature,
+          }));
+          // A single unambiguous match is the route the import could not find because it was not
+          // on OSM yet: link it right away. Ambiguous matches go through the review banner.
+          if (candidates.length === 1) {
+            if (cancelled) return;
+            await link(entry, candidates[0]!);
+          } else {
+            rematch = { ...rematch, [entry.localId!]: { version, candidates } };
+          }
+        }
       }
     })();
     return () => {
@@ -273,6 +295,10 @@
     /** Full slug path; absent for the invisible root and the unlinked bucket */
     slug?: string;
     name: string;
+    /** Shown under the summary, explaining what the node groups (the unlinked bucket) */
+    description?: string;
+    /** Shows the "Update data" action under the description (the unlinked bucket) */
+    unlinked?: boolean;
     children: PlaceNode[];
     ticks: LocalTickEntry[];
     total: number;
@@ -322,7 +348,15 @@
       const bucketName = "Not in the map data";
       let bucket = nodes.get(bucketName);
       if (!bucket) {
-        bucket = { name: bucketName, children: [], ticks: [], total: 0 };
+        bucket = {
+          name: bucketName,
+          description:
+            "Ticks whose route is missing from your downloaded map data. This can only happen when your local data is not up to date — the route was added to OpenStreetMap after your dataset was built — or when the route is not on OpenStreetMap yet.",
+          unlinked: true,
+          children: [],
+          ticks: [],
+          total: 0,
+        };
         nodes.set(bucketName, bucket);
         root.children.push(bucket);
       }
@@ -421,21 +455,24 @@
     }
   }
 
-  async function onLink(tick: LocalTickEntry, slug: string) {
-    const candidate = rematch[tick.localId!]?.candidates.find((c) => c.slug === slug);
-    if (!candidate) return;
-    busy = true;
+  /** Links a subject-less tick to a route found in the map data: the merge the import could not do */
+  async function link(tick: LocalTickEntry, candidate: { name: string; feature: OsmFeature }) {
     error = undefined;
     try {
-      await atproto.linkTick(
-        tick,
-        { type: candidate.feature.type, id: candidate.feature.id },
-        candidate.feature.tags?.name,
-      );
+      await atproto.linkTick(tick, { type: candidate.feature.type, id: candidate.feature.id }, candidate.name);
       const { [tick.localId!]: _removed, ...rest } = rematch;
       rematch = rest;
     } catch (err) {
       error = err instanceof Error ? err.message : "Could not link the tick.";
+    }
+  }
+
+  async function onLink(tick: LocalTickEntry, slug: string) {
+    const candidate = rematch[tick.localId!]?.candidates.find((c) => c.slug === slug);
+    if (!candidate) return;
+    busy = true;
+    try {
+      await link(tick, candidate);
     } finally {
       busy = false;
     }
@@ -455,6 +492,36 @@
       .filter((tick): tick is LocalTickEntry => tick !== undefined),
   );
   let reviewing = $state(false);
+
+  let updatingData = $state(false);
+  /** Outcome of the "Update data" action of the unlinked bucket, shown next to it */
+  let dataNote = $state<string>();
+
+  /**
+   * Re-downloads the dataset from the unlinked bucket: the refreshed data places the ticks that
+   * were missing from the local snapshot and re-runs the matching of subject-less ones.
+   */
+  async function updateLocalData() {
+    updatingData = true;
+    dataNote = undefined;
+    try {
+      const update = await fetchLatestDataUpdate();
+      if (!update) {
+        dataNote = "Could not check for updates: you appear to be offline.";
+        return;
+      }
+      if (update.version === localDb.dataVersion) {
+        dataNote =
+          "Your data is already the latest published one. Routes added to OpenStreetMap after it was built appear with the next data update.";
+        return;
+      }
+      await localDb.refresh(update.version, update.bytes);
+    } catch (err) {
+      dataNote = err instanceof Error ? err.message : "Could not update the data.";
+    } finally {
+      updatingData = false;
+    }
+  }
 </script>
 
 <section class="flex flex-col gap-3 rounded-md border p-3.5" aria-label="Your ticks">
@@ -620,6 +687,10 @@
             </Button>
           </div>
         {/if}
+      {:else if !info?.slug}
+        <p class="text-xs text-muted-foreground">
+          Missing from your downloaded map data: updating your data will place this tick under its crag.
+        </p>
       {/if}
     </li>
   {/snippet}
@@ -642,6 +713,28 @@
           {/if}
           ({node.total})
         </summary>
+        {#if node.description || node.unlinked}
+          <div class="flex flex-col gap-1 ps-1 text-[11px] text-muted-foreground">
+            {#if node.description}
+              <p class="pt-1">{node.description}</p>
+            {/if}
+            {#if node.unlinked}
+              <div class="flex flex-wrap items-center gap-2">
+                <Button size="xs" variant="outline" disabled={updatingData} onclick={updateLocalData}>
+                  <span
+                    class="icon-[lucide--refresh-cw] shrink-0 size-3.5"
+                    class:animate-spin={updatingData}
+                    aria-hidden="true"
+                  ></span>
+                  {updatingData ? "Updating…" : "Update data"}
+                </Button>
+                {#if dataNote}
+                  <span>{dataNote}</span>
+                {/if}
+              </div>
+            {/if}
+          </div>
+        {/if}
         <ul class="ms-2.5 flex flex-col gap-1 border-s ps-1 pt-1">
           {#each node.children as child (child.slug ?? child.name)}
             {@render placeNode(child)}
@@ -656,7 +749,9 @@
 
   {#if visibleTicks.length === 0}
     <p class="text-xs text-muted-foreground">
-      {filter ? "No ticks match this chart filter." : "No ticks yet. Log them on a route page, or import a logbook above."}
+      {filter
+        ? "No ticks match this chart filter."
+        : "No ticks yet. Log them on a route page, or import a logbook above."}
     </p>
   {:else if reviewing && rematchFound.length > 0}
     <ul class="flex flex-col gap-2 text-sm">

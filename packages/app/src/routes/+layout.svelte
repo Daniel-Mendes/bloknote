@@ -2,7 +2,7 @@
   import { navigating, updated } from "$app/state";
   import { resolve } from "$app/paths";
   import { localDb, DATA_STALE_AFTER_DAYS } from "#lib/data/db/local-db.svelte.js";
-  import { apiUrl } from "#lib/data/network/api-url.js";
+  import { fetchLatestDataUpdate } from "#lib/data/network/data-update.js";
   import { pruneWeatherCache } from "#lib/data/network/weather.js";
 
   const downloading = $derived(localDb.status === "downloading");
@@ -62,29 +62,16 @@
   }
 
   async function checkForDataUpdate(): Promise<void> {
-    // Offline: the version check requires the network, and the SW must not serve a cached copy
-    if (!navigator.onLine) return;
     if (localDb.status === "unknown" && localDb.hasMarker) await localDb.init();
     if (!localDb.ready || !localDb.persistent) return;
 
-    try {
-      const response = await fetch(apiUrl("", "data-version.json"), { cache: "no-store" });
-      if (!response.ok) return;
-      const { version, date, bytes } = (await response.json()) as {
-        version: number;
-        date?: string;
-        bytes?: number;
-      };
-      if (!version) return;
-      const published = String(version);
-      if (published === localDb.dataVersion) return;
-      // Already announced this version: reassigning would re-fire the announcement toast on
-      // every check while the dataset is not updated (issue #383)
-      if (dataUpdate?.version === published) return;
-      dataUpdate = { version: published, date, bytes };
-    } catch (error) {
-      console.error("Failed to check for updated climbing data:", error);
-    }
+    const update = await fetchLatestDataUpdate();
+    if (!update) return;
+    if (update.version === localDb.dataVersion) return;
+    // Already announced this version: reassigning would re-fire the announcement toast on
+    // every check while the dataset is not updated (issue #383)
+    if (dataUpdate?.version === update.version) return;
+    dataUpdate = update;
   }
 
   function updateData(): void {
@@ -177,8 +164,7 @@
   $effect(() => {
     if (atproto.sessionExpired) {
       showToast("Your ATProto session has expired", {
-        detail:
-          "Your ticks are still visible below, but syncing them needs you to reconnect your account.",
+        detail: "Your ticks are still visible below, but syncing them needs you to reconnect your account.",
         timeout: 0,
         actions: [
           { label: "Reconnect", onclick: () => (window.location.href = resolve("/settings/account")) },

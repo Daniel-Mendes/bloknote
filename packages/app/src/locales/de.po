@@ -4683,23 +4683,6 @@ msgstr ""
 msgid "Comment {0}"
 msgstr ""
 
-#. 0: tick.name
-#: src/lib/components/tick-osm-dialog.svelte
-msgid "Log in with your OpenStreetMap account to create the route for \"{0}\" as a pending change you can undo and push."
-msgstr ""
-
-#: src/lib/components/tick-osm-dialog.svelte
-msgid "Adding a route to OpenStreetMap requires an OSM account: the change is pushed as a regular OSM edit, credited to your account."
-msgstr ""
-
-#: src/routes/settings/logbook/logbook-calendar.svelte
-msgid "Darker squares mean more ticks."
-msgstr ""
-
-#: src/routes/settings/logbook/tick-length.svelte
-msgid "<0/> m"
-msgstr ""
-
 #. 0: rematchFound.length; 1: rematchFound.length === 1 ? "tick" \\: "ticks"
 #: src/routes/settings/logbook/ticks-list.svelte
 msgid "Possible matches found in the map data for {0} unrecognized {1}."
@@ -4719,4 +4702,49 @@ msgstr ""
 
 #: src/routes/settings/logbook/user-stats-panel.svelte
 msgid "Show the climbs by length"
+msgstr ""
+
+#: src/routes/settings/logbook/tick-length.svelte
+msgid "<0/> m"
+msgstr ""
+
+#: src/routes/settings/logbook/logbook-calendar.svelte
+msgid "Darker squares mean more ticks."
+msgstr ""
+
+#. 0: tick.name
+#: src/lib/components/tick-osm-dialog.svelte
+msgid "Log in with your OpenStreetMap account to create the route for \"{0}\" as a pending change you can undo and push."
+msgstr ""
+
+#: src/lib/components/tick-osm-dialog.svelte
+msgid "Adding a route to OpenStreetMap requires an OSM account: the change is pushed as a regular OSM edit, credited to your account."
+msgstr ""
+
+#: src/routes/settings/logbook/ticks-list.svelte
+msgid "Ticks whose route is missing from your downloaded map data. This can only happen when your local data is not up to date — the route was added to OpenStreetMap after your dataset was built — or when the route is not on OpenStreetMap yet."
+msgstr ""
+
+#: src/routes/settings/logbook/ticks-list.svelte
+msgid "Could not check for updates: you appear to be offline."
+msgstr ""
+
+#: src/routes/settings/logbook/ticks-list.svelte
+msgid "Your data is already the latest published one. Routes added to OpenStreetMap after it was built appear with the next data update."
+msgstr ""
+
+#: src/routes/settings/logbook/ticks-list.svelte
+msgid "Could not update the data."
+msgstr ""
+
+#: src/routes/settings/logbook/ticks-list.svelte
+msgid "Updating…"
+msgstr ""
+
+#: src/routes/settings/logbook/ticks-list.svelte
+msgid "Update data"
+msgstr ""
+
+#: src/routes/settings/logbook/ticks-list.svelte
+msgid "Missing from your downloaded map data: updating your data will place this tick under its crag."
 msgstr ""
