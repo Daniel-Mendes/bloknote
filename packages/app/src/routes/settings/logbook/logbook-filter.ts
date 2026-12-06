@@ -1,7 +1,15 @@
 import type { TickRecord } from "@bloknote/common";
 import type { Grade } from "#lib/types.js";
 
-export type LogbookFilterKind = "grade" | "period" | "weekday" | "ascent" | "style" | "day";
+export type LogbookFilterKind =
+  | "grade"
+  | "period"
+  | "weekday"
+  | "ascent"
+  | "style"
+  | "day"
+  | "range"
+  | "area";
 
 /** Order of the ticks list; "length" is opened by clicking the climbed-distance stat (issue #398) */
 export type LogbookSortMode = "places" | "recent" | "name" | "grade" | "length";
@@ -15,9 +23,19 @@ export interface TickChartMeta {
   grade?: Grade;
   gradeRef?: number;
   style?: string;
+  coordinates?: { lat: number; lon: number };
 }
 
-const kinds = new Set<LogbookFilterKind>(["grade", "period", "weekday", "ascent", "style", "day"]);
+const kinds = new Set<LogbookFilterKind>([
+  "grade",
+  "period",
+  "weekday",
+  "ascent",
+  "style",
+  "day",
+  "range",
+  "area",
+]);
 
 export function gradeKey(grade: Grade): string {
   return `${grade.scale}:${grade.v}`;
@@ -56,7 +74,11 @@ export function matchesLogbookFilter(
   const date = tick.climbedAt?.slice(0, 10);
   switch (filter.kind) {
     case "grade":
-      return !!meta.grade && gradeKey(meta.grade) === filter.value;
+      return (
+        !!meta.grade &&
+        gradeKey(meta.grade) === filter.value &&
+        (!filter.style || (meta.style ?? "unknown") === filter.style)
+      );
     case "period": {
       const period = filter.value.length === 4 ? date?.slice(0, 4) : date?.slice(0, 7);
       return period === filter.value && (!filter.style || (meta.style ?? "unknown") === filter.style);
@@ -69,12 +91,31 @@ export function matchesLogbookFilter(
       return (meta.style ?? "unknown") === filter.value;
     case "day":
       return date === filter.value;
+    case "range": {
+      const [start = "", end = ""] = filter.value.split("/");
+      return date !== undefined && date >= start && date <= end;
+    }
+    case "area": {
+      const coordinates = meta.coordinates;
+      if (!coordinates) return false;
+      const [minLon = 0, minLat = 0, maxLon = 0, maxLat = 0] = filter.value.split(",").map(Number);
+      return (
+        coordinates.lon >= minLon &&
+        coordinates.lon <= maxLon &&
+        coordinates.lat >= minLat &&
+        coordinates.lat <= maxLat
+      );
+    }
   }
 }
 
 export function logbookFilterLabel(filter: LogbookFilter): string {
-  if (filter.kind === "grade") return filter.value.replace(":", " · ");
+  if (filter.kind === "grade") {
+    return filter.style ? `${filter.style}: ${filter.value.replace(":", " · ")}` : filter.value.replace(":", " · ");
+  }
   if (filter.kind === "period") return filter.style ? `${filter.value} · ${filter.style}` : filter.value;
+  if (filter.kind === "range") return filter.value.replace("/", " → ");
+  if (filter.kind === "area") return "Map selection";
   if (filter.kind === "weekday") {
     return ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][
       Number(filter.value)

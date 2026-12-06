@@ -121,6 +121,8 @@ msgid "Opening hours: {0}"
 msgstr "Horário de funcionamento: {0}"
 
 #: src/lib/components/geo-heatmap.svelte
+#: src/lib/components/geo-heatmap.svelte
+#: src/lib/components/geo-heatmap.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
@@ -142,6 +144,7 @@ msgstr "Horário de funcionamento: {0}"
 msgid "FeatureCollection"
 msgstr "FeatureCollection"
 
+#: src/lib/components/geo-heatmap.svelte
 #: src/lib/components/geo-heatmap.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
@@ -3364,6 +3367,7 @@ msgid "Next image"
 msgstr ""
 
 #: src/lib/components/topo/topo-viewer.svelte
+#: src/routes/settings/logbook/logbook-progression-chart.svelte
 msgid "Reset zoom"
 msgstr ""
 
@@ -4021,9 +4025,8 @@ msgstr ""
 msgid "Unique climbed locations"
 msgstr ""
 
-#: src/routes/settings/logbook/user-stats-panel.svelte
-msgid "Climbs by difficulty"
-msgstr ""
+#~ msgid "Climbs by difficulty"
+#~ msgstr ""
 
 #~ msgid "Tick count by grade"
 #~ msgstr ""
@@ -4796,9 +4799,8 @@ msgstr ""
 msgid "Filter {0}: {1} logs"
 msgstr ""
 
-#: src/routes/settings/logbook/logbook-calendar.svelte
-msgid "Darker squares mean more logs."
-msgstr ""
+#~ msgid "Darker squares mean more logs."
+#~ msgstr ""
 
 #. 0: point.grade; 1: style; 2: point.period
 #: src/routes/settings/logbook/logbook-progression-chart.svelte
@@ -4946,4 +4948,33 @@ msgstr ""
 
 #: src/lib/components/tick-button.svelte
 msgid "Log in to keep your logs, bookmarks, and comments in your own ATProto repository."
+msgstr ""
+
+#: src/lib/components/geo-heatmap.svelte
+msgid "Polygon"
+msgstr ""
+
+#: src/routes/settings/logbook/logbook-calendar.svelte
+msgid "One year back"
+msgstr ""
+
+#: src/routes/settings/logbook/logbook-calendar.svelte
+msgid "One year forward"
+msgstr ""
+
+#: src/routes/settings/logbook/logbook-calendar.svelte
+msgid "Darker squares mean more logs. Drag to select a date range."
+msgstr ""
+
+#: src/routes/settings/logbook/logbook-progression-chart.svelte
+msgid "Scroll to zoom, drag to pan, double-click to reset"
+msgstr ""
+
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "Other"
+msgstr ""
+
+#. 0: styleLabel(group.style)
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "{0} difficulty"
 msgstr ""

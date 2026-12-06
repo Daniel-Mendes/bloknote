@@ -121,6 +121,8 @@ msgid "Opening hours: {0}"
 msgstr "Opening hours: {0}"
 
 #: src/lib/components/geo-heatmap.svelte
+#: src/lib/components/geo-heatmap.svelte
+#: src/lib/components/geo-heatmap.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
@@ -142,6 +144,7 @@ msgstr "Opening hours: {0}"
 msgid "FeatureCollection"
 msgstr "FeatureCollection"
 
+#: src/lib/components/geo-heatmap.svelte
 #: src/lib/components/geo-heatmap.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
@@ -3361,6 +3364,7 @@ msgid "Next image"
 msgstr "Next image"
 
 #: src/lib/components/topo/topo-viewer.svelte
+#: src/routes/settings/logbook/logbook-progression-chart.svelte
 msgid "Reset zoom"
 msgstr "Reset zoom"
 
@@ -4016,9 +4020,8 @@ msgstr "Mapped sends"
 msgid "Unique climbed locations"
 msgstr "Unique climbed locations"
 
-#: src/routes/settings/logbook/user-stats-panel.svelte
-msgid "Climbs by difficulty"
-msgstr "Climbs by difficulty"
+#~ msgid "Climbs by difficulty"
+#~ msgstr "Climbs by difficulty"
 
 #~ msgid "Tick count by grade"
 #~ msgstr "Tick count by grade"
@@ -4789,9 +4792,8 @@ msgstr "Stores your personal climbing activity on the AT Protocol—logbook entr
 msgid "Filter {0}: {1} logs"
 msgstr "Filter {0}: {1} logs"
 
-#: src/routes/settings/logbook/logbook-calendar.svelte
-msgid "Darker squares mean more logs."
-msgstr "Darker squares mean more logs."
+#~ msgid "Darker squares mean more logs."
+#~ msgstr "Darker squares mean more logs."
 
 #. 0: point.grade; 1: style; 2: point.period
 #: src/routes/settings/logbook/logbook-progression-chart.svelte
@@ -4940,3 +4942,32 @@ msgstr "Log {0} selected items."
 #: src/lib/components/tick-button.svelte
 msgid "Log in to keep your logs, bookmarks, and comments in your own ATProto repository."
 msgstr "Log in to keep your logs, bookmarks, and comments in your own ATProto repository."
+
+#: src/lib/components/geo-heatmap.svelte
+msgid "Polygon"
+msgstr "Polygon"
+
+#: src/routes/settings/logbook/logbook-calendar.svelte
+msgid "One year back"
+msgstr "One year back"
+
+#: src/routes/settings/logbook/logbook-calendar.svelte
+msgid "One year forward"
+msgstr "One year forward"
+
+#: src/routes/settings/logbook/logbook-calendar.svelte
+msgid "Darker squares mean more logs. Drag to select a date range."
+msgstr "Darker squares mean more logs. Drag to select a date range."
+
+#: src/routes/settings/logbook/logbook-progression-chart.svelte
+msgid "Scroll to zoom, drag to pan, double-click to reset"
+msgstr "Scroll to zoom, drag to pan, double-click to reset"
+
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "Other"
+msgstr "Other"
+
+#. 0: styleLabel(group.style)
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "{0} difficulty"
+msgstr "{0} difficulty"

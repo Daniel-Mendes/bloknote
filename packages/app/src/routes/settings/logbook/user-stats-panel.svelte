@@ -10,6 +10,8 @@
     getGrade,
     getGradeReference,
     getLength,
+    STAT_STYLE_COLORS,
+    STAT_STYLE_LABELS,
   } from "@bloknote/osm-climbing";
   import type { Grade } from "#lib/types.js";
   import type { OsmFeature, Tags } from "osm-api";
@@ -31,6 +33,7 @@
   } from "./logbook-stats.js";
   import {
     logbookFilterLabel,
+    matchesLogbookFilter,
     type LogbookFilter,
   } from "./logbook-filter.js";
   import { displayLogbookGrade } from "./logbook-grade.js";
@@ -135,13 +138,50 @@
       } satisfies LogbookTickDatum;
     }),
   );
-  const grades = $derived(gradeHistogram(tickData));
-  const ascents = $derived(ascentCounts(tickData));
-  const weekdays = $derived(weekdayCounts(tickData));
-  const styles = $derived(styleCounts(tickData));
-  const distance = $derived(distanceStats(tickData));
-  const streak = $derived(longestStreak(tickData));
-  const mappedTicks = $derived(heatPoints(tickData).length);
+  /**
+   * The active filter applies to the whole visualization (issue #406): the charts, the metrics
+   * and the heatmap all show only the filtered logs, not just the list below.
+   */
+  const filteredData = $derived(
+    filter
+      ? tickData.filter((datum) =>
+          matchesLogbookFilter(
+            datum.tick,
+            { grade: datum.grade, style: datum.routeStyle, coordinates: datum.coordinates },
+            filter,
+          ),
+        )
+      : tickData,
+  );
+  const grades = $derived(gradeHistogram(filteredData));
+  const ascents = $derived(ascentCounts(filteredData));
+  const weekdays = $derived(weekdayCounts(filteredData));
+  const styles = $derived(styleCounts(filteredData));
+  const distance = $derived(distanceStats(filteredData));
+  const streak = $derived(longestStreak(filteredData));
+  const mappedTicks = $derived(heatPoints(filteredData).length);
+
+  function styleLabel(style: string): string {
+    if (style === "unknown") return "Other";
+    return STAT_STYLE_LABELS[style as keyof typeof STAT_STYLE_LABELS] ?? style;
+  }
+
+  /** One difficulty histogram per route style, like the sector graphs (issue #406) */
+  const difficultyGroups = $derived.by(() => {
+    const groups = new Map<string, LogbookTickDatum[]>();
+    for (const datum of filteredData) {
+      if (!datum.grade || datum.gradeRef === undefined) continue;
+      const style = datum.routeStyle ?? "unknown";
+      const existing = groups.get(style);
+      if (existing) existing.push(datum);
+      else groups.set(style, [datum]);
+    }
+    // Stable order: known styles in their label order first, unknown last
+    const keys = Object.keys(STAT_STYLE_LABELS).filter((key) => groups.has(key));
+    if (groups.has("unknown")) keys.push("unknown");
+    for (const key of groups.keys()) if (!keys.includes(key)) keys.push(key);
+    return keys.map((key) => ({ style: key, data: groups.get(key)! }));
+  });
 
   function pick(next: LogbookFilter) {
     onfilter(next);
@@ -200,17 +240,22 @@
     </div>
 
     <div class="grid min-w-0 gap-3 lg:grid-cols-2">
-      {#if grades.length > 0}
-        <LogbookChartCard title="Climbs by difficulty">
+      {#each difficultyGroups as group (group.style)}
+        <LogbookChartCard title="{styleLabel(group.style)} difficulty">
           <LogbookBarChart
-            data={grades}
+            data={gradeHistogram(group.data)}
             label="Log count by grade"
-            selected={filter?.kind === "grade" ? filter.value : undefined}
-            onclick={(datum) => pick({ kind: "grade", value: datum.key })}
+            color={() => STAT_STYLE_COLORS[group.style as keyof typeof STAT_STYLE_COLORS] ?? "var(--primary)"}
+            selected={filter?.kind === "grade" && (filter.style ?? "unknown") === group.style
+              ? filter.value
+              : undefined}
+            onclick={(datum) => pick({ kind: "grade", value: datum.key, style: group.style })}
           />
         </LogbookChartCard>
+      {/each}
+      {#if grades.length > 0}
         <LogbookChartCard title="Maximum grade over time">
-          <LogbookProgressionChart data={tickData} {filter} onclick={(point) =>
+          <LogbookProgressionChart data={filteredData} {filter} onclick={(point) =>
             pick({ kind: "period", value: point.period, style: point.style })} />
         </LogbookChartCard>
       {/if}
@@ -236,9 +281,11 @@
       <div class="lg:col-span-2">
         <LogbookChartCard title="Activity">
           <LogbookCalendar
-            data={tickData}
+            data={filteredData}
             selected={filter?.kind === "day" ? filter.value : undefined}
+            selectedRange={filter?.kind === "range" ? filter.value : undefined}
             onclick={(day) => pick({ kind: "day", value: day })}
+            onrange={(start, end) => pick({ kind: "range", value: `${start}/${end}` })}
           />
         </LogbookChartCard>
       </div>
@@ -260,8 +307,15 @@
               <div class="h-72 rounded-md bg-muted/40"></div>
             {:then { default: GeoHeatmap }}
               <GeoHeatmap
-                points={heatPoints(tickData)}
+                points={heatPoints(filteredData)}
+                area={filter?.kind === "area" ? filter.value : undefined}
                 label="Map heatmap of climbing logs"
+                onselect={(bbox) => {
+                  // Shift+drag lasso (issue #406): select the logs inside the rectangle;
+                  // a shift+click clears the selection
+                  if (bbox) pick({ kind: "area", value: `${bbox.minLon},${bbox.minLat},${bbox.maxLon},${bbox.maxLat}` });
+                  else if (filter?.kind === "area") pick(filter);
+                }}
               />
             {/await}
           </LogbookChartCard>
