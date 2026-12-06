@@ -458,7 +458,6 @@ msgstr "Élément sans nom"
 msgid "Leave a comment"
 msgstr "Laisser un commentaire"
 
-#: src/lib/components/shell/osm-changes.svelte
 #: src/lib/components/shell/sidebar/sidebar-bulk-dialogs.svelte
 msgid "Comment (optional)"
 msgstr "Commentaire (facultatif)"
@@ -2156,9 +2155,8 @@ msgstr ""
 msgid "Saving..."
 msgstr ""
 
-#: src/lib/components/shell/osm-changes.svelte
-msgid "Save to OpenStreetMap"
-msgstr ""
+#~ msgid "Save to OpenStreetMap"
+#~ msgstr ""
 
 #: src/lib/components/climbing-styles.svelte
 msgid "Set as multipitch"
@@ -4649,6 +4647,47 @@ msgstr ""
 
 #: src/lib/components/rss-feed-button.svelte
 msgid "RSS feed"
+msgstr ""
+
+#. 0: plural(selected.size, ["# feature modified", "# features modified"])
+#: src/lib/components/shell/osm-changes.svelte
+msgid "{0}, all checked for the next changeset — uncheck what should be pushed later"
+msgstr ""
+
+#: src/lib/components/shell/osm-changes.svelte
+msgid "# continent"
+msgid_plural "# continents"
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+#. 0: plural(continents.size, ["# continent", "# continents"]); 1: [...continents].join(", ")
+#: src/lib/components/shell/osm-changes.svelte
+msgid "<0/> These edits span {0}: {1}"
+msgstr ""
+
+#: src/lib/components/shell/osm-changes.svelte
+msgid "Moderators often flag changesets touching several distant places at once. Uncheck everything but one continent, push, then repeat — each push becomes its own changeset."
+msgstr ""
+
+#. 0: displayName
+#: src/lib/components/shell/osm-changes.svelte
+msgid "Include {0} in the next changeset"
+msgstr ""
+
+#. 0: AUTO_COMMENT_LIMIT
+#: src/lib/components/shell/osm-changes.svelte
+msgid "With more than {0} changes, mappers reviewing the changeset need a short explanation of what you did and why."
+msgstr ""
+
+#. 0: selected.size
+#: src/lib/components/shell/osm-changes.svelte
+msgid "Save {0} to OpenStreetMap"
+msgstr ""
+
+#. 0: selected.size > AUTO_COMMENT_LIMIT ? '(required — explain your changes)' \\: '(optional)'
+#: src/lib/components/shell/osm-changes.svelte
+msgid "Comment {0}"
 msgstr ""
 
 #. 0: tick.name

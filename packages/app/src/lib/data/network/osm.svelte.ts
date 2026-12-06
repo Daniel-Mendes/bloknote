@@ -344,7 +344,7 @@ export class OsmUser {
     this.loggedIn = isLoggedIn();
   }
 
-  #buildOsmChangeset(): {
+  #buildOsmChangeset(only?: Set<string>): {
     changeset: OsmChange;
     mapIdToCreatedFeature: Record<string, OsmFeature>;
     mapIdToModifiedFeature: Record<string, OsmFeature>;
@@ -358,7 +358,12 @@ export class OsmUser {
     const mapIdToCreatedFeature: Record<string, OsmFeature> = {};
     const mapIdToModifiedFeature: Record<string, OsmFeature> = {};
 
-    for (const { initial, final } of this.changes.values()) {
+    for (const [slug, { initial, final }] of this.changes) {
+      // Only the changes picked in the review dialog go into this changeset (issue #400); the
+      // rest stay pending. A created relation picked while its created members are left out
+      // loses those members in this push (stale members are dropped below) — they arrive with
+      // the later push of the member itself.
+      if (only && !only.has(slug)) continue;
       if (final === undefined) {
         if (!initial) {
           console.warn("diffing osmfeatures which are both undefined");
@@ -403,13 +408,13 @@ export class OsmUser {
     };
   }
 
-  async submitChanges(comment: string) {
+  async submitChanges(comment: string, only?: Set<string>) {
     if (!browser || !online.current || this.submitting || !this.loggedIn || this.changes.size === 0) {
       return;
     }
 
     this.submitting = { phase: "creating_changeset", step: 0, total: 1 };
-    const { changeset, mapIdToCreatedFeature, mapIdToModifiedFeature } = this.#buildOsmChangeset();
+    const { changeset, mapIdToCreatedFeature, mapIdToModifiedFeature } = this.#buildOsmChangeset(only);
 
     try {
       console.log("Submitting changeset to OSM", changeset);
@@ -457,7 +462,10 @@ export class OsmUser {
           }
         }
       }
-      this.changes.clear();
+      // Only the submitted changes are dropped: the ones left unchecked stay pending for a
+      // separate changeset (issue #400)
+      if (only) for (const slug of only) this.changes.delete(slug);
+      else this.changes.clear();
       // Created elements have their real OSM ids now: the local database mirror is refreshed
       // (the ticks list resolves against it) and the ticks pointing at the temporary ids are
       // updated on the PDS — they could not reference the elements before the push (issue #154)
