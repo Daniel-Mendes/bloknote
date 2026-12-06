@@ -1,6 +1,5 @@
 <script lang="ts">
   import { SvelteSet } from "svelte/reactivity";
-  import { parseGrade } from "@bloknote/holy-grade";
   import { Button } from "#components/ui/button/index.js";
   import * as Dialog from "#components/ui/dialog/index.js";
   import { Input } from "#components/ui/input/index.js";
@@ -8,13 +7,14 @@
   import { getAppState } from "#lib/data/app-state.js";
   import { dataClient } from "#lib/data/network/data-client.js";
   import { localDb } from "#lib/data/db/local-db.svelte.js";
-  import { getCoordinates, scaleIdToTag } from "@bloknote/osm-climbing";
+  import { getCoordinates } from "@bloknote/osm-climbing";
+  import { tickGradeTags } from "#lib/data/parse/tick-grade.js";
   import { atproto, type LocalTickEntry } from "#lib/data/network/atproto.svelte.js";
   import { getLocalizedName } from "#lib/data/parse/localized-name.js";
   import { setFallbackCoordinates } from "#lib/data/route-location.js";
   import { ensureNodeInTree } from "#lib/data/tree.js";
   import type { DataJSON } from "@bloknote/climbing-data-gen";
-  import type { Key, OsmFeature } from "osm-api";
+  import type { OsmFeature } from "osm-api";
 
   /**
    * "Add to OSM" flow for a logbook tick (issues #154 and #201), rendered over the ticks list, so
@@ -90,19 +90,9 @@
   const createNames = $derived(checkedIndices.map((i) => segments[i]!));
   const trimmedName = $derived(routeName.trim());
   /**
-   * Grade tag(s) imported from the tick: the specific OSM grade tag(s) when the scale is
-   * recognized (including danger ratings like "5.10a R" or "E1 5b"), the generic
-   * `climbing:grade` tag with the raw value otherwise.
+   * Grade tag(s) imported from the tick (see tickGradeTags), empty when the tick states no grade
    */
-  const tickGradeTags = $derived.by(() => {
-    const grade = tick.grade?.trim();
-    if (!grade) return [] as { key: Key; value: string }[];
-    const parsed = parseGrade(grade);
-    const tags = [parsed?.primary, parsed?.danger].flatMap((part) =>
-      part ? [{ key: scaleIdToTag(part.scale) ?? ("climbing:grade" as Key), value: part.grade }] : [],
-    );
-    return tags.length > 0 ? tags : [{ key: "climbing:grade" as Key, value: grade }];
-  });
+  const tickGradeTagsList = $derived(tickGradeTags(tick.grade));
   const mapCoordinates = $derived(
     base && base.data.type !== "geographic" ? getCoordinates(base.data as OsmFeature) : undefined,
   );
@@ -200,7 +190,7 @@
           trimmedName || undefined,
         );
         // The grade from the tick lands on the new route as part of the same undo step
-        for (const { key, value } of tickGradeTags) {
+        for (const { key, value } of tickGradeTagsList) {
           appState.setTag(routeSlug, key, value);
         }
         const routeFeature = routeParent.children?.[routeSlug]?.feature;
@@ -264,8 +254,8 @@
     {#if step === 0}
       <div class="flex flex-col items-start gap-3 py-2 text-sm">
         <p class="text-muted-foreground">
-          Adding a route to OpenStreetMap requires an OSM account: the change is pushed as a regular
-          OSM edit, credited to your account.
+          Adding a route to OpenStreetMap requires an OSM account: the change is pushed as a regular OSM edit, credited
+          to your account.
         </p>
         <Button onclick={() => appState.osmUser.login()}>
           <span aria-hidden="true" class="icon-[lucide--log-in] size-4"></span>
@@ -391,7 +381,7 @@
             {createNames.join(" › ")} will be created under {baseName}.
           {/if}
           The route will be added to {parentName}.
-          {#if tickGradeTags.length > 0}
+          {#if tickGradeTagsList.length > 0}
             The grade {tick.grade} is imported from the tick.
           {/if}
         </p>

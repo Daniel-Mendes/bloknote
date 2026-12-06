@@ -7,6 +7,8 @@
   import { localDb } from "#lib/data/db/local-db.svelte.js";
   import { dataClient } from "#lib/data/network/data-client.js";
   import { fetchLatestDataUpdate } from "#lib/data/network/data-update.js";
+  import { missingTickGradeTags } from "#lib/data/parse/tick-grade.js";
+  import { getAppState } from "#lib/data/app-state.js";
   import { getGrade, getGradeReference, getLength } from "@bloknote/osm-climbing";
   import { getLocalizedName } from "#lib/data/parse/localized-name.js";
   import { getParentSlug } from "#lib/helpers/slug.js";
@@ -14,7 +16,7 @@
   import HolyGrade from "#components/grade/holy-grade.svelte";
   import type { Grade } from "#lib/types.js";
   import { ascentFromStyle, type TickStyle } from "@bloknote/common";
-  import { getFeature, type OsmFeature, type Tags } from "osm-api";
+  import { getFeature, type Key, type OsmFeature, type Tags } from "osm-api";
   import TickOsmDialog from "#lib/components/tick-osm-dialog.svelte";
   import TickLength from "./tick-length.svelte";
   import { matchesLogbookFilter, type LogbookFilter, type LogbookSortMode } from "./logbook-filter.js";
@@ -29,6 +31,8 @@
     onclear: () => void;
     sort?: LogbookSortMode;
   } = $props();
+
+  const appState = getAppState();
 
   const sortModes: { value: LogbookSortMode; label: string }[] = [
     { value: "places", label: "Places" },
@@ -455,16 +459,69 @@
     }
   }
 
+  /**
+   * Route info that merged ticks could contribute to OSM, by local tick id: the grade from the
+   * logbook when the route the tick merged with does not have one. Surfaced in a banner asking
+   * whether to contribute it as a pending OSM change.
+   */
+  let contributions = $state<
+    Record<string, { slug: string; feature: OsmFeature; tags: { key: Key; value: string }[] }>
+  >({});
+  let contributing = $state(false);
+
   /** Links a subject-less tick to a route found in the map data: the merge the import could not do */
-  async function link(tick: LocalTickEntry, candidate: { name: string; feature: OsmFeature }) {
+  async function link(tick: LocalTickEntry, candidate: { slug: string; name: string; feature: OsmFeature }) {
     error = undefined;
     try {
       await atproto.linkTick(tick, { type: candidate.feature.type, id: candidate.feature.id }, candidate.name);
       const { [tick.localId!]: _removed, ...rest } = rematch;
       rematch = rest;
+      // The tick may carry route info the OSM route is missing: ask the user to contribute it
+      const tags = missingTickGradeTags(tick.grade, candidate.feature.tags ?? {});
+      if (tags.length > 0) {
+        contributions = {
+          ...contributions,
+          [tick.localId!]: { slug: candidate.slug, feature: candidate.feature, tags },
+        };
+      }
     } catch (err) {
       error = err instanceof Error ? err.message : "Could not link the tick.";
     }
+  }
+
+  /** The merged ticks whose route is missing the grade the logbook states, for the banner */
+  const contributionList = $derived(
+    Object.entries(contributions)
+      .map(([localId, entry]) => ({ localId, ...entry, tick: atproto.ticks.find((t) => t.localId === localId) }))
+      .filter((entry) => entry.tick !== undefined),
+  );
+
+  /** Records the missing grades of merged routes as pending OSM changes, ready to review and push */
+  async function contributeGrades() {
+    contributing = true;
+    error = undefined;
+    try {
+      for (const { localId, slug, feature, tags } of contributionList) {
+        // Refetch the route to base the pending change on its current state, not on the version
+        // the tick was matched against
+        const before = ((await localDb.getElements([slug]))[slug] as OsmFeature | undefined) ?? feature;
+        const after: OsmFeature = {
+          ...$state.snapshot(before),
+          tags: { ...before.tags, ...Object.fromEntries(tags.map((t) => [t.key, t.value])) },
+        };
+        appState.osmUser.markAsDirty($state.snapshot(before), slug, after);
+        const { [localId]: _removed, ...rest } = contributions;
+        contributions = rest;
+      }
+    } catch (err) {
+      error = err instanceof Error ? err.message : "Could not record the pending changes.";
+    } finally {
+      contributing = false;
+    }
+  }
+
+  function dismissContributions() {
+    contributions = {};
   }
 
   async function onLink(tick: LocalTickEntry, slug: string) {
@@ -564,6 +621,25 @@
         Pick the right route for each tick below — changing the route links the tick to it.
       </span>
       <Button size="xs" variant="outline" onclick={() => (reviewing = false)}>Done</Button>
+    </div>
+  {/if}
+
+  {#if contributionList.length > 0}
+    <div
+      class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-xs"
+    >
+      <span>
+        {contributionList.length} merged {contributionList.length === 1 ? "tick has" : "ticks have"} a grade that
+        {contributionList.length === 1 ? "its" : "their"} OpenStreetMap route is missing. Contribute
+        {contributionList.length === 1 ? "it" : "them"} as pending changes you can review and push?
+      </span>
+      <div class="flex items-center gap-2">
+        <Button size="xs" variant="outline" onclick={dismissContributions}>Dismiss</Button>
+        <Button size="xs" disabled={contributing} onclick={contributeGrades}>
+          <span aria-hidden="true" class="icon-[lucide--upload] shrink-0 size-3.5"></span>
+          {contributing ? "Recording..." : "Contribute"}
+        </Button>
+      </div>
     </div>
   {/if}
 

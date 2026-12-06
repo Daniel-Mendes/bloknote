@@ -43,6 +43,7 @@ msgstr "Update"
 #: src/routes/+layout.svelte
 #: src/routes/+layout.svelte
 #: src/routes/+layout.svelte
+#: src/routes/settings/logbook/ticks-list.svelte
 msgid "Dismiss"
 msgstr "Dismiss"
 
@@ -4748,3 +4749,23 @@ msgstr "Update data"
 #: src/routes/settings/logbook/ticks-list.svelte
 msgid "Missing from your downloaded map data: updating your data will place this tick under its crag."
 msgstr "Missing from your downloaded map data: updating your data will place this tick under its crag."
+
+#: src/routes/settings/logbook/ticks-list.svelte
+msgid "Could not record the pending changes."
+msgstr "Could not record the pending changes."
+
+#: src/routes/settings/logbook/ticks-list.svelte
+msgid "Recording..."
+msgstr "Recording..."
+
+#: src/routes/settings/logbook/ticks-list.svelte
+msgid "Contribute"
+msgstr "Contribute"
+
+#~ msgid "{0} merged {1} a grade that {2} OpenStreetMap route is missing. Contribute {3}?"
+#~ msgstr "{0} merged {1} a grade that {2} OpenStreetMap route is missing. Contribute {3}?"
+
+#. 0: contributionList.length; 1: contributionList.length === 1 ? "tick has" \\: "ticks have"; 2: contributionList.length === 1 ? "its" \\: "their"; 3: contributionList.length === 1 ? "it" \\: "them"
+#: src/routes/settings/logbook/ticks-list.svelte
+msgid "{0} merged {1} a grade that {2} OpenStreetMap route is missing. Contribute {3} as pending changes you can review and push?"
+msgstr "{0} merged {1} a grade that {2} OpenStreetMap route is missing. Contribute {3} as pending changes you can review and push?"
