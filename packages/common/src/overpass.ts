@@ -49,11 +49,31 @@ export function overpassChApiKey(): string {
   }
 }
 
+/** What the overpass.ch free plan can run (issue #285): 10,000 queries/month, 60 s timeout, 256 MiB maxsize */
+const OVERPASS_CH_PLAN = { maxTimeout: 60, maxMaxsize: 256 } as const;
+
+/** The [timeout:…] and [maxsize:…] a query declares. Queries without a declared timeout default to 60 s. */
+function declaredLimits(query: string): { timeout: number; maxsize: number } {
+  return {
+    timeout: Number(query.match(/\[timeout:(\d+)\]/)?.[1] ?? OVERPASS_CH_PLAN.maxTimeout),
+    maxsize: Number(query.match(/\[maxsize:(\d+)\]/)?.[1] ?? 0),
+  };
+}
+
+/** False when the query declares more than the overpass.ch plan allows: the instance would just fail it */
+function overpassChCanRun(query?: string): boolean {
+  if (!query) return true;
+  const { timeout, maxsize } = declaredLimits(query);
+  return timeout <= OVERPASS_CH_PLAN.maxTimeout && maxsize <= OVERPASS_CH_PLAN.maxMaxsize;
+}
+
 /** Overpass endpoints in priority order: overpass.ch (with key), official instance, private.coffee. */
-export function overpassInstances(): OverpassInstance[] {
+export function overpassInstances(query?: string): OverpassInstance[] {
   const apiKey = overpassChApiKey();
   return [
-    ...(apiKey ? [{ name: "overpass.ch", endpoint: `https://api.overpass.ch/v1/${apiKey}/interpreter` }] : []),
+    ...(apiKey && overpassChCanRun(query)
+      ? [{ name: "overpass.ch", endpoint: `https://api.overpass.ch/v1/${apiKey}/interpreter` }]
+      : []),
     { name: "overpass-api.de", endpoint: OFFICIAL_ENDPOINT },
     { name: "private.coffee", endpoint: PRIVATE_COFFEE_ENDPOINT },
   ];
@@ -61,11 +81,11 @@ export function overpassInstances(): OverpassInstance[] {
 
 export async function tryOverpassInstances<T>(
   request: (endpoint: string) => Promise<T>,
-  { onInstanceUsed }: { onInstanceUsed?: (instance: string) => void } = {},
+  { onInstanceUsed, query }: { onInstanceUsed?: (instance: string) => void; query?: string } = {},
 ): Promise<T> {
   const failures: string[] = [];
 
-  for (const { name, endpoint } of overpassInstances()) {
+  for (const { name, endpoint } of overpassInstances(query)) {
     try {
       onInstanceUsed?.(name);
       return await request(endpoint);

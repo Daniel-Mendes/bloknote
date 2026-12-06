@@ -33,7 +33,7 @@ export function postOverpass(
       validateResponse?.(data);
       return body;
     },
-    { onInstanceUsed },
+    { onInstanceUsed, query },
   );
 }
 

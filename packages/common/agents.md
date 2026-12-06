@@ -22,8 +22,9 @@
 
 ### Overpass Types & Query Helpers
 
-- `src/overpass.ts` defines the Overpass endpoint priority used by `tryOverpassInstances(request)`: `overpass.ch` with an API key when available (issue #285), then the official instance, then `overpass.private.coffee` as a last-resort fallback.
-- The API key is read by `overpassChApiKey()`: `VITE_OVERPASS_CH_API_KEY` in the app (baked into the bundle by Vite from `packages/app/.env.local`) or `OVERPASS_CH_API_KEY` in Bun/Node (climbing-data-gen). Without a key, only the official instance and private.coffee are used.
+- `src/overpass.ts` defines the Overpass endpoint priority used by `tryOverpassInstances(request, { query })`: `overpass.ch` with an API key when available (issue #285), then the official instance, then `overpass.private.coffee` as a last-resort fallback.
+- The API key is read by `overpassChApiKey()`: `VITE_OVERPASS_CH_API_KEY` in the app (baked into the bundle by Vite from `packages/app/.env.local`) or `OVERPASS_CH_API_KEY` in Bun/Node (climbing-data-gen loads that same `.env.local` through `src/config.ts`). Without a key, only the official instance and private.coffee are used.
+- When a `query` is passed, overpass.ch is skipped for queries declaring more than its free plan allows (`[timeout:>60]` or `[maxsize:>256]`): the instance accepts them but kills them at the cap.
 - Failures are reported by instance name only, so the API key never leaks into error messages.
 
 ### AT Protocol Models & Helpers

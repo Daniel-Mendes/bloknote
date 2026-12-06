@@ -850,7 +850,7 @@
     <textarea
       class="{inputClass} h-28 font-mono text-xs"
       bind:value={queryDraft}
-      placeholder={'[out:json][timeout:90];\nrelation["boundary"="administrative"]["ISO3166-2"="CA-QC"];\nout geom;'}
+      placeholder={'[out:json][timeout:60];\nrelation["boundary"="administrative"]["ISO3166-2"="CA-QC"];\nout geom;'}
     ></textarea>
     <div class="flex flex-wrap items-center gap-1.5 text-xs">
       <input

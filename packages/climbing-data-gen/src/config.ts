@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from "fs";
 import { join } from "path";
 
 let dirname = import.meta.dirname;
@@ -16,3 +17,16 @@ export const CLIMBING_DATA_FILE = join(dirname, "climbing.json");
 export const CLIFFS_DATA_FILE = join(dirname, "cliffs.json");
 /** Persisted previous versions of recently edited elements, so RSS change summaries only fetch new edits (issue #228) */
 export const RSS_PREVIOUS_VERSIONS_CACHE = join(dirname, "rss-previous-versions.json");
+
+// Load packages/app/.env.local so that the overpass.ch API key is configured in a single place
+// (issue #285): Vite reads it for the app bundle, and this makes it visible to the data pipeline
+// too. Real environment variables take precedence over the file.
+const appEnvFile = join(dirname, "../../app/.env.local");
+if (existsSync(appEnvFile)) {
+  for (const line of readFileSync(appEnvFile, "utf8").split("\n")) {
+    const [, key, value] = line.match(/^([A-Z0-9_]+)=(.*)$/) ?? [];
+    if (key && process.env[key] === undefined) {
+      process.env[key] = value!.trim().replace(/^["']|["']$/g, "");
+    }
+  }
+}
