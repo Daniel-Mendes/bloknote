@@ -16,16 +16,25 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  * POSTs the query with `https` rather than `fetch`: `fetch` gives up when the response headers
  * take more than 5 minutes, and Overpass sends them only when the query is done.
  */
-export function postOverpass(query: string, validateResponse?: (data: any) => void): Promise<string> {
-  return tryOverpassInstances(async (endpoint) => {
-    const body = await postOverpassToEndpoint(query, endpoint);
-    const data = JSON.parse(body);
-    if (!Array.isArray(data.elements) || data.remark?.toLowerCase().includes("error")) {
-      throw new Error(data.remark || "Overpass returned an invalid response");
-    }
-    validateResponse?.(data);
-    return body;
-  });
+export function postOverpass(
+  query: string,
+  { validateResponse, onInstanceUsed }: {
+    validateResponse?: (data: any) => void;
+    onInstanceUsed?: (instance: string) => void;
+  } = {},
+): Promise<string> {
+  return tryOverpassInstances(
+    async (endpoint) => {
+      const body = await postOverpassToEndpoint(query, endpoint);
+      const data = JSON.parse(body);
+      if (!Array.isArray(data.elements) || data.remark?.toLowerCase().includes("error")) {
+        throw new Error(data.remark || "Overpass returned an invalid response");
+      }
+      validateResponse?.(data);
+      return body;
+    },
+    { onInstanceUsed },
+  );
 }
 
 function postOverpassToEndpoint(query: string, endpoint: string): Promise<string> {
@@ -62,14 +71,23 @@ function postOverpassToEndpoint(query: string, endpoint: string): Promise<string
  */
 export async function postOverpassWithRetries(
   query: string,
-  { subject, onRetry }: { subject: string; onRetry?: (error: string) => void } = { subject: "Overpass data" },
+  {
+    subject,
+    onRetry,
+    onInstanceUsed,
+  }: { subject: string; onRetry?: (error: string) => void; onInstanceUsed?: (instance: string) => void } = {
+    subject: "Overpass data",
+  },
 ): Promise<any> {
   for (let attempt = 0; ; attempt++) {
     try {
-      const response = await postOverpass(query, (result) => {
-        if (result.remark) {
-          throw new Error(`Overpass returned an incomplete result: ${result.remark}`);
-        }
+      const response = await postOverpass(query, {
+        validateResponse: (result) => {
+          if (result.remark) {
+            throw new Error(`Overpass returned an incomplete result: ${result.remark}`);
+          }
+        },
+        onInstanceUsed,
       });
       return JSON.parse(response);
     } catch (e) {
@@ -102,8 +120,11 @@ export async function downloadOverpassData(
     console.warn(`Invalid ${subject} cache at ${outputFilePath}: downloading a fresh copy`);
   }
 
-  console.log(`Downloading worldwide ${subject} in one Overpass query...`);
-  const data = await postOverpassWithRetries(query, { subject, onRetry });
+  const data = await postOverpassWithRetries(query, {
+    subject,
+    onRetry,
+    onInstanceUsed: (instance) => console.log(`Downloading worldwide ${subject} in one Overpass query from ${instance}...`),
+  });
 
   await mkdir(dirname(outputFilePath), { recursive: true });
   const temporaryPath = `${outputFilePath}.tmp`;

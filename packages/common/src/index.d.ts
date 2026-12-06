@@ -140,6 +140,9 @@ declare global {
 
 export declare function overpassChApiKey(): string;
 export declare function overpassInstances(): { name: string; endpoint: string }[];
-export declare function tryOverpassInstances<T>(request: (endpoint: string) => Promise<T>): Promise<T>;
+export declare function tryOverpassInstances<T>(
+  request: (endpoint: string) => Promise<T>,
+  options?: { onInstanceUsed?: (instance: string) => void },
+): Promise<T>;
 
 export {};

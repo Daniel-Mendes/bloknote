@@ -59,11 +59,15 @@ export function overpassInstances(): OverpassInstance[] {
   ];
 }
 
-export async function tryOverpassInstances<T>(request: (endpoint: string) => Promise<T>): Promise<T> {
+export async function tryOverpassInstances<T>(
+  request: (endpoint: string) => Promise<T>,
+  { onInstanceUsed }: { onInstanceUsed?: (instance: string) => void } = {},
+): Promise<T> {
   const failures: string[] = [];
 
   for (const { name, endpoint } of overpassInstances()) {
     try {
+      onInstanceUsed?.(name);
       return await request(endpoint);
     } catch (error) {
       if (error instanceof Error && error.name === "AbortError") throw error;

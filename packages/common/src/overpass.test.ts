@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { overpassChApiKey, overpassInstances } from "./overpass.ts";
+import { overpassChApiKey, overpassInstances, tryOverpassInstances } from "./overpass.ts";
 
 const ENV_KEYS = ["OVERPASS_CH_API_KEY", "VITE_OVERPASS_CH_API_KEY"] as const;
 
@@ -33,5 +33,18 @@ describe("overpass instances", () => {
     for (const instance of overpassInstances()) {
       expect(instance.name).not.toContain("secret-key");
     }
+  });
+
+  test("onInstanceUsed reports each tried instance, in order", async () => {
+    const tried: string[] = [];
+    const result = await tryOverpassInstances(
+      async (endpoint) => {
+        if (!endpoint.includes("private.coffee")) throw new Error("down");
+        return "ok";
+      },
+      { onInstanceUsed: (name) => tried.push(name) },
+    );
+    expect(result).toBe("ok");
+    expect(tried).toEqual(["overpass-api.de", "private.coffee"]);
   });
 });
