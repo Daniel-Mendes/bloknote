@@ -95,7 +95,9 @@
     const version = searchFilter.current.collapseVersion;
     if (version === seenCollapseVersion) return;
     seenCollapseVersion = version;
-    open = false;
+    // Clearing a search collapses everything, except the currently selected item and its
+    // ancestors: they should stay revealed (issue #401).
+    if (!isActivePath && !isCurrentPage) open = false;
   });
 
   const link = $derived.by(() => {
