@@ -90,9 +90,9 @@ export const DIFFICULTY_RANGE: Record<GradeType, DifficultyRange> = {
   ice: { beginner: 5, intermediate: 11, advanced: 20, pro: 29, max: 42 },
   aid: { beginner: 0, intermediate: 2, advanced: 6, pro: 9, max: 13 },
   danger: { beginner: 3, intermediate: 12, advanced: 21, pro: 30, max: 37 },
-  viaFerrata: { beginner: 1, intermediate: 2, advanced: 4, pro: 5, max: 6 },
+  viaFerrata: { beginner: 10, intermediate: 20, advanced: 30, pro: 40, max: 60 },
   // Anchored on the French alpinism scale's grades: F, PD/AD, D, TD/ED — plus headroom above ABO
-  alpinism: { beginner: 10, intermediate: 25, advanced: 40, pro: 55, max: 75 },
+  alpinism: { beginner: 10, intermediate: 26, advanced: 40, pro: 56, max: 75 },
 };
 
 function checkDangerToken(token: string): { grade: string; scale: DangerScaleId } | undefined {

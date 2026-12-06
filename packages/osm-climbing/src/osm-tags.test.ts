@@ -105,8 +105,8 @@ describe("climbing grades", () => {
     // The raw value is kept, like the plain numeric forms, but it now resolves to a Hüsler rank
     expect(getGrade({ via_ferrata_scale: "3+" })).toMatchObject({ v: { scale: "Huesler", v: "3+" } });
     expect(getGrade({ via_ferrata_scale: "2-" })).toMatchObject({ v: { scale: "Huesler", v: "2-" } });
-    expect(getGradeReference({ via_ferrata_scale: "3+" })).toBe(35);
-    expect(getGradeReference({ via_ferrata_scale: "2-" })).toBe(15);
+    expect(getGradeReference({ via_ferrata_scale: "3+" })).toBe(34);
+    expect(getGradeReference({ via_ferrata_scale: "2-" })).toBe(18);
   });
 });
 

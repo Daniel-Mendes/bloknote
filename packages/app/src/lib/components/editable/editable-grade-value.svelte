@@ -34,6 +34,15 @@
   const relatedScales = $derived(getRelatedGradeScales(tags, grade?.v.scale));
   const regionDefaults = $derived(getDefaultGradingScales(featureSlug));
 
+  /**
+   * Via ferrata grades are always edited on the Hüsler scale so they save as the bare numbers
+   * OSM's via_ferrata_scale prescribes — sac_scale never appears in the picker (issue #397).
+   * The user's preferred via ferrata scale only drives the display, through HolyGrade.
+   */
+  const pickerScales = $derived(
+    relatedScales.filter((s) => s.gradeType !== "viaFerrata" || s.id === "Huesler"),
+  );
+
   const defaultScaleId = $derived.by((): ScaleId => {
     const first = relatedScales[0];
     if (first?.gradeType === "boulder") {
@@ -42,14 +51,21 @@
     if (first?.gradeType === "route") {
       return (gradingScales.preferred("route") as ScaleId) ?? regionDefaults.route;
     }
+    if (first?.gradeType === "viaFerrata") return "Huesler";
     return first?.id ?? regionDefaults.route;
   });
 
   const activeScaleId = $derived(
-    grade && grade.v.scale !== "unknown" ? grade.v.scale : (draftScaleId ?? defaultScaleId),
+    grade && grade.v.scale !== "unknown" && grade.v.scale !== "SAC"
+      ? grade.v.scale
+      : (draftScaleId ?? defaultScaleId),
   );
   const activeScale = $derived(getScale(activeScaleId) ?? relatedScales[0]!);
-  const gradeTagKey = $derived(grade?.source || scaleIdToTag(activeScale.id) || "climbing:grade:yds_class");
+  const gradeTagKey = $derived(
+    grade?.source && grade.v.scale !== "SAC"
+      ? grade.source
+      : scaleIdToTag(activeScale.id) || "climbing:grade:yds_class",
+  );
   const currentGradeValue = $derived(grade ? (tags[gradeTagKey] ?? grade.v.v) : undefined);
 
   function selectGrade(value: string) {
@@ -172,7 +188,7 @@
             role="listbox"
             aria-label="Grading systems"
           >
-            {#each relatedScales as s (s.id)}
+            {#each pickerScales as s (s.id)}
               <Button
                 variant={s.id === activeScale.id ? "secondary" : "ghost"}
                 size="xs"

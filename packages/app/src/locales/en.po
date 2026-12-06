@@ -2797,6 +2797,9 @@ msgstr "Bailed"
 #~ msgid "'Amran Governorate"
 #~ msgstr "'Amran Governorate"
 
+#: src/lib/components/editable/editable-grade-value.svelte
+#: src/lib/components/editable/editable-grade-value.svelte
+#: src/lib/components/grade/holy-grade.svelte
 #: src/routes/explore/+page.svelte
 #: src/routes/grade-comparison/GradeComparisonChart.svelte
 msgid "Huesler"
@@ -4655,10 +4658,6 @@ msgstr "Adding a route to OpenStreetMap requires an OSM account: the change is p
 msgid "Darker squares mean more ticks."
 msgstr "Darker squares mean more ticks."
 
-#: src/routes/settings/logbook/user-stats-panel.svelte
-msgid "Show the climbs by length"
-msgstr "Show the climbs by length"
-
 #: src/routes/settings/logbook/tick-length.svelte
 msgid "<0/> m"
 msgstr "<0/> m"
@@ -4679,3 +4678,7 @@ msgstr "Pick the right route for each tick below — changing the route links th
 #: src/routes/settings/logbook/ticks-list.svelte
 msgid "Done"
 msgstr "Done"
+
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "Show the climbs by length"
+msgstr "Show the climbs by length"

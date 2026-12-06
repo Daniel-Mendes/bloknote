@@ -283,6 +283,22 @@ export function getFeatureDiagnostics(
     });
   }
 
+  // OSM's via_ferrata_scale holds the bare numeric grade: common variants like "K3", "2-3" or
+  // "K3+/K4" are accepted and displayed, but a fix offers the canonical form (issue #397)
+  if (nonEmpty(tags.via_ferrata_scale)) {
+    const normalized = getScale("Huesler")?.normalize(tags.via_ferrata_scale);
+    if (normalized && normalized !== tags.via_ferrata_scale) {
+      diagnostics.push({
+        id: "nonstandard:via_ferrata_scale",
+        severity: "warning",
+        title: 'Non-standard "via_ferrata_scale" value',
+        description: `"${tags.via_ferrata_scale}" is understood, but OSM's via_ferrata_scale should hold the bare numeric grade ("${normalized}").`,
+        tags: ["via_ferrata_scale"],
+        fixes: [{ label: `Normalize to ${normalized}`, patch: { set: { via_ferrata_scale: normalized } } }],
+      });
+    }
+  }
+
   const project = isProjectRoute(tags);
   if (!routePartOfParent && featureType === "route" && project && presentGradeKeys.length > 0) {
     diagnostics.push({

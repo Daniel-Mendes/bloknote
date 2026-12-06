@@ -2797,6 +2797,9 @@ msgstr ""
 #~ msgid "'Amran Governorate"
 #~ msgstr ""
 
+#: src/lib/components/editable/editable-grade-value.svelte
+#: src/lib/components/editable/editable-grade-value.svelte
+#: src/lib/components/grade/holy-grade.svelte
 #: src/routes/explore/+page.svelte
 #: src/routes/grade-comparison/GradeComparisonChart.svelte
 msgid "Huesler"
@@ -4655,10 +4658,6 @@ msgstr ""
 msgid "Darker squares mean more ticks."
 msgstr ""
 
-#: src/routes/settings/logbook/user-stats-panel.svelte
-msgid "Show the climbs by length"
-msgstr ""
-
 #: src/routes/settings/logbook/tick-length.svelte
 msgid "<0/> m"
 msgstr ""
@@ -4678,4 +4677,8 @@ msgstr ""
 
 #: src/routes/settings/logbook/ticks-list.svelte
 msgid "Done"
+msgstr ""
+
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "Show the climbs by length"
 msgstr ""

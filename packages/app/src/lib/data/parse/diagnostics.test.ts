@@ -282,6 +282,21 @@ describe("getFeatureDiagnostics", () => {
       route({ highway: "via_ferrata", name: "Ferrata", via_ferrata_scale: "3+" }),
     );
     expect(diags.some((d) => d.id.startsWith("invalid:"))).toBe(false);
+    expect(diags.some((d) => d.id === "nonstandard:via_ferrata_scale")).toBe(false);
+  });
+
+  it("offers a fix for non-canonical via_ferrata_scale spellings (issue #397)", () => {
+    for (const [value, expected] of [
+      ["K3", "3"],
+      ["2-3", "2+/3"],
+      ["K3+/K4", "3+/4"],
+    ] as const) {
+      const diags = getFeatureDiagnostics(
+        route({ highway: "via_ferrata", name: "Ferrata", via_ferrata_scale: value }),
+      );
+      const diag = diags.find((d) => d.id === "nonstandard:via_ferrata_scale");
+      expect(diag?.fixes?.[0]?.patch.set).toEqual({ via_ferrata_scale: expected });
+    }
   });
 
   it("still flags missing sport=climbing on regular routes", () => {

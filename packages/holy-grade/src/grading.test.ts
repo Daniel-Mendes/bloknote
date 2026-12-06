@@ -223,39 +223,73 @@ describe("French <-> UK Technical", () => {
 
 describe("Via ferrata: Hüsler <-> Schall", () => {
   it.each([
-    ["K1", "F"],
-    ["K1/K2", "F/PD"],
-    ["K2", "PD"],
-    ["K2/K3", "PD/AD"],
-    ["K3", "AD"],
-    ["K3/K4", "AD/D"],
-    ["K4", "D"],
-    ["K4/K5", "D/TD"],
-    ["K5", "TD"],
-    ["K5/K6", "TD/ED"],
-    ["K6", "ED"],
+    ["1", "F"],
+    ["1+/2", "F/PD"],
+    ["2", "PD"],
+    ["2+/3", "PD/AD"],
+    ["3", "AD"],
+    ["3+/4", "AD/D"],
+    ["4", "D"],
+    ["4+/5", "D/TD"],
+    ["5", "TD"],
+    ["5+/6", "TD/ED"],
+    ["6", "ED"],
   ])("Hüsler %s <-> Schall %s", (huslerGrade, schallGrade) => {
     expect(convertGrade(huslerGrade, husler, schall)).toBe(schallGrade);
     expect(convertGrade(schallGrade, schall, husler)).toBe(huslerGrade);
   });
 
-  it("accepts OSM's numeric via_ferrata_scale form", () => {
-    expect(husler.normalize("3")).toBe("K3");
+  it("accepts OSM's numeric via_ferrata_scale form, kept as the canonical bare number (issue #397)", () => {
+    expect(husler.normalize("3")).toBe("3");
+    expect(husler.normalize("K3")).toBe("3");
     expect(convertGrade("3", husler, schall)).toBe("AD");
     expect(convertGrade("via_ferrata_scale=6".split("=")[1]!, husler, schall)).toBe("ED");
   });
 
-  it("accepts OSM's +/- via_ferrata_scale suffixes for the top or bottom of a grade (issue #395)", () => {
-    // The top of a grade sits at the transition to the next one, the bottom at the previous one
-    expect(husler.normalize("3+")).toBe("K3/K4");
-    expect(husler.normalize("3-")).toBe("K2/K3");
-    expect(husler.normalize("5+")).toBe("K5/K6");
-    expect(husler.normalize("2-")).toBe("K1/K2");
-    // The extremes clamp to the pure grades
-    expect(husler.normalize("1-")).toBe("K1");
-    expect(husler.normalize("6+")).toBe("K6");
+  it("covers the full ladder of +/- grades and transitions (issue #397)", () => {
+    // K0- < K0 < K0+ < K0+/K1 < K1- < K1 < K1+ < K1+/K2 < ... < K6
+    expect([...husler.gradeMapping.keys()]).toEqual([
+      "0-",
+      "0",
+      "0+",
+      "0+/1",
+      "1-",
+      "1",
+      "1+",
+      "1+/2",
+      "2-",
+      "2",
+      "2+",
+      "2+/3",
+      "3-",
+      "3",
+      "3+",
+      "3+/4",
+      "4-",
+      "4",
+      "4+",
+      "4+/5",
+      "5-",
+      "5",
+      "5+",
+      "5+/6",
+      "6-",
+      "6",
+    ]);
     expect(convertGrade("3+", husler, schall)).toBe("AD/D");
     expect(convertGrade("3-", husler, schall)).toBe("PD/AD");
+    expect(convertGrade("2+/3", husler, sac)).toBe("T3");
+  });
+
+  it("accepts the common alternate spellings and normalizes them to the OSM form (issue #397)", () => {
+    // "KX" instead of the bare number, "2-3" instead of "2/3", "K3+/K4" instead of "3+/4"
+    expect(husler.normalize("K2")).toBe("2");
+    expect(husler.normalize("2-3")).toBe("2+/3");
+    expect(husler.normalize("K3+/K4")).toBe("3+/4");
+    expect(husler.normalize("K1/K2")).toBe("1+/2");
+    // The extremes clamp to the pure grades
+    expect(husler.normalize("1-")).toBe("1-");
+    expect(husler.normalize("6+")).toBe("6");
   });
 
   it("accepts the full French names in the Schall scale", () => {
@@ -266,24 +300,24 @@ describe("Via ferrata: Hüsler <-> Schall", () => {
   it("supports the SAC hiking scale from OSM", () => {
     expect(sac.normalize("mountain_hiking")).toBe("T2");
     expect(sac.normalize("difficult_alpine_hiking")).toBe("T6");
-    expect(convertGrade("T3", sac, husler)).toBe("K3");
+    expect(convertGrade("T3", sac, husler)).toBe("3");
     expect(convertGrade("T5", sac, schall)).toBe("TD");
   });
 });
 
 describe("Alpinism: French alpinism <-> Hüsler", () => {
   it.each([
-    ["F", "K1"],
-    ["F/PD", "K1/K2"],
-    ["PD", "K2"],
-    ["PD/AD", "K2/K3"],
-    ["AD", "K3"],
-    ["AD/D", "K3/K4"],
-    ["D", "K4"],
-    ["D/TD", "K4/K5"],
-    ["TD", "K5"],
-    ["TD/ED", "K5/K6"],
-    ["ED", "K6"],
+    ["F", "1"],
+    ["F/PD", "1+/2"],
+    ["PD", "2"],
+    ["PD/AD", "2+/3"],
+    ["AD", "3"],
+    ["AD/D", "3+/4"],
+    ["D", "4"],
+    ["D/TD", "4+/5"],
+    ["TD", "5"],
+    ["TD/ED", "5+/6"],
+    ["ED", "6"],
   ])("French alpinism %s <-> Hüsler %s", (alpinismGrade, huslerGrade) => {
     expect(convertGrade(alpinismGrade, frenchAlpinism, husler)).toBe(huslerGrade);
     expect(convertGrade(huslerGrade, husler, frenchAlpinism)).toBe(alpinismGrade);
