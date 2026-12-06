@@ -335,6 +335,20 @@
       ensure(slug.includes("/") ? slug.slice(0, slug.lastIndexOf("/")) : "").children.push(node);
       return node;
     };
+    // Ticks without a place in the tree, split by why (issue #412): subject-less ticks are not
+    // on OSM at all yet (issue #154), while ticks with a subject exist on OSM but are missing
+    // from the local dataset snapshot (e.g. routes added to the map after it was built). The
+    // tick rows themselves offer the per-log actions (OSM link vs "Add to OSM").
+    const buckets = new Map<string, PlaceNode>();
+    const bucket = (name: string, description: string, unlinked: boolean): PlaceNode => {
+      let node = buckets.get(name);
+      if (!node) {
+        node = { name, description, unlinked, children: [], ticks: [], total: 0 };
+        buckets.set(name, node);
+        root.children.push(node);
+      }
+      return node;
+    };
     for (const tick of visibleTicks) {
       const info = tick.subject ? resolved[`${tick.subject.type}-${tick.subject.id}`] : undefined;
       if (info?.slug) {
@@ -343,26 +357,21 @@
         ensure(getParentSlug(info.slug) ?? "").ticks.push(tick);
         continue;
       }
-      // Ticks without a place in the tree. Both kinds belong to the same bucket: subject-less
-      // ticks are not on OSM at all yet (issue #154), while ticks with a subject exist on OSM
-      // but are missing from the local dataset snapshot (e.g. routes just added to the map).
-      // The tick rows themselves tell the two cases apart (OSM link vs "Add to OSM").
-      const bucketName = "Not in the map data";
-      let bucket = nodes.get(bucketName);
-      if (!bucket) {
-        bucket = {
-          name: bucketName,
-          description:
-            "Logs whose route is missing from your downloaded map data. This can only happen when your local data is not up to date — the route was added to OpenStreetMap after your dataset was built — or when the route is not on OpenStreetMap yet.",
-          unlinked: true,
-          children: [],
-          ticks: [],
-          total: 0,
-        };
-        nodes.set(bucketName, bucket);
-        root.children.push(bucket);
+      if (tick.subject) {
+        bucket(
+          "Missing from local data",
+          "Added to your logbook, but referencing map data that is not in your downloaded dataset yet. The data is fully refreshed every few days — come back then to see it placed in the hierarchy.",
+          // A data update only helps when the downloaded dataset is actually stale, i.e. a route
+          // of the logbook was found upstream but is absent from the local snapshot
+          localDb.upstreamChanged,
+        ).ticks.push(tick);
+      } else {
+        bucket(
+          "Not in OSM yet",
+          "These routes are not on OpenStreetMap yet. You can add them with the \"Add to OSM\" button on each log.",
+          false,
+        ).ticks.push(tick);
       }
-      bucket.ticks.push(tick);
     }
     const order = (node: PlaceNode): number => {
       // The world root always comes first, the unlinked bucket after every place
