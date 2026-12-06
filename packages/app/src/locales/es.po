@@ -2009,8 +2009,10 @@ msgstr ""
 msgid "Bookmarked"
 msgstr ""
 
-#~ msgid "Bookmark"
-#~ msgstr ""
+#: src/lib/components/shell/sidebar/sidebar-bulk-dialogs.svelte
+#: src/lib/components/shell/sidebar/sidebar-bulk-dialogs.svelte
+msgid "Bookmark"
+msgstr ""
 
 #~ msgid "Ticks, comments and bookmarks are currently private: only you can see them. Follow <0>issue #172</0> for shared, live comments across apps."
 #~ msgstr ""
@@ -4775,4 +4777,14 @@ msgstr ""
 #. 0: contributionList.length; 1: contributionList.length === 1 ? "tick has" \\: "ticks have"; 2: contributionList.length === 1 ? "its" \\: "their"; 3: contributionList.length === 1 ? "it" \\: "them"
 #: src/routes/settings/logbook/ticks-list.svelte
 msgid "{0} merged {1} a grade that {2} OpenStreetMap route is missing. Contribute {3} as pending changes you can review and push?"
+msgstr ""
+
+#: src/lib/components/shell/sidebar/app-sidebar.svelte
+#: src/lib/components/shell/sidebar/app-sidebar.svelte
+msgid "Bookmark..."
+msgstr ""
+
+#. 0: selection.size; 1: selection.size === 1 ? "" \\: "s"
+#: src/lib/components/shell/sidebar/sidebar-bulk-dialogs.svelte
+msgid "Bookmark {0} selected item{1}. Already bookmarked ones are skipped."
 msgstr ""

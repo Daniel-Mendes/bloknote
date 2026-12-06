@@ -495,6 +495,7 @@
               {/if}
               {#if atproto.configured}
                 <ContextMenu.Item onclick={() => (bulkDialog = "add-ticks")}>Add ticks...</ContextMenu.Item>
+                <ContextMenu.Item onclick={() => (bulkDialog = "bookmark")}>Bookmark...</ContextMenu.Item>
               {/if}
               {#if !appState.osmUser.loggedIn && !atproto.configured}
                 <ContextMenu.Item disabled>Log in to edit selected items</ContextMenu.Item>
@@ -546,6 +547,7 @@
               >
               {#if atproto.configured}
                 <DropdownMenu.Item onclick={() => (bulkDialog = "add-ticks")}>Add ticks...</DropdownMenu.Item>
+                <DropdownMenu.Item onclick={() => (bulkDialog = "bookmark")}>Bookmark...</DropdownMenu.Item>
               {/if}
               <DropdownMenu.Separator />
               <DropdownMenu.Item variant="destructive" onclick={() => (bulkDialog = "delete")}>

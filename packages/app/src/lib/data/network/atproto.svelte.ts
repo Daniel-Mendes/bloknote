@@ -1190,6 +1190,16 @@ class AtProtoClient {
     return true;
   }
 
+  /** Bookmarks many features at once: already bookmarked ones are skipped (issue #403) */
+  async addBulkStars(features: OsmFeature[]): Promise<number> {
+    if (!this.session) throw new Error("ATProto is not configured");
+    let added = 0;
+    for (const feature of features) {
+      if (await this.toggleStar(feature)) added++;
+    }
+    return added;
+  }
+
   async addComment(feature: OsmFeature, text: string): Promise<LocalCommentEntry> {
     if (!this.session) throw new Error("ATProto is not configured");
     const trimmed = text.trim();

@@ -33,6 +33,7 @@
     | "change-scale"
     | "change-type"
     | "add-ticks"
+    | "bookmark"
     | "delete"
     | null;
 
@@ -198,6 +199,15 @@
     dialog = null;
   }
 
+  async function confirmBookmark(event: SubmitEvent) {
+    event.preventDefault();
+    const features = selection.slugs
+      .map((s) => appState.tree.getReactiveNode(s)?.feature)
+      .filter((f): f is OsmFeature => !!f && f.type !== "geographic");
+    await atproto.addBulkStars(features);
+    dialog = null;
+  }
+
   function confirmDelete(event: SubmitEvent) {
     event.preventDefault();
     appState.deleteNodes(selection.slugs);
@@ -356,6 +366,17 @@
         </Select>
         <Input bind:value={tickComment} placeholder="Comment (optional)" />
         {@render footer("Add ticks")}
+      </form>
+    {:else if dialog === "bookmark"}
+      <form onsubmit={confirmBookmark} class="flex flex-col gap-4">
+        <Dialog.Header>
+          <Dialog.Title>Bookmark</Dialog.Title>
+          <Dialog.Description>
+            Bookmark {selection.size} selected item{selection.size === 1 ? "" : "s"}. Already bookmarked ones are
+            skipped.
+          </Dialog.Description>
+        </Dialog.Header>
+        {@render footer("Bookmark")}
       </form>
     {:else if dialog === "delete"}
       <form onsubmit={confirmDelete} class="flex flex-col gap-4">
