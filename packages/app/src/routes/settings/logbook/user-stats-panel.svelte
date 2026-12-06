@@ -176,8 +176,9 @@
       if (existing) existing.push(datum);
       else groups.set(style, [datum]);
     }
-    // Stable order: known styles in their label order first, unknown last
-    const keys = Object.keys(STAT_STYLE_LABELS).filter((key) => groups.has(key));
+    // Stable order: known styles in their label order first, unknown last (the "unknown" key of
+    // STAT_STYLE_LABELS is skipped here so it is not pushed twice — issue #408 followup)
+    const keys = Object.keys(STAT_STYLE_LABELS).filter((key) => key !== "unknown" && groups.has(key));
     if (groups.has("unknown")) keys.push("unknown");
     for (const key of groups.keys()) if (!keys.includes(key)) keys.push(key);
     return keys.map((key) => ({ style: key, data: groups.get(key)! }));
