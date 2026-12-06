@@ -161,7 +161,7 @@
       <div>
         <h2 class="font-medium">Your climbing stats</h2>
         <p class="mt-1 text-sm text-muted-foreground">
-          {stats.totalTicks} ticks ({stats.totalSends} sends, {stats.totalAttempts} attempts) · {routeCount} routes ·
+          {stats.totalTicks} logs ({stats.totalSends} sends, {stats.totalAttempts} attempts) · {routeCount} routes ·
           {sessionCount} sessions · {atproto.stars.length} bookmarked · {atproto.comments.length} comments ·
           {atproto.ratings.length} ratings
         </p>
@@ -204,7 +204,7 @@
         <LogbookChartCard title="Climbs by difficulty">
           <LogbookBarChart
             data={grades}
-            label="Tick count by grade"
+            label="Log count by grade"
             selected={filter?.kind === "grade" ? filter.value : undefined}
             onclick={(datum) => pick({ kind: "grade", value: datum.key })}
           />
@@ -218,15 +218,15 @@
       <LogbookChartCard title="Sends by weekday">
         <LogbookBarChart
           data={weekdays}
-          label="Ticks by weekday"
+          label="Logs by weekday"
           selected={filter?.kind === "weekday" ? filter.value : undefined}
           onclick={(datum) => pick({ kind: "weekday", value: datum.key })}
         />
       </LogbookChartCard>
-      <LogbookChartCard title="Tick types">
+      <LogbookChartCard title="Log types">
         <LogbookBarChart
           data={ascents}
-          label="Ticks by ascent style"
+          label="Logs by ascent style"
           selected={filter?.kind === "ascent" ? filter.value : undefined}
           color={(datum) => ascentColor(datum.key)}
           onclick={(datum) => pick({ kind: "ascent", value: datum.key })}
@@ -261,7 +261,7 @@
             {:then { default: GeoHeatmap }}
               <GeoHeatmap
                 points={heatPoints(tickData)}
-                label="Map heatmap of climbing ticks"
+                label="Map heatmap of climbing logs"
               />
             {/await}
           </LogbookChartCard>

@@ -349,8 +349,8 @@
     {:else if dialog === "add-ticks"}
       <form onsubmit={confirmAddTicks} class="flex flex-col gap-4">
         <Dialog.Header>
-          <Dialog.Title>Add ticks</Dialog.Title>
-          <Dialog.Description>Log a tick for {selection.size} selected items.</Dialog.Description>
+          <Dialog.Title>Add logs</Dialog.Title>
+          <Dialog.Description>Log {selection.size} selected items.</Dialog.Description>
         </Dialog.Header>
         <Select aria-label="Ascent style" bind:value={tickStyle}>
           <optgroup label="Send">
@@ -365,7 +365,7 @@
           </optgroup>
         </Select>
         <Input bind:value={tickComment} placeholder="Comment (optional)" />
-        {@render footer("Add ticks")}
+        {@render footer("Add logs")}
       </form>
     {:else if dialog === "bookmark"}
       <form onsubmit={confirmBookmark} class="flex flex-col gap-4">

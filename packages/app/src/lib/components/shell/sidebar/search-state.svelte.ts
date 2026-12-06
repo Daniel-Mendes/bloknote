@@ -145,7 +145,7 @@ class SearchState {
     for (const premade of this.premades) {
       const label =
         premade === "ticked"
-          ? "Ticked by me"
+          ? "Logged by me"
           : premade === "bookmarked"
             ? "Bookmarked by me"
             : premade === "commented"

@@ -128,8 +128,8 @@
             {#if ticked(slug, child.feature)}
               <span
                 class="icon-[lucide--check] size-4 text-emerald-600"
-                title="You have ticked routes in this area"
-                aria-label="You have ticked routes in this area"
+                title="You have logged routes in this area"
+                aria-label="You have logged routes in this area"
               ></span>
             {/if}
           </Table.Cell>

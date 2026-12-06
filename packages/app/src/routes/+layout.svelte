@@ -164,7 +164,7 @@
   $effect(() => {
     if (atproto.sessionExpired) {
       showToast("Your ATProto session has expired", {
-        detail: "Your ticks are still visible below, but syncing them needs you to reconnect your account.",
+        detail: "Your logs are still visible below, but syncing them needs you to reconnect your account.",
         timeout: 0,
         actions: [
           { label: "Reconnect", onclick: () => (window.location.href = resolve("/settings/account")) },

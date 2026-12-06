@@ -79,7 +79,7 @@
                   class="cursor-pointer stroke-background stroke-2"
                   role="button"
                   tabindex="0"
-                  aria-label="Filter {point.grade} {style} ticks in {point.period}"
+                  aria-label="Filter {point.grade} {style} logs in {point.period}"
                   aria-pressed={selected}
                   onclick={() => onclick(point)}
                   onkeydown={(event) => {

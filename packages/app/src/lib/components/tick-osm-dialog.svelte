@@ -199,7 +199,7 @@
         // The subject points at the temporary id until the changeset is pushed (see remapTickSubjects)
         void atproto
           .linkTick(tick, { type: routeFeature.type, id: routeFeature.id }, trimmedName || tick.name)
-          .catch((err) => console.error("Could not link the tick to the new route", err));
+          .catch((err) => console.error("Could not link the log to the new route", err));
 
         // Stay on the ticks page: the tick row shows its route right away (resolved from memory),
         // and the pending changes are kept in the shared app state, ready to be pushed (issue #203)
@@ -382,7 +382,7 @@
           {/if}
           The route will be added to {parentName}.
           {#if tickGradeTagsList.length > 0}
-            The grade {tick.grade} is imported from the tick.
+            The grade {tick.grade} is imported from the log.
           {/if}
         </p>
 

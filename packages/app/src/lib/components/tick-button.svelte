@@ -77,7 +77,7 @@
     try {
       await atproto.addQuickTick(feature);
     } catch (e) {
-      error = e instanceof Error ? e.message : "Could not log tick";
+      error = e instanceof Error ? e.message : "Could not save the log";
     } finally {
       busy = false;
     }
@@ -91,7 +91,7 @@
       const entry = await atproto.addQuickTick(feature);
       expand(entry);
     } catch (e) {
-      error = e instanceof Error ? e.message : "Could not log tick";
+      error = e instanceof Error ? e.message : "Could not save the log";
     } finally {
       busy = false;
     }
@@ -103,7 +103,7 @@
     try {
       await atproto.updateTick(entry, patch);
     } catch (e) {
-      error = e instanceof Error ? e.message : "Could not update tick";
+      error = e instanceof Error ? e.message : "Could not update the log";
     } finally {
       busy = false;
     }
@@ -115,7 +115,7 @@
     try {
       await atproto.deleteTick(entry);
     } catch (e) {
-      error = e instanceof Error ? e.message : "Could not delete tick";
+      error = e instanceof Error ? e.message : "Could not delete the log";
     } finally {
       busy = false;
     }
@@ -128,7 +128,7 @@
       for (const entry of routeTicks) await atproto.deleteTick(entry);
       open = false;
     } catch (e) {
-      error = e instanceof Error ? e.message : "Could not delete tick";
+      error = e instanceof Error ? e.message : "Could not delete the log";
     } finally {
       busy = false;
     }
@@ -147,14 +147,14 @@
         class={cn(className)}
         title={atproto.configured
           ? routeTicks.length > 0
-            ? "Edit your ticks"
-            : "Tick this climb"
-          : "Connect Atmosphere to log ticks"}
+            ? "Edit your logs"
+            : "Log this climb"
+          : "Connect Atmosphere to log climbs"}
         aria-label={atproto.configured
           ? routeTicks.length > 0
-            ? "Edit your ticks"
-            : "Tick this climb"
-          : "Connect Atmosphere to log ticks"}
+            ? "Edit your logs"
+            : "Log this climb"
+          : "Connect Atmosphere to log climbs"}
       >
         <span
           class={cn(
@@ -172,7 +172,7 @@
       <div class="flex flex-col gap-2.5">
         <p class="text-sm font-semibold">Connect Atmosphere</p>
         <p class="text-xs text-muted-foreground">
-          Log in to keep your ticks, bookmarks, and comments in your own ATProto repository.
+          Log in to keep your logs, bookmarks, and comments in your own ATProto repository.
         </p>
         <AtprotoLogin ticking />
       </div>
@@ -180,7 +180,7 @@
       <div class="flex flex-col gap-2.5">
         <!-- No need for a (1) when there is just one tick (issue #253) -->
         <p class="text-sm font-semibold">
-          {routeTicks.length > 1 ? `Your ticks (${routeTicks.length})` : "Your ticks"}
+          {routeTicks.length > 1 ? `Your logs (${routeTicks.length})` : "Your logs"}
         </p>
 
         {#if error}
@@ -253,11 +253,11 @@
               <button
                 type="button"
                 class="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-start hover:bg-muted/50"
-                title="Edit this tick"
+                title="Edit this log"
                 onclick={() => expand(entry)}
               >
                 <span class="rounded bg-muted px-1.5 py-0.5 font-medium capitalize">
-                  {entry.sendStyle ?? entry.attemptStyle ?? entry.outcome ?? "tick"}
+                  {entry.sendStyle ?? entry.attemptStyle ?? entry.outcome ?? "log"}
                 </span>
                 {#if entry.climbedAt}
                   <span class="text-muted-foreground">{new Date(entry.climbedAt).toLocaleDateString()}</span>
@@ -272,8 +272,8 @@
               <button
                 type="button"
                 class="shrink-0 self-center text-muted-foreground hover:text-destructive"
-                title="Delete tick"
-                aria-label="Delete tick"
+                title="Delete log"
+                aria-label="Delete log"
                 disabled={busy}
                 onclick={() => void onDelete(entry)}
               >
@@ -284,15 +284,15 @@
         {/each}
 
         <div class="flex items-center justify-between gap-2 border-t pt-2">
-          <a href={resolve("/settings/logbook")} class="text-xs text-primary hover:underline">See all ticks</a>
+          <a href={resolve("/settings/logbook")} class="text-xs text-primary hover:underline">See all logs</a>
           <div class="flex items-center gap-1.5">
             <Button size="xs" variant="outline" disabled={busy} onclick={onAddTick}>
               <span aria-hidden="true" class="icon-[lucide--plus] shrink-0 size-3.5"></span>
-              Add tick
+              Add log
             </Button>
             <Button size="xs" variant="outline" disabled={busy} onclick={onDeleteTicks}>
               <span aria-hidden="true" class="icon-[lucide--trash-2] shrink-0 size-3.5"></span>
-              Delete {routeTicks.length === 1 ? "tick" : `all ${routeTicks.length} ticks`}
+              Delete {routeTicks.length === 1 ? "log" : `all ${routeTicks.length} logs`}
             </Button>
           </div>
         </div>

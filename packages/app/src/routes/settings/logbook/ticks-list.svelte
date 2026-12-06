@@ -355,7 +355,7 @@
         bucket = {
           name: bucketName,
           description:
-            "Ticks whose route is missing from your downloaded map data. This can only happen when your local data is not up to date — the route was added to OpenStreetMap after your dataset was built — or when the route is not on OpenStreetMap yet.",
+            "Logs whose route is missing from your downloaded map data. This can only happen when your local data is not up to date — the route was added to OpenStreetMap after your dataset was built — or when the route is not on OpenStreetMap yet.",
           unlinked: true,
           children: [],
           ticks: [],
@@ -416,7 +416,7 @@
       delete saveTimers[id];
       atproto
         .pushTick(tick)
-        .catch((err) => (error = err instanceof Error ? err.message : "Could not save the tick."))
+        .catch((err) => (error = err instanceof Error ? err.message : "Could not save the log."))
         .finally(() => {
           saving = { ...saving, [id]: false };
         });
@@ -453,7 +453,7 @@
     try {
       await atproto.deleteTick(tick);
     } catch (err) {
-      error = err instanceof Error ? err.message : "Could not delete the tick.";
+      error = err instanceof Error ? err.message : "Could not delete the log.";
     } finally {
       busy = false;
     }
@@ -485,7 +485,7 @@
         };
       }
     } catch (err) {
-      error = err instanceof Error ? err.message : "Could not link the tick.";
+      error = err instanceof Error ? err.message : "Could not link the log.";
     }
   }
 
@@ -581,10 +581,10 @@
   }
 </script>
 
-<section class="flex flex-col gap-3 rounded-md border p-3.5" aria-label="Your ticks">
+<section class="flex flex-col gap-3 rounded-md border p-3.5" aria-label="Your logs">
   <div class="flex flex-wrap items-center justify-between gap-2">
     <h2 class="text-sm font-semibold">
-      Your ticks ({visibleTicks.length}{filter ? ` of ${sortedTicks.length}` : ""})
+      Your logs ({visibleTicks.length}{filter ? ` of ${sortedTicks.length}` : ""})
     </h2>
     <div class="flex items-center gap-2">
       {#if filter}
@@ -593,7 +593,7 @@
           <span class="icon-[lucide--x] size-3" aria-hidden="true"></span>
         </Button>
       {/if}
-      <Select aria-label="Sort ticks" class="w-auto" bind:value={sort}>
+      <Select aria-label="Sort logs" class="w-auto" bind:value={sort}>
         {#each sortModes as mode (mode.value)}
           <option value={mode.value}>{mode.label}</option>
         {/each}
@@ -611,14 +611,14 @@
     >
       <span>
         Possible matches found in the map data for {rematchFound.length} unrecognized
-        {rematchFound.length === 1 ? "tick" : "ticks"}.
+        {rematchFound.length === 1 ? "log" : "logs"}.
       </span>
       <Button size="xs" variant="outline" onclick={() => (reviewing = true)}>Review</Button>
     </div>
   {:else if reviewing && rematchFound.length > 0}
     <div class="flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-xs">
       <span class="text-muted-foreground">
-        Pick the right route for each tick below — changing the route links the tick to it.
+        Pick the right route for each log below — changing the route links the log to it.
       </span>
       <Button size="xs" variant="outline" onclick={() => (reviewing = false)}>Done</Button>
     </div>
@@ -629,7 +629,7 @@
       class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-xs"
     >
       <span>
-        {contributionList.length} merged {contributionList.length === 1 ? "tick has" : "ticks have"} a grade that
+        {contributionList.length} merged {contributionList.length === 1 ? "log has" : "logs have"} a grade that
         {contributionList.length === 1 ? "its" : "their"} OpenStreetMap route is missing. Contribute
         {contributionList.length === 1 ? "it" : "them"} as pending changes you can review and push?
       </span>
@@ -716,8 +716,8 @@
           <Button
             size="icon-xs"
             variant="ghost"
-            title="Delete tick"
-            aria-label="Delete tick"
+            title="Delete log"
+            aria-label="Delete log"
             disabled={busy}
             onclick={() => onDelete(tick)}
           >
@@ -753,7 +753,7 @@
                 </option>
               {/each}
             </Select>
-            <span class="text-muted-foreground">Changing the route links the tick to it.</span>
+            <span class="text-muted-foreground">Changing the route links the log to it.</span>
           </div>
         {:else}
           <div class="flex flex-wrap items-center gap-2">
@@ -765,7 +765,7 @@
         {/if}
       {:else if !info?.slug}
         <p class="text-xs text-muted-foreground">
-          Missing from your downloaded map data: updating your data will place this tick under its crag.
+          Missing from your downloaded map data: updating your data will place this log under its crag.
         </p>
       {/if}
     </li>
@@ -826,8 +826,8 @@
   {#if visibleTicks.length === 0}
     <p class="text-xs text-muted-foreground">
       {filter
-        ? "No ticks match this chart filter."
-        : "No ticks yet. Log them on a route page, or import a logbook above."}
+        ? "No logs match this chart filter."
+        : "No logs yet. Log them on a route page, or import a logbook above."}
     </p>
   {:else if reviewing && rematchFound.length > 0}
     <ul class="flex flex-col gap-2 text-sm">

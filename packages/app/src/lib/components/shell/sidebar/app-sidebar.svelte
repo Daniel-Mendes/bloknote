@@ -494,7 +494,7 @@
                 </ContextMenu.Item>
               {/if}
               {#if atproto.configured}
-                <ContextMenu.Item onclick={() => (bulkDialog = "add-ticks")}>Add ticks...</ContextMenu.Item>
+                <ContextMenu.Item onclick={() => (bulkDialog = "add-ticks")}>Add logs...</ContextMenu.Item>
                 <ContextMenu.Item onclick={() => (bulkDialog = "bookmark")}>Bookmark...</ContextMenu.Item>
               {/if}
               {#if !appState.osmUser.loggedIn && !atproto.configured}
@@ -546,7 +546,7 @@
               <DropdownMenu.Item onclick={() => (bulkDialog = "change-type")}>Change climbing type...</DropdownMenu.Item
               >
               {#if atproto.configured}
-                <DropdownMenu.Item onclick={() => (bulkDialog = "add-ticks")}>Add ticks...</DropdownMenu.Item>
+                <DropdownMenu.Item onclick={() => (bulkDialog = "add-ticks")}>Add logs...</DropdownMenu.Item>
                 <DropdownMenu.Item onclick={() => (bulkDialog = "bookmark")}>Bookmark...</DropdownMenu.Item>
               {/if}
               <DropdownMenu.Separator />
@@ -557,7 +557,7 @@
           </DropdownMenu.Root>
         </div>
       {:else if atproto.configured}
-        <Button size="sm" class="w-full" onclick={() => (bulkDialog = "add-ticks")}>Add ticks...</Button>
+        <Button size="sm" class="w-full" onclick={() => (bulkDialog = "add-ticks")}>Add logs...</Button>
       {:else}
         <p class="text-xs text-muted-foreground">Log in to OpenStreetMap for bulk actions.</p>
       {/if}

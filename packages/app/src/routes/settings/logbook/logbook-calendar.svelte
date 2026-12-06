@@ -36,7 +36,7 @@
           <g
             role="button"
             tabindex={day.count > 0 ? 0 : -1}
-            aria-label="Filter {day.key}: {day.count} ticks"
+            aria-label="Filter {day.key}: {day.count} logs"
             aria-pressed={selected === day.key}
             onclick={() => day.count > 0 && onclick(day.key)}
             onkeydown={(event) => {
@@ -63,4 +63,4 @@
     </Chart>
   {/if}
 </div>
-<p class="text-[11px] text-muted-foreground">Darker squares mean more ticks.</p>
+<p class="text-[11px] text-muted-foreground">Darker squares mean more logs.</p>

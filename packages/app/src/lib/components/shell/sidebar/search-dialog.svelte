@@ -35,7 +35,7 @@
 
   /** The premade "from your logbook" filters the user can toggle (issue #166) */
   const PREMADE_FILTERS = [
-    { kind: "ticked", label: "Ticked", icon: "icon-[lucide--check-circle-2]" },
+    { kind: "ticked", label: "Logged", icon: "icon-[lucide--check-circle-2]" },
     {
       kind: "bookmarked",
       label: "Bookmarked",
@@ -300,7 +300,7 @@
           </div>
         {:else}
           <p class="text-xs text-muted-foreground">
-            Connect Atmosphere in the settings to search among your ticks, bookmarks, ratings and comments.
+            Connect Atmosphere in the settings to search among your logs, bookmarks, ratings and comments.
           </p>
         {/if}
       </section>

@@ -1313,11 +1313,8 @@ msgstr "<0/> Déplacer vers un nouveau secteur..."
 msgid "<0/> Delete selected..."
 msgstr "<0/> Supprimer la sélection..."
 
-#: src/lib/components/shell/sidebar/app-sidebar.svelte
-#: src/lib/components/shell/sidebar/app-sidebar.svelte
-#: src/lib/components/shell/sidebar/app-sidebar.svelte
-msgid "Add ticks..."
-msgstr "Ajouter des ascensions..."
+#~ msgid "Add ticks..."
+#~ msgstr "Ajouter des ascensions..."
 
 #: src/lib/components/shell/sidebar/app-sidebar.svelte
 msgid "Log in to edit selected items"
@@ -1398,15 +1395,11 @@ msgstr "Type d'escalade"
 msgid "<0/> Replace existing climbing type tags"
 msgstr "<0/> Remplacer les tags de type d'escalade existants"
 
-#: src/lib/components/shell/sidebar/sidebar-bulk-dialogs.svelte
-#: src/lib/components/shell/sidebar/sidebar-bulk-dialogs.svelte
-msgid "Add ticks"
-msgstr "Ajouter des ascensions"
+#~ msgid "Add ticks"
+#~ msgstr "Ajouter des ascensions"
 
-#. 0: selection.size
-#: src/lib/components/shell/sidebar/sidebar-bulk-dialogs.svelte
-msgid "Log a tick for {0} selected items."
-msgstr "Enregistrez une ascension pour les {0} éléments sélectionnés."
+#~ msgid "Log a tick for {0} selected items."
+#~ msgstr "Enregistrez une ascension pour les {0} éléments sélectionnés."
 
 #: src/lib/components/shell/sidebar/sidebar-bulk-dialogs.svelte
 #: src/lib/components/tick-button.svelte
@@ -1621,10 +1614,8 @@ msgstr "Échelles de cotation locales : <0/> (voies) · <1/> (blocs)"
 msgid "Bloknote home"
 msgstr "Accueil de Bloknote"
 
-#: src/lib/components/tick-button.svelte
-#: src/lib/components/tick-button.svelte
-msgid "Could not log tick"
-msgstr "Impossible d'enregistrer l'ascension"
+#~ msgid "Could not log tick"
+#~ msgstr "Impossible d'enregistrer l'ascension"
 
 #: src/lib/components/route-logbook.svelte
 msgid "Could not post comment"
@@ -1657,10 +1648,8 @@ msgstr "Écrivez un commentaire ou des beta sur la voie..."
 msgid "<0/> Post comment"
 msgstr "<0/> Publier le commentaire"
 
-#. 0: routeTicks.length
-#: src/lib/components/tick-button.svelte
-msgid "Your ticks ({0})"
-msgstr "Vos ascensions ({0})"
+#~ msgid "Your ticks ({0})"
+#~ msgstr "Vos ascensions ({0})"
 
 #: src/lib/components/route-logbook.svelte
 msgid "Climber"
@@ -2240,15 +2229,11 @@ msgstr ""
 msgid "Rate {0} star{1}"
 msgstr ""
 
-#: src/routes/settings/account/accounts-tab.svelte
-#: src/routes/settings/logbook/+page.svelte
-msgid "Stores your personal climbing activity on the AT Protocol—logbook ticks and ascents, comments, star ratings, and bookmarked climbs—in your own data repository, separate from OpenStreetMap."
-msgstr ""
+#~ msgid "Stores your personal climbing activity on the AT Protocol—logbook ticks and ascents, comments, star ratings, and bookmarked climbs—in your own data repository, separate from OpenStreetMap."
+#~ msgstr ""
 
-#. 0: stats.totalTicks; 1: stats.totalSends; 2: stats.totalAttempts; 3: routeCount; 4: sessionCount; 5: atproto.stars.length; 6: atproto.comments.length; 7: atproto.ratings.length
-#: src/routes/settings/logbook/user-stats-panel.svelte
-msgid "{0} ticks ({1} sends, {2} attempts) · {3} routes · {4} sessions · {5} bookmarked · {6} comments · {7} ratings"
-msgstr ""
+#~ msgid "{0} ticks ({1} sends, {2} attempts) · {3} routes · {4} sessions · {5} bookmarked · {6} comments · {7} ratings"
+#~ msgstr ""
 
 #: src/lib/components/map-legend.svelte
 msgid "Areas / Crags"
@@ -2284,10 +2269,8 @@ msgstr ""
 #~ msgid "<0/> Navigate..."
 #~ msgstr ""
 
-#: src/lib/components/tick-button.svelte
-#: src/lib/components/tick-button.svelte
-msgid "Could not delete tick"
-msgstr "Impossible de supprimer le tick"
+#~ msgid "Could not delete tick"
+#~ msgstr "Impossible de supprimer le tick"
 
 #: src/lib/components/route-logbook.svelte
 msgid "Could not delete comment"
@@ -2302,12 +2285,8 @@ msgstr "Impossible de supprimer la note"
 msgid "Remove your rating"
 msgstr "Supprimer votre note"
 
-#: src/lib/components/tick-button.svelte
-#: src/lib/components/tick-button.svelte
-#: src/routes/settings/logbook/ticks-list.svelte
-#: src/routes/settings/logbook/ticks-list.svelte
-msgid "Delete tick"
-msgstr "Supprimer le tick"
+#~ msgid "Delete tick"
+#~ msgstr "Supprimer le tick"
 
 #: src/lib/components/route-logbook.svelte
 #: src/lib/components/route-logbook.svelte
@@ -2354,28 +2333,22 @@ msgstr ""
 msgid "Import failed."
 msgstr ""
 
-#: src/routes/settings/logbook/tick-import.svelte
-msgid "Import ticks from other platforms"
-msgstr ""
+#~ msgid "Import ticks from other platforms"
+#~ msgstr ""
 
-#: src/routes/settings/logbook/tick-import.svelte
-msgid "Connect your Atmosphere account in the <0>Account</0> tab to import ticks."
-msgstr ""
+#~ msgid "Connect your Atmosphere account in the <0>Account</0> tab to import ticks."
+#~ msgstr ""
 
-#. 0: progress; 1: counts.matched + counts.unmatched
-#: src/routes/settings/logbook/tick-import.svelte
-msgid "<0/> Importing {0}/{1} ticks..."
-msgstr ""
+#~ msgid "<0/> Importing {0}/{1} ticks..."
+#~ msgstr ""
 
 #. 0: MAX_ROWS
 #: src/routes/settings/logbook/tick-import.svelte
 msgid "(truncated to {0})"
 msgstr ""
 
-#. 0: rows.length - counts.alreadyLogged; 1: rows.length - counts.alreadyLogged === 1 ? "" \\: "s"
-#: src/routes/settings/logbook/tick-import.svelte
-msgid "<0/> Import {0} tick{1}"
-msgstr ""
+#~ msgid "<0/> Import {0} tick{1}"
+#~ msgstr ""
 
 #. 0: row.tick.routeName
 #. 0: labelFor(tick)
@@ -2392,18 +2365,14 @@ msgstr ""
 msgid "Already logged"
 msgstr ""
 
-#. 0: result.imported; 1: result.imported === 1 ? "" \\: "s"; 2: result.alreadyLogged; 3: result.unmatched
-#: src/routes/settings/logbook/tick-import.svelte
-msgid "Imported {0} tick{1} ({2} already logged, {3} without an OSM route)."
-msgstr ""
+#~ msgid "Imported {0} tick{1} ({2} already logged, {3} without an OSM route)."
+#~ msgstr ""
 
 #~ msgid "Export your logbook from <0>MountainProject</0> (profile, \"see all ticks\", export as CSV) or <1>TheCrag</1> (dashboard, actions, logbook CSV), then import it here. Routes are searched inside the crag given by the export; routes that are not on OpenStreetMap yet are imported anyway and can be added to OSM later from your ticks list."
 #~ msgstr ""
 
-#. 0: rows.length; 1: rows.length === 1 ? "" \\: "s"; 2: formatters[format]; 3: counts.matched; 4: counts.alreadyLogged
-#: src/routes/settings/logbook/tick-import.svelte
-msgid "{0} tick{1} from {2} <0/>: {3} matched, {4} already logged."
-msgstr ""
+#~ msgid "{0} tick{1} from {2} <0/>: {3} matched, {4} already logged."
+#~ msgstr ""
 
 #: src/routes/settings/logbook/tick-import.svelte
 msgid "OSM:"
@@ -2439,26 +2408,20 @@ msgstr ""
 msgid "Unnamed route"
 msgstr ""
 
-#: src/routes/settings/logbook/ticks-list.svelte
-msgid "Could not save the tick."
-msgstr ""
+#~ msgid "Could not save the tick."
+#~ msgstr ""
 
-#: src/routes/settings/logbook/ticks-list.svelte
-msgid "Could not delete the tick."
-msgstr ""
+#~ msgid "Could not delete the tick."
+#~ msgstr ""
 
-#: src/routes/settings/logbook/ticks-list.svelte
-msgid "Could not link the tick."
-msgstr ""
+#~ msgid "Could not link the tick."
+#~ msgstr ""
 
-#: src/lib/components/tick-button.svelte
-#: src/routes/settings/logbook/ticks-list.svelte
-msgid "Your ticks"
-msgstr ""
+#~ msgid "Your ticks"
+#~ msgstr ""
 
-#: src/routes/settings/logbook/ticks-list.svelte
-msgid "No ticks yet. Log them on a route page, or import a logbook above."
-msgstr ""
+#~ msgid "No ticks yet. Log them on a route page, or import a logbook above."
+#~ msgstr ""
 
 #: src/routes/settings/logbook/ticks-list.svelte
 msgid "Pending sync"
@@ -2468,9 +2431,8 @@ msgstr ""
 msgid "Found in the OSM data:"
 msgstr ""
 
-#: src/routes/settings/logbook/ticks-list.svelte
-msgid "Changing the route links the tick to it."
-msgstr ""
+#~ msgid "Changing the route links the tick to it."
+#~ msgstr ""
 
 #: src/routes/settings/logbook/ticks-list.svelte
 msgid "<0/> Add to OSM"
@@ -2480,9 +2442,8 @@ msgstr ""
 msgid "Recent"
 msgstr ""
 
-#: src/routes/settings/logbook/ticks-list.svelte
-msgid "Sort ticks"
-msgstr ""
+#~ msgid "Sort ticks"
+#~ msgstr ""
 
 #: src/routes/settings/logbook/ticks-list.svelte
 msgid "Saving…"
@@ -2512,9 +2473,8 @@ msgstr ""
 msgid "Not on OpenStreetMap{0}"
 msgstr ""
 
-#: src/routes/settings/logbook/tick-import.svelte
-msgid "<0/> Import ticks"
-msgstr ""
+#~ msgid "<0/> Import ticks"
+#~ msgstr ""
 
 #: src/routes/settings/logbook/ticks-list.svelte
 msgid "Places"
@@ -2624,19 +2584,16 @@ msgstr ""
 msgid "Open {0} in OSM"
 msgstr ""
 
-#. 0: tick.grade
-#: src/lib/components/tick-osm-dialog.svelte
-msgid "The grade {0} is imported from the tick."
-msgstr ""
+#~ msgid "The grade {0} is imported from the tick."
+#~ msgstr ""
 
 #. 0: parentName
 #: src/lib/components/tick-osm-dialog.svelte
 msgid "<0/> <1/> The route will be added to {0}. <2/>"
 msgstr ""
 
-#: src/lib/components/shell/sidebar/search-dialog.svelte
-msgid "Ticked"
-msgstr ""
+#~ msgid "Ticked"
+#~ msgstr ""
 
 #: src/lib/components/shell/sidebar/search-dialog.svelte
 msgid "Rated"
@@ -2667,9 +2624,8 @@ msgstr ""
 msgid "{0} shrink-0 size-3.5"
 msgstr ""
 
-#: src/lib/components/shell/sidebar/search-dialog.svelte
-msgid "Connect Atmosphere in the settings to search among your ticks, bookmarks, ratings and comments."
-msgstr ""
+#~ msgid "Connect Atmosphere in the settings to search among your ticks, bookmarks, ratings and comments."
+#~ msgstr ""
 
 #: src/lib/components/shell/sidebar/search-dialog.svelte
 msgid "From your logbook"
@@ -3125,10 +3081,8 @@ msgstr ""
 #~ msgid "<0/> and {0} route{1} not found on OSM. You can add them still."
 #~ msgstr ""
 
-#. 0: counts.unmatched; 1: counts.unmatched === 1 ? "" \\: "s"
-#: src/routes/settings/logbook/tick-import.svelte
-msgid "<0/> and {0} route{1} not found on OSM. You can add them still, and link them with OSM later from your ticks list."
-msgstr ""
+#~ msgid "<0/> and {0} route{1} not found on OSM. You can add them still, and link them with OSM later from your ticks list."
+#~ msgstr ""
 
 #: src/routes/+layout.svelte
 msgid "Reconnect your ATProto account"
@@ -3186,19 +3140,14 @@ msgstr ""
 msgid "To-do"
 msgstr ""
 
-#: src/lib/components/tick-button.svelte
-msgid "Could not update tick"
-msgstr ""
+#~ msgid "Could not update tick"
+#~ msgstr ""
 
-#: src/lib/components/tick-button.svelte
-#: src/lib/components/tick-button.svelte
-msgid "Edit your ticks"
-msgstr ""
+#~ msgid "Edit your ticks"
+#~ msgstr ""
 
-#: src/lib/components/tick-button.svelte
-#: src/lib/components/tick-button.svelte
-msgid "Tick this climb"
-msgstr ""
+#~ msgid "Tick this climb"
+#~ msgstr ""
 
 #~ msgid "Connect Atmosphere in the settings to log ticks"
 #~ msgstr ""
@@ -3224,11 +3173,10 @@ msgstr ""
 msgid "Ascent note"
 msgstr ""
 
-#: src/lib/components/tick-button.svelte
-msgid "See all ticks"
-msgstr ""
+#~ msgid "See all ticks"
+#~ msgstr ""
 
-#. 0: routeTicks.length === 1 ? "tick" \\: `all ${routeTicks.length} ticks`
+#. 0: routeTicks.length === 1 ? "log" \\: `all ${routeTicks.length} logs`
 #: src/lib/components/tick-button.svelte
 msgid "<0/> Delete {0}"
 msgstr ""
@@ -3245,26 +3193,21 @@ msgstr ""
 msgid "Unrecognized format: expected a logbook CSV from MountainProject, TheCrag, 8a.nu, Sendage, UKClimbing, or OpenClimbing."
 msgstr ""
 
-#: src/routes/settings/logbook/tick-import.svelte
-msgid "Export your logbook from <0>MountainProject</0> (profile, \"see all ticks\", export as CSV), <1>TheCrag</1> (dashboard, actions, logbook CSV), <2>8a.nu</2> (profile, edit, download CSV at the bottom), <3>Sendage</3>, <4>UKClimbing</4> (logbook, export) or <5>OpenClimbing</5>, then import it here. Routes are searched inside the crag given by the export; routes that are not on OpenStreetMap yet are imported anyway and can be added to OSM later from your ticks list."
-msgstr ""
+#~ msgid "Export your logbook from <0>MountainProject</0> (profile, \"see all ticks\", export as CSV), <1>TheCrag</1> (dashboard, actions, logbook CSV), <2>8a.nu</2> (profile, edit, download CSV at the bottom), <3>Sendage</3>, <4>UKClimbing</4> (logbook, export) or <5>OpenClimbing</5>, then import it here. Routes are searched inside the crag given by the export; routes that are not on OpenStreetMap yet are imported anyway and can be added to OSM later from your ticks list."
+#~ msgstr ""
 
-#: src/lib/components/tick-button.svelte
-#: src/lib/components/tick-button.svelte
-msgid "Connect Atmosphere to log ticks"
-msgstr ""
+#~ msgid "Connect Atmosphere to log ticks"
+#~ msgstr ""
 
 #: src/lib/components/tick-button.svelte
 msgid "Connect Atmosphere"
 msgstr ""
 
-#: src/lib/components/tick-button.svelte
-msgid "Log in to keep your ticks, bookmarks, and comments in your own ATProto repository."
-msgstr ""
+#~ msgid "Log in to keep your ticks, bookmarks, and comments in your own ATProto repository."
+#~ msgstr ""
 
-#: src/lib/components/tick-button.svelte
-msgid "<0/> Add tick"
-msgstr ""
+#~ msgid "<0/> Add tick"
+#~ msgstr ""
 
 #~ msgid "Tick button"
 #~ msgstr ""
@@ -3341,9 +3284,8 @@ msgstr ""
 msgid "No style"
 msgstr ""
 
-#: src/lib/components/tick-button.svelte
-msgid "Edit this tick"
-msgstr ""
+#~ msgid "Edit this tick"
+#~ msgstr ""
 
 #: src/lib/components/shell/sidebar/search-dialog.svelte
 msgid "Tag filters"
@@ -3481,9 +3423,8 @@ msgstr ""
 #~ msgid "Grade pyramids, sessions, tries and edit history rendered as interactive charts."
 #~ msgstr ""
 
-#: src/routes/+page.svelte
-msgid "Your ticks stay yours"
-msgstr ""
+#~ msgid "Your ticks stay yours"
+#~ msgstr ""
 
 #: src/routes/+page.svelte
 msgid "Log your climbs on your ATProto identity: the data moves with you across apps."
@@ -4084,9 +4025,8 @@ msgstr ""
 msgid "Climbs by difficulty"
 msgstr ""
 
-#: src/routes/settings/logbook/user-stats-panel.svelte
-msgid "Tick count by grade"
-msgstr ""
+#~ msgid "Tick count by grade"
+#~ msgstr ""
 
 #: src/routes/settings/logbook/user-stats-panel.svelte
 msgid "Maximum grade over time"
@@ -4096,17 +4036,14 @@ msgstr ""
 msgid "Sends by weekday"
 msgstr ""
 
-#: src/routes/settings/logbook/user-stats-panel.svelte
-msgid "Ticks by weekday"
-msgstr ""
+#~ msgid "Ticks by weekday"
+#~ msgstr ""
 
-#: src/routes/settings/logbook/user-stats-panel.svelte
-msgid "Tick types"
-msgstr ""
+#~ msgid "Tick types"
+#~ msgstr ""
 
-#: src/routes/settings/logbook/user-stats-panel.svelte
-msgid "Ticks by ascent style"
-msgstr ""
+#~ msgid "Ticks by ascent style"
+#~ msgstr ""
 
 #: src/routes/settings/logbook/user-stats-panel.svelte
 msgid "Activity"
@@ -4143,19 +4080,15 @@ msgstr ""
 msgid "Maximum grade progression"
 msgstr ""
 
-#. 0: point.grade; 1: style; 2: point.period
-#: src/routes/settings/logbook/logbook-progression-chart.svelte
-msgid "Filter {0} {1} ticks in {2}"
-msgstr ""
+#~ msgid "Filter {0} {1} ticks in {2}"
+#~ msgstr ""
 
 #: src/routes/settings/logbook/logbook-calendar.svelte
 msgid "Climbing activity over the last year"
 msgstr ""
 
-#. 0: day.key; 1: day.count
-#: src/routes/settings/logbook/logbook-calendar.svelte
-msgid "Filter {0}: {1} ticks"
-msgstr ""
+#~ msgid "Filter {0}: {1} ticks"
+#~ msgstr ""
 
 #~ msgid "Scroll to browse the last year. Darker squares mean more ticks."
 #~ msgstr ""
@@ -4164,18 +4097,14 @@ msgstr ""
 msgid "Clear filter <0/>"
 msgstr ""
 
-#. 0: visibleTicks.length; 1: filter ? ` of ${sortedTicks.length}` \\: ""
-#: src/routes/settings/logbook/ticks-list.svelte
-msgid "Your ticks ({0}{1})"
-msgstr ""
+#~ msgid "Your ticks ({0}{1})"
+#~ msgstr ""
 
-#: src/routes/settings/logbook/ticks-list.svelte
-msgid "No ticks match this chart filter."
-msgstr ""
+#~ msgid "No ticks match this chart filter."
+#~ msgstr ""
 
-#: src/routes/settings/logbook/user-stats-panel.svelte
-msgid "Map heatmap of climbing ticks"
-msgstr ""
+#~ msgid "Map heatmap of climbing ticks"
+#~ msgstr ""
 
 #: src/lib/components/weather-widget.svelte
 msgid "Show detailed weather forecast"
@@ -4332,9 +4261,8 @@ msgstr[0] ""
 msgstr[1] ""
 msgstr[2] ""
 
-#: src/lib/components/shell/sidebar/search-state.svelte.ts
-msgid "Ticked by me"
-msgstr ""
+#~ msgid "Ticked by me"
+#~ msgstr ""
 
 #: src/lib/components/shell/sidebar/search-state.svelte.ts
 msgid "Bookmarked by me"
@@ -4426,10 +4354,8 @@ msgstr ""
 msgid "Reuse an image from this area or upload a free-licensed image to Wikimedia Commons."
 msgstr ""
 
-#: src/routes/world/[...slug]/children-table.svelte
-#: src/routes/world/[...slug]/children-table.svelte
-msgid "You have ticked routes in this area"
-msgstr ""
+#~ msgid "You have ticked routes in this area"
+#~ msgstr ""
 
 #: src/routes/+layout.svelte
 #: src/routes/+layout.svelte
@@ -4444,9 +4370,8 @@ msgstr ""
 msgid "Your ATProto session has expired"
 msgstr ""
 
-#: src/routes/+layout.svelte
-msgid "Your ticks are still visible below, but syncing them needs you to reconnect your account."
-msgstr ""
+#~ msgid "Your ticks are still visible below, but syncing them needs you to reconnect your account."
+#~ msgstr ""
 
 #: src/routes/settings/about-dialog.svelte
 msgid "Delete all downloaded climbing data? It will be re-downloaded from scratch."
@@ -4693,7 +4618,7 @@ msgstr ""
 msgid "Comment {0}"
 msgstr ""
 
-#. 0: rematchFound.length; 1: rematchFound.length === 1 ? "tick" \\: "ticks"
+#. 0: rematchFound.length; 1: rematchFound.length === 1 ? "log" \\: "logs"
 #: src/routes/settings/logbook/ticks-list.svelte
 msgid "Possible matches found in the map data for {0} unrecognized {1}."
 msgstr ""
@@ -4702,9 +4627,8 @@ msgstr ""
 msgid "Review"
 msgstr ""
 
-#: src/routes/settings/logbook/ticks-list.svelte
-msgid "Pick the right route for each tick below — changing the route links the tick to it."
-msgstr ""
+#~ msgid "Pick the right route for each tick below — changing the route links the tick to it."
+#~ msgstr ""
 
 #: src/routes/settings/logbook/ticks-list.svelte
 msgid "Done"
@@ -4718,9 +4642,8 @@ msgstr ""
 msgid "<0/> m"
 msgstr ""
 
-#: src/routes/settings/logbook/logbook-calendar.svelte
-msgid "Darker squares mean more ticks."
-msgstr ""
+#~ msgid "Darker squares mean more ticks."
+#~ msgstr ""
 
 #. 0: tick.name
 #: src/lib/components/tick-osm-dialog.svelte
@@ -4731,9 +4654,8 @@ msgstr ""
 msgid "Adding a route to OpenStreetMap requires an OSM account: the change is pushed as a regular OSM edit, credited to your account."
 msgstr ""
 
-#: src/routes/settings/logbook/ticks-list.svelte
-msgid "Ticks whose route is missing from your downloaded map data. This can only happen when your local data is not up to date — the route was added to OpenStreetMap after your dataset was built — or when the route is not on OpenStreetMap yet."
-msgstr ""
+#~ msgid "Ticks whose route is missing from your downloaded map data. This can only happen when your local data is not up to date — the route was added to OpenStreetMap after your dataset was built — or when the route is not on OpenStreetMap yet."
+#~ msgstr ""
 
 #: src/routes/settings/logbook/ticks-list.svelte
 msgid "Could not check for updates: you appear to be offline."
@@ -4755,9 +4677,8 @@ msgstr ""
 msgid "Update data"
 msgstr ""
 
-#: src/routes/settings/logbook/ticks-list.svelte
-msgid "Missing from your downloaded map data: updating your data will place this tick under its crag."
-msgstr ""
+#~ msgid "Missing from your downloaded map data: updating your data will place this tick under its crag."
+#~ msgstr ""
 
 #: src/routes/settings/logbook/ticks-list.svelte
 msgid "Could not record the pending changes."
@@ -4774,7 +4695,7 @@ msgstr ""
 #~ msgid "{0} merged {1} a grade that {2} OpenStreetMap route is missing. Contribute {3}?"
 #~ msgstr ""
 
-#. 0: contributionList.length; 1: contributionList.length === 1 ? "tick has" \\: "ticks have"; 2: contributionList.length === 1 ? "its" \\: "their"; 3: contributionList.length === 1 ? "it" \\: "them"
+#. 0: contributionList.length; 1: contributionList.length === 1 ? "log has" \\: "logs have"; 2: contributionList.length === 1 ? "its" \\: "their"; 3: contributionList.length === 1 ? "it" \\: "them"
 #: src/routes/settings/logbook/ticks-list.svelte
 msgid "{0} merged {1} a grade that {2} OpenStreetMap route is missing. Contribute {3} as pending changes you can review and push?"
 msgstr ""
@@ -4787,4 +4708,242 @@ msgstr ""
 #. 0: selection.size; 1: selection.size === 1 ? "" \\: "s"
 #: src/lib/components/shell/sidebar/sidebar-bulk-dialogs.svelte
 msgid "Bookmark {0} selected item{1}. Already bookmarked ones are skipped."
+msgstr ""
+
+#: src/routes/+layout.svelte
+msgid "Your logs are still visible below, but syncing them needs you to reconnect your account."
+msgstr ""
+
+#: src/routes/+page.svelte
+msgid "Your logs stay yours"
+msgstr ""
+
+#: src/lib/components/tick-button.svelte
+#: src/lib/components/tick-button.svelte
+msgid "Could not save the log"
+msgstr ""
+
+#: src/lib/components/tick-button.svelte
+msgid "Could not update the log"
+msgstr ""
+
+#: src/lib/components/tick-button.svelte
+#: src/lib/components/tick-button.svelte
+msgid "Could not delete the log"
+msgstr ""
+
+#: src/lib/components/tick-button.svelte
+#: src/lib/components/tick-button.svelte
+msgid "Edit your logs"
+msgstr ""
+
+#: src/lib/components/tick-button.svelte
+#: src/lib/components/tick-button.svelte
+msgid "Log this climb"
+msgstr ""
+
+#: src/lib/components/tick-button.svelte
+#: src/lib/components/tick-button.svelte
+msgid "Connect Atmosphere to log climbs"
+msgstr ""
+
+#. 0: routeTicks.length
+#: src/lib/components/tick-button.svelte
+msgid "Your logs ({0})"
+msgstr ""
+
+#: src/lib/components/tick-button.svelte
+#: src/routes/settings/logbook/ticks-list.svelte
+msgid "Your logs"
+msgstr ""
+
+#: src/lib/components/tick-button.svelte
+msgid "Edit this log"
+msgstr ""
+
+#: src/lib/components/tick-button.svelte
+#: src/lib/components/tick-button.svelte
+#: src/routes/settings/logbook/ticks-list.svelte
+#: src/routes/settings/logbook/ticks-list.svelte
+msgid "Delete log"
+msgstr ""
+
+#: src/lib/components/tick-button.svelte
+msgid "<0/> Add log"
+msgstr ""
+
+#: src/lib/components/tick-button.svelte
+msgid "See all logs"
+msgstr ""
+
+#. 0: tick.grade
+#: src/lib/components/tick-osm-dialog.svelte
+msgid "The grade {0} is imported from the log."
+msgstr ""
+
+#: src/routes/world/[...slug]/children-table.svelte
+#: src/routes/world/[...slug]/children-table.svelte
+msgid "You have logged routes in this area"
+msgstr ""
+
+#: src/routes/settings/account/accounts-tab.svelte
+#: src/routes/settings/logbook/+page.svelte
+msgid "Stores your personal climbing activity on the AT Protocol—logbook entries and ascents, comments, star ratings, and bookmarked climbs—in your own data repository, separate from OpenStreetMap."
+msgstr ""
+
+#. 0: day.key; 1: day.count
+#: src/routes/settings/logbook/logbook-calendar.svelte
+msgid "Filter {0}: {1} logs"
+msgstr ""
+
+#: src/routes/settings/logbook/logbook-calendar.svelte
+msgid "Darker squares mean more logs."
+msgstr ""
+
+#. 0: point.grade; 1: style; 2: point.period
+#: src/routes/settings/logbook/logbook-progression-chart.svelte
+msgid "Filter {0} {1} logs in {2}"
+msgstr ""
+
+#: src/routes/settings/logbook/tick-import.svelte
+msgid "Import logs from other platforms"
+msgstr ""
+
+#: src/routes/settings/logbook/tick-import.svelte
+msgid "Connect your Atmosphere account in the <0>Account</0> tab to import logs."
+msgstr ""
+
+#. 0: result.imported; 1: result.imported === 1 ? "" \\: "s"; 2: result.alreadyLogged; 3: result.unmatched
+#: src/routes/settings/logbook/tick-import.svelte
+msgid "Imported {0} log{1} ({2} already logged, {3} without an OSM route)."
+msgstr ""
+
+#. 0: progress; 1: counts.matched + counts.unmatched
+#: src/routes/settings/logbook/tick-import.svelte
+msgid "<0/> Importing {0}/{1} logs..."
+msgstr ""
+
+#. 0: rows.length; 1: rows.length === 1 ? "" \\: "s"; 2: formatters[format]; 3: counts.matched; 4: counts.alreadyLogged
+#: src/routes/settings/logbook/tick-import.svelte
+msgid "{0} log{1} from {2} <0/>: {3} matched, {4} already logged."
+msgstr ""
+
+#. 0: rows.length - counts.alreadyLogged; 1: rows.length - counts.alreadyLogged === 1 ? "" \\: "s"
+#: src/routes/settings/logbook/tick-import.svelte
+msgid "<0/> Import {0} log{1}"
+msgstr ""
+
+#. 0: counts.unmatched; 1: counts.unmatched === 1 ? "" \\: "s"
+#: src/routes/settings/logbook/tick-import.svelte
+msgid "<0/> and {0} route{1} not found on OSM. You can add them still, and link them with OSM later from your logs list."
+msgstr ""
+
+#: src/routes/settings/logbook/tick-import.svelte
+msgid "Export your logbook from <0>MountainProject</0> (profile, \"see all ticks\", export as CSV), <1>TheCrag</1> (dashboard, actions, logbook CSV), <2>8a.nu</2> (profile, edit, download CSV at the bottom), <3>Sendage</3>, <4>UKClimbing</4> (logbook, export) or <5>OpenClimbing</5>, then import it here. Routes are searched inside the crag given by the export; routes that are not on OpenStreetMap yet are imported anyway and can be added to OSM later from your logs list."
+msgstr ""
+
+#: src/routes/settings/logbook/tick-import.svelte
+msgid "<0/> Import logs"
+msgstr ""
+
+#: src/routes/settings/logbook/ticks-list.svelte
+msgid "Logs whose route is missing from your downloaded map data. This can only happen when your local data is not up to date — the route was added to OpenStreetMap after your dataset was built — or when the route is not on OpenStreetMap yet."
+msgstr ""
+
+#: src/routes/settings/logbook/ticks-list.svelte
+msgid "Could not save the log."
+msgstr ""
+
+#: src/routes/settings/logbook/ticks-list.svelte
+msgid "Could not delete the log."
+msgstr ""
+
+#: src/routes/settings/logbook/ticks-list.svelte
+msgid "Could not link the log."
+msgstr ""
+
+#: src/routes/settings/logbook/ticks-list.svelte
+msgid "Sort logs"
+msgstr ""
+
+#. 0: visibleTicks.length; 1: filter ? ` of ${sortedTicks.length}` \\: ""
+#: src/routes/settings/logbook/ticks-list.svelte
+msgid "Your logs ({0}{1})"
+msgstr ""
+
+#: src/routes/settings/logbook/ticks-list.svelte
+msgid "Pick the right route for each log below — changing the route links the log to it."
+msgstr ""
+
+#: src/routes/settings/logbook/ticks-list.svelte
+msgid "Changing the route links the log to it."
+msgstr ""
+
+#: src/routes/settings/logbook/ticks-list.svelte
+msgid "Missing from your downloaded map data: updating your data will place this log under its crag."
+msgstr ""
+
+#: src/routes/settings/logbook/ticks-list.svelte
+msgid "No logs match this chart filter."
+msgstr ""
+
+#: src/routes/settings/logbook/ticks-list.svelte
+msgid "No logs yet. Log them on a route page, or import a logbook above."
+msgstr ""
+
+#. 0: stats.totalTicks; 1: stats.totalSends; 2: stats.totalAttempts; 3: routeCount; 4: sessionCount; 5: atproto.stars.length; 6: atproto.comments.length; 7: atproto.ratings.length
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "{0} logs ({1} sends, {2} attempts) · {3} routes · {4} sessions · {5} bookmarked · {6} comments · {7} ratings"
+msgstr ""
+
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "Log count by grade"
+msgstr ""
+
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "Logs by weekday"
+msgstr ""
+
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "Log types"
+msgstr ""
+
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "Logs by ascent style"
+msgstr ""
+
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "Map heatmap of climbing logs"
+msgstr ""
+
+#: src/lib/components/shell/sidebar/app-sidebar.svelte
+#: src/lib/components/shell/sidebar/app-sidebar.svelte
+#: src/lib/components/shell/sidebar/app-sidebar.svelte
+msgid "Add logs..."
+msgstr ""
+
+#: src/lib/components/shell/sidebar/search-dialog.svelte
+msgid "Logged"
+msgstr ""
+
+#: src/lib/components/shell/sidebar/search-dialog.svelte
+msgid "Connect Atmosphere in the settings to search among your logs, bookmarks, ratings and comments."
+msgstr ""
+
+#: src/lib/components/shell/sidebar/search-state.svelte.ts
+msgid "Logged by me"
+msgstr ""
+
+#: src/lib/components/shell/sidebar/sidebar-bulk-dialogs.svelte
+#: src/lib/components/shell/sidebar/sidebar-bulk-dialogs.svelte
+msgid "Add logs"
+msgstr ""
+
+#. 0: selection.size
+#: src/lib/components/shell/sidebar/sidebar-bulk-dialogs.svelte
+msgid "Log {0} selected items."
+msgstr ""
+
+#: src/lib/components/tick-button.svelte
+msgid "Log in to keep your logs, bookmarks, and comments in your own ATProto repository."
 msgstr ""
