@@ -62,6 +62,9 @@
   }
 
   async function checkForDataUpdate(): Promise<void> {
+    // The local app serves the dataset generated on this machine: announcing the deployed version
+    // would offer to redownload it from GitHub or regenerate it locally (issue #414).
+    if (import.meta.env.DEV) return;
     if (localDb.status === "unknown" && localDb.hasMarker) await localDb.init();
     if (!localDb.ready || !localDb.persistent) return;
 
