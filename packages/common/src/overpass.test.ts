@@ -1,0 +1,37 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { overpassChApiKey, overpassInstances } from "./overpass.ts";
+
+const ENV_KEYS = ["OVERPASS_CH_API_KEY", "VITE_OVERPASS_CH_API_KEY"] as const;
+
+afterEach(() => {
+  for (const key of ENV_KEYS) delete process.env[key];
+});
+
+describe("overpass instances", () => {
+  test("without a key: official instance first, private.coffee as the last fallback", () => {
+    expect(overpassInstances().map((instance) => instance.name)).toEqual(["overpass-api.de", "private.coffee"]);
+  });
+
+  test("with a key: overpass.ch first, official second, private.coffee last", () => {
+    process.env.OVERPASS_CH_API_KEY = "secret-key";
+    const instances = overpassInstances();
+    expect(instances.map((instance) => instance.name)).toEqual(["overpass.ch", "overpass-api.de", "private.coffee"]);
+    expect(instances[0]).toEqual({
+      name: "overpass.ch",
+      endpoint: "https://api.overpass.ch/v1/secret-key/interpreter",
+    });
+  });
+
+  test("an empty key is ignored", () => {
+    process.env.VITE_OVERPASS_CH_API_KEY = "";
+    expect(overpassChApiKey()).toBe("");
+    expect(overpassInstances().map((instance) => instance.name)).toEqual(["overpass-api.de", "private.coffee"]);
+  });
+
+  test("instance names never contain the key", () => {
+    process.env.OVERPASS_CH_API_KEY = "secret-key";
+    for (const instance of overpassInstances()) {
+      expect(instance.name).not.toContain("secret-key");
+    }
+  });
+});

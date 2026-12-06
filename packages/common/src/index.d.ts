@@ -138,7 +138,8 @@ declare global {
   }
 }
 
-export declare const OVERPASS_ENDPOINTS: readonly string[];
+export declare function overpassChApiKey(): string;
+export declare function overpassInstances(): { name: string; endpoint: string }[];
 export declare function tryOverpassInstances<T>(request: (endpoint: string) => Promise<T>): Promise<T>;
 
 export {};

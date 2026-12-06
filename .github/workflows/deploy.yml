@@ -83,6 +83,12 @@ jobs:
 
       - name: Build static site
         if: steps.check_data.outputs.should_deploy == 'true'
+        env:
+          # overpass.ch API key (issue #285), baked into the app bundle by Vite. Deliberately not
+          # passed to the climbing-data-gen steps: the worldwide queries there exceed the
+          # overpass.ch free plan (60 s timeout, 256 MiB maxsize), so they keep using the
+          # official instance.
+          VITE_OVERPASS_CH_API_KEY: ${{ secrets.VITE_OVERPASS_CH_API_KEY }}
         run: bun run build
 
       - name: Verify deployment contents
