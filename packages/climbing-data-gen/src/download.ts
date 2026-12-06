@@ -18,9 +18,14 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  */
 export function postOverpass(
   query: string,
-  { validateResponse, onInstanceUsed }: {
+  {
+    validateResponse,
+    onInstanceUsed,
+    overpassCh = true,
+  }: {
     validateResponse?: (data: any) => void;
     onInstanceUsed?: (instance: string) => void;
+    overpassCh?: boolean;
   } = {},
 ): Promise<string> {
   return tryOverpassInstances(
@@ -33,7 +38,7 @@ export function postOverpass(
       validateResponse?.(data);
       return body;
     },
-    { onInstanceUsed, query },
+    { onInstanceUsed, overpassCh },
   );
 }
 
@@ -75,7 +80,13 @@ export async function postOverpassWithRetries(
     subject,
     onRetry,
     onInstanceUsed,
-  }: { subject: string; onRetry?: (error: string) => void; onInstanceUsed?: (instance: string) => void } = {
+    overpassCh = true,
+  }: {
+    subject: string;
+    onRetry?: (error: string) => void;
+    onInstanceUsed?: (instance: string) => void;
+    overpassCh?: boolean;
+  } = {
     subject: "Overpass data",
   },
 ): Promise<any> {
@@ -88,6 +99,7 @@ export async function postOverpassWithRetries(
           }
         },
         onInstanceUsed,
+        overpassCh,
       });
       return JSON.parse(response);
     } catch (e) {
@@ -105,7 +117,12 @@ export async function postOverpassWithRetries(
 export async function downloadOverpassData(
   query: string,
   outputFilePath: string,
-  { force = false, onRetry, subject }: { force?: boolean; onRetry?: (error: string) => void; subject: string },
+  {
+    force = false,
+    onRetry,
+    overpassCh = true,
+    subject,
+  }: { force?: boolean; onRetry?: (error: string) => void; overpassCh?: boolean; subject: string },
 ): Promise<string> {
   if (!force && existsSync(outputFilePath)) {
     try {
@@ -123,6 +140,7 @@ export async function downloadOverpassData(
   const data = await postOverpassWithRetries(query, {
     subject,
     onRetry,
+    overpassCh,
     onInstanceUsed: (instance) => console.log(`Downloading worldwide ${subject} in one Overpass query from ${instance}...`),
   });
 

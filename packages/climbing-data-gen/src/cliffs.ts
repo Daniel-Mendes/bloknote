@@ -22,7 +22,14 @@ export async function downloadCliffsData(
   outputFilePath: string,
   { force = false, onRetry }: { force?: boolean; onRetry?: (error: string) => void } = {},
 ): Promise<string> {
-  return downloadOverpassData(WORLD_CLIFFS_QUERY, outputFilePath, { force, onRetry, subject: "cliffs data" });
+  return downloadOverpassData(WORLD_CLIFFS_QUERY, outputFilePath, {
+    force,
+    onRetry,
+    subject: "cliffs data",
+    // The cliffs query runs far longer than the overpass.ch free plan allows (measured 244 s in
+    // December 2026, cap 60 s), so it keeps using the official instance (issue #285).
+    overpassCh: false,
+  });
 }
 
 /** Cap on the number of coordinates kept per cliff way, to bound the size of cliffs.json */

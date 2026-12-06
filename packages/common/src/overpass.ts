@@ -2,9 +2,8 @@
  * Endpoint priority: overpass.ch first when an API key is available (issue #285 — minutely updated
  * full-planet data), then the official instance, then the private.coffee mirror. Mirrors are not
  * synchronized (issue #149), so callers should still prefer retrying the earlier endpoints; the
- * fallbacks only exist to keep things working when an instance is down or rejects the query
- * (e.g. the overpass.ch free plan caps timeout at 60 s and maxsize at 256 MiB, which the
- * worldwide climbing-data queries exceed on purpose).
+ * fallbacks only exist to keep things working when an instance is down. Queries known to run
+ * longer than the overpass.ch free plan allows (60 s) opt out via `overpassCh: false`.
  */
 
 const OFFICIAL_ENDPOINT = "https://overpass-api.de/api/interpreter";
@@ -49,29 +48,11 @@ export function overpassChApiKey(): string {
   }
 }
 
-/** What the overpass.ch free plan can run (issue #285): 10,000 queries/month, 60 s timeout, 256 MiB maxsize */
-const OVERPASS_CH_PLAN = { maxTimeout: 60, maxMaxsize: 256 } as const;
-
-/** The [timeout:…] and [maxsize:…] a query declares. Queries without a declared timeout default to 60 s. */
-function declaredLimits(query: string): { timeout: number; maxsize: number } {
-  return {
-    timeout: Number(query.match(/\[timeout:(\d+)\]/)?.[1] ?? OVERPASS_CH_PLAN.maxTimeout),
-    maxsize: Number(query.match(/\[maxsize:(\d+)\]/)?.[1] ?? 0),
-  };
-}
-
-/** False when the query declares more than the overpass.ch plan allows: the instance would just fail it */
-function overpassChCanRun(query?: string): boolean {
-  if (!query) return true;
-  const { timeout, maxsize } = declaredLimits(query);
-  return timeout <= OVERPASS_CH_PLAN.maxTimeout && maxsize <= OVERPASS_CH_PLAN.maxMaxsize;
-}
-
-/** Overpass endpoints in priority order: overpass.ch (with key), official instance, private.coffee. */
-export function overpassInstances(query?: string): OverpassInstance[] {
+/** Overpass endpoints in priority order: overpass.ch (with key, unless excluded), official instance, private.coffee. */
+export function overpassInstances(includeOverpassCh = true): OverpassInstance[] {
   const apiKey = overpassChApiKey();
   return [
-    ...(apiKey && overpassChCanRun(query)
+    ...(apiKey && includeOverpassCh
       ? [{ name: "overpass.ch", endpoint: `https://api.overpass.ch/v1/${apiKey}/interpreter` }]
       : []),
     { name: "overpass-api.de", endpoint: OFFICIAL_ENDPOINT },
@@ -81,11 +62,14 @@ export function overpassInstances(query?: string): OverpassInstance[] {
 
 export async function tryOverpassInstances<T>(
   request: (endpoint: string) => Promise<T>,
-  { onInstanceUsed, query }: { onInstanceUsed?: (instance: string) => void; query?: string } = {},
+  {
+    onInstanceUsed,
+    overpassCh = true,
+  }: { onInstanceUsed?: (instance: string) => void; overpassCh?: boolean } = {},
 ): Promise<T> {
   const failures: string[] = [];
 
-  for (const { name, endpoint } of overpassInstances(query)) {
+  for (const { name, endpoint } of overpassInstances(overpassCh)) {
     try {
       onInstanceUsed?.(name);
       return await request(endpoint);

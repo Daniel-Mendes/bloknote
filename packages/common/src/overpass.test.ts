@@ -48,24 +48,9 @@ describe("overpass instances", () => {
     expect(tried).toEqual(["overpass-api.de", "private.coffee"]);
   });
 
-  test("overpass.ch is only proposed for queries within the free plan", () => {
+  test("overpass.ch can be excluded for queries known to exceed its plan", () => {
     process.env.OVERPASS_CH_API_KEY = "secret-key";
-    const names = (query: string) => overpassInstances(query).map((instance) => instance.name);
-    expect(names("[out:json][timeout:60];node(1);out;")).toEqual([
-      "overpass.ch",
-      "overpass-api.de",
-      "private.coffee",
-    ]);
-    expect(names("[out:json][timeout:600];nwr[\"sport\"=\"climbing\"];out;")).toEqual([
-      "overpass-api.de",
-      "private.coffee",
-    ]);
-    expect(names("[out:json][timeout:60][maxsize:1024];node(1);out;")).toEqual([
-      "overpass-api.de",
-      "private.coffee",
-    ]);
-    // Without a declared timeout (defaults to 60 s) or without a query at all, overpass.ch is proposed
-    expect(names("node(1);out;")).toContain("overpass.ch");
     expect(overpassInstances().map((instance) => instance.name)).toContain("overpass.ch");
+    expect(overpassInstances(false).map((instance) => instance.name)).not.toContain("overpass.ch");
   });
 });

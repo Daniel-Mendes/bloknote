@@ -43,7 +43,7 @@ async function fetchOverpass(query: string, signal?: AbortSignal): Promise<any> 
       throw new Error(data.remark || "Overpass returned an invalid response");
     }
     return data;
-  }, { query });
+  });
 }
 
 /** Splits the result of a query by feature, named after the slug of their name. */
