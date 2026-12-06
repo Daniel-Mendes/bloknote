@@ -9,16 +9,14 @@
   import { fetchLatestDataUpdate } from "#lib/data/network/data-update.js";
   import { missingTickGradeTags } from "#lib/data/parse/tick-grade.js";
   import { getAppState } from "#lib/data/app-state.js";
-  import { getGrade, getGradeReference, getLength } from "@bloknote/osm-climbing";
+  import { extractRouteStyle, getGrade, getGradeReference, getLength } from "@bloknote/osm-climbing";
   import { getLocalizedName } from "#lib/data/parse/localized-name.js";
   import { getParentSlug } from "#lib/helpers/slug.js";
-  import { extractRouteStyle, ROUTE_STYLE_LABELS } from "@bloknote/osm-climbing";
-  import HolyGrade from "#components/grade/holy-grade.svelte";
   import type { Grade } from "#lib/types.js";
   import { ascentFromStyle, type TickStyle } from "@bloknote/common";
   import { getFeature, type Key, type OsmFeature, type Tags } from "osm-api";
   import TickOsmDialog from "#lib/components/tick-osm-dialog.svelte";
-  import TickLength from "./tick-length.svelte";
+  import TickRouteEdit from "./tick-route-edit.svelte";
   import { matchesLogbookFilter, type LogbookFilter, type LogbookSortMode } from "./logbook-filter.js";
   import { displayLogbookGrade } from "./logbook-grade.js";
 
@@ -669,18 +667,17 @@
         {:else}
           <span class="font-medium">{labelFor(tick)}</span>
         {/if}
-        {#if info?.grade}
-          <HolyGrade class="text-xs font-semibold" grade={info.grade} />
+        {#if info?.slug}
+          <TickRouteEdit
+            slug={info.slug}
+            name={labelFor(tick)}
+            grade={info.grade}
+            style={info.style}
+            length={info.length}
+            gradeHint={tick.grade}
+          />
         {:else if tick.grade}
           <span class="text-xs text-muted-foreground">{tick.grade}</span>
-        {/if}
-        {#if sort === "length" && info?.slug}
-          <TickLength slug={info.slug} length={info.length} />
-        {/if}
-        {#if info?.style}
-          <span class="rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
-            {ROUTE_STYLE_LABELS[info.style] ?? info.style}
-          </span>
         {/if}
         <span class="ms-auto flex flex-wrap items-center gap-2">
           {#if saving[tick.localId!]}
