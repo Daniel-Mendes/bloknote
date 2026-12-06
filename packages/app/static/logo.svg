@@ -32,6 +32,14 @@
       stroke: black;
       stroke-width: 0.5;
     }
+    /* Follows the app's manual dark toggle (.dark on <html>) when inlined… */
+    .dark .fg-fill {
+      fill: white;
+    }
+    .dark .fg-stroke {
+      stroke: white;
+    }
+    /* …and the system preference when used standalone (favicon) */
     @media (prefers-color-scheme: dark) {
       .fg-fill {
         fill: white;

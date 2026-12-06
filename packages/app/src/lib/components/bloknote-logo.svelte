@@ -1,19 +1,19 @@
 <script lang="ts">
-  import { resolve } from "$app/paths";
   import { cn } from "#lib/utils.js";
 
-  const isDev = import.meta.env.DEV;
   const { class: className }: { class?: string } = $props();
-  /** Static assets have no typed route: build the path from the app base */
-  const base = `${resolve("/").replace(/\/$/, "")}`;
+
+  /** Loaded on demand and inlined raw so the SVG is responsive and follows dark mode (#394) */
+  const loadLogo = import.meta.glob<string>("../../static/logo.svg", {
+    query: "?raw",
+    import: "default",
+  })["../../static/logo.svg"];
+
+  let svg = $state<string>();
+  if (loadLogo) loadLogo().then((m) => (svg = m.replace(/<\?xml[^?]*\?>\s*/, "")));
 </script>
 
-<!-- Climbing tree emblem, from paroisduquebec.ca (issue #85). The emblem has black borders, which
-     are unreadable on a dark background: the white-stroke variant is swapped in via CSS, so the
-     server and client renders agree (issue #254) -->
-<img
-  src={`${base}/logo.svg`}
-  alt=""
-  class={cn("size-6 shrink-0", className)}
-  aria-hidden="true"
-/>
+<span class={cn("size-6 shrink-0 [&>svg]:size-full", className)} aria-hidden="true">
+  {@html svg}
+</span>
+
