@@ -16,6 +16,12 @@ concurrency:
 jobs:
   build_site:
     runs-on: ubuntu-latest
+    # The overpass.ch API key (issue #285): Vite bakes it into the app bundle, and
+    # climbing-data-gen loads it so the fast worldwide climbing download runs on overpass.ch
+    # (29 s there vs. minutes on the official instance). The cliffs download opts out
+    # (`overpassCh: false`, too long for the free plan) and keeps using the official instance.
+    env:
+      VITE_OVERPASS_CH_API_KEY: ${{ secrets.VITE_OVERPASS_CH_API_KEY }}
     outputs:
       should_deploy: ${{ steps.check_data.outputs.should_deploy }}
     steps:
@@ -45,12 +51,14 @@ jobs:
       - name: Cache worldwide cliffs data
         uses: actions/cache@v6
         with:
-          # Raw Overpass response holding every natural=cliff (~1M elements). Downloading it can
-          # take a long time, and a failed download must not break the build (issue #55), so the
-          # raw cache is persisted between runs and rebuilt every week (issue #246).
+          # Raw Overpass response holding every natural=cliff with its geometry (~470 MB, issue #415).
+          # Downloading it can take a long time, and a failed download must not break the build
+          # (issue #55), so the raw cache is persisted between runs and rebuilt every week
+          # (issue #246). The v2 key invalidated the geometry-less caches downloaded before
+          # `out geom center` was fixed (issue #415).
           path: packages/climbing-data-gen/src/cliffs.json
-          key: ${{ runner.os }}-world-cliffs-${{ steps.cliffs_key.outputs.week }}
-          restore-keys: ${{ runner.os }}-world-cliffs-
+          key: ${{ runner.os }}-world-cliffs-v2-${{ steps.cliffs_key.outputs.week }}
+          restore-keys: ${{ runner.os }}-world-cliffs-v2-
 
       - run: bun run build:reverse-geocoding-data
       - run: bun run build:climbing-data-gen
@@ -83,12 +91,6 @@ jobs:
 
       - name: Build static site
         if: steps.check_data.outputs.should_deploy == 'true'
-        env:
-          # overpass.ch API key (issue #285), baked into the app bundle by Vite. Deliberately not
-          # passed to the climbing-data-gen steps: the worldwide queries there exceed the
-          # overpass.ch free plan (60 s timeout, 256 MiB maxsize), so they keep using the
-          # official instance.
-          VITE_OVERPASS_CH_API_KEY: ${{ secrets.VITE_OVERPASS_CH_API_KEY }}
         run: bun run build
 
       - name: Verify deployment contents

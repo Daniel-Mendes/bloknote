@@ -26,7 +26,7 @@ Overpass API (sport=climbing)
     |     |-- feed.xml       (RSS feed of recent subtree edits, one post per OpenStreetMap changeset, only written when recent items exist)
     |-- world/download.json  (flat record of every feature, keyed by slug)
     |-- world/data-version.json (date-based version number (YYYYMMDD) and generation timestamp, used for client change detection and data age display)
-    |-- world/.../<region>/cliffs.json (lightweight natural=cliff points of the region, only written in regions holding climbing data; downloaded by the app at zoom 18+ on a selected crag, issue #55)
+    |-- world/.../<region>/cliffs.json (natural=cliff points of the region; cliff ways carry their decimated line geometry so the map draws them as lines, thinned to a per-region coordinate budget; only written in regions holding climbing data; downloaded by the app at zoom 18+ on a selected crag, issue #55)
     `-- osm-index/node-*.json   (sharded OSM node index for live OSM lookups)
 ```
 
@@ -38,7 +38,7 @@ Overpass API (sport=climbing)
 - **`src/reverse-geolocation.ts`**: Evaluates point coordinates against the hierarchy bounding box index (`HIERARCHY_INDEX`), then performs precise Turf point-in-polygon checks on leaf GeoJSON boundaries.
 - **`src/static-api-generator.ts`**: Partitions climbing places into regional directory buckets, writes per-region `data.json`, `children.json`, and `feed.xml` (see `src/rss.ts`: one post per OpenStreetMap changeset, grouped from the Overpass metadata itself), and assembles the top-level `download.json` (every feature in one flat record) plus `data-version.json` (a date-based version number YYYYMMDD and the generation timestamp).
 - **`src/world-points.ts`**: Extracts lightweight point coordinates and attributes for fast spatial sorting and map rendering.
-- **`src/cliffs.ts`**: Downloads every `natural=cliff` worldwide (cached in `src/cliffs.json`, refreshed with `--refresh-cliffs`), geolocates each cliff center like the climbing places, and writes one `cliffs.json` per region directory that already exists (issue #55). A failed cliff download only logs a warning: the climbing API is already generated at that point.
+- **`src/cliffs.ts`**: Downloads every `natural=cliff` worldwide with `out geom` (cached in `src/cliffs.json`, refreshed with `--refresh-cliffs`), geolocates each cliff like the climbing places (the representative point of a way is the middle of its geometry), and writes one `cliffs.json` per region directory that already exists (issue #55). Cliff ways keep up to 100 coordinates each, and cliff-dense regions are thinned proportionally to a per-region coordinate budget (`MAX_REGION_GEOMETRY_POINTS`) to bound the client download (issue #415). A failed cliff download only logs a warning: the climbing API is already generated at that point.
 - **CI caching**: `src/cliffs.json` is gitignored and cached in `.github/workflows/deploy.yml` with a static key, so the ~1M-element Overpass download runs once and is reused on every build. A corrupt cache falls back to a fresh download; bump the cache key suffix to force a refresh.
 
 ---
