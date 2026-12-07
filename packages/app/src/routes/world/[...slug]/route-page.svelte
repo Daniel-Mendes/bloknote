@@ -2,7 +2,7 @@
   import { resolve } from "$app/paths";
   import RouteLogbook from "#lib/components/route-logbook.svelte";
   import type { DataTree } from "#lib/types.js";
-  import type { DataJSON } from "@bloknote/climbing-data-gen";
+  import type { DataJSON } from "@bloknote/common";
   import type { OsmFeature } from "osm-api";
   import HolyGrade from "#components/grade/holy-grade.svelte";
   import { getGrade } from "@bloknote/osm-climbing";

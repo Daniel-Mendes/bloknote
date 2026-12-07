@@ -16,6 +16,7 @@
   "devDependencies": {
     "@atproto/lex": "^0.7.0",
     "@types/bun": "catalog:",
+    "osm-api": "catalog:",
     "typescript": "catalog:"
   }
 }

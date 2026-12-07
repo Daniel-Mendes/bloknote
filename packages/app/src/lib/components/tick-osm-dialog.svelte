@@ -13,7 +13,7 @@
   import { getLocalizedName } from "#lib/data/parse/localized-name.js";
   import { setFallbackCoordinates } from "#lib/data/route-location.js";
   import { ensureNodeInTree } from "#lib/data/tree.js";
-  import type { DataJSON } from "@bloknote/climbing-data-gen";
+  import type { DataJSON } from "@bloknote/common";
   import type { OsmFeature } from "osm-api";
 
   /**

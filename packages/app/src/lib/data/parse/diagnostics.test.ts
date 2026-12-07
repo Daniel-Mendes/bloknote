@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { OsmFeature } from "osm-api";
 import type { OsmNode, OsmWay } from "osm-api";
-import type { DataJSON } from "@bloknote/climbing-data-gen";
+import type { DataJSON } from "@bloknote/common";
 import type { DataTree } from "#lib/types.js";
 import {
   collectSubtreeDiagnostics,

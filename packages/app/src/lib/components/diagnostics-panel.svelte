@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { DataJSON } from "@bloknote/climbing-data-gen";
+  import type { DataJSON } from "@bloknote/common";
   import { getFeature, type OsmFeature } from "osm-api";
   import { untrack } from "svelte";
   import { SvelteSet } from "svelte/reactivity";

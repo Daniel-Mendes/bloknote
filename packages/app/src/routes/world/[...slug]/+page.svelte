@@ -4,7 +4,7 @@
   import AreaPage from "./area-page.svelte";
   import GymPage from "./gym-page.svelte";
   import RoutePage from "./route-page.svelte";
-  import type { GeographicFolderElement } from "@bloknote/climbing-data-gen";
+  import type { GeographicFolderElement } from "@bloknote/common";
   import type { DataTree } from "#lib/types.js";
   import { featureToType } from "#lib/data/parse/data.js";
   import type { OsmFeature } from "osm-api";
@@ -20,7 +20,7 @@
   import DiagnosticsPanel from "#lib/components/diagnostics-panel.svelte";
   import { getFeatureDiagnostics, type DiagnosticStatus } from "#lib/data/parse/diagnostics.js";
   import { localDb } from "#lib/data/db/local-db.svelte.js";
-  import type { DataJSON } from "@bloknote/climbing-data-gen";
+  import type { DataJSON } from "@bloknote/common";
   import { Button } from "#components/ui/button/index.js";
   import Loader from "#components/ui/loader.svelte";
   import { getFallbackCoordinates } from "#lib/data/route-location.js";

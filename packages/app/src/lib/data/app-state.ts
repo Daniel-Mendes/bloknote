@@ -22,7 +22,7 @@ import { getParentSlug } from "#lib/helpers/slug.js";
 import { convertGrade, getScale, type ScaleId } from "@bloknote/holy-grade";
 import { getGrade, scaleIdToTag } from "@bloknote/osm-climbing";
 import { OsmUser } from "./network/osm.svelte";
-import type { Coordinates, DataJSON } from "@bloknote/climbing-data-gen";
+import type { Coordinates, DataJSON } from "@bloknote/common";
 import type { Key, OsmFeature, OsmRelation } from "osm-api";
 import { getStaticIdentifier, type BasicOsmType } from "@bloknote/common";
 import { featureToType } from "./parse/data.js";

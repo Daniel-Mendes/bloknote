@@ -1,6 +1,6 @@
 import { browser, version } from "$app/env";
 import { apiUrl } from "../network/api-url";
-import type { DataJSON } from "@bloknote/climbing-data-gen";
+import type { DataJSON } from "@bloknote/common";
 import type { OsmFeature } from "osm-api";
 import type { SectorStats } from "@bloknote/osm-climbing";
 import type { DiagnosticStatus } from "#lib/data/parse/diagnostics.js";

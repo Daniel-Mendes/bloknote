@@ -1,4 +1,4 @@
-import type { DataJSON } from "@bloknote/climbing-data-gen";
+import type { DataJSON } from "@bloknote/common";
 import type { Key, OsmFeature, OsmNode, OsmRelation, OsmWay, Tags } from "osm-api";
 import type { DataTree } from "#lib/types.js";
 import {

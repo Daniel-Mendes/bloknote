@@ -1,4 +1,4 @@
-import type { Coordinates } from "@bloknote/climbing-data-gen";
+import type { Coordinates } from "@bloknote/common";
 import { haversineMeters } from "@bloknote/common";
 import type { DataTree } from "#lib/types.js";
 import { featureToType, getName } from "./data.js";

@@ -1123,7 +1123,7 @@
 
 <script lang="ts">
   import { onMount } from "svelte";
-  import type { GeographicFolderElement } from "@bloknote/climbing-data-gen";
+  import type { GeographicFolderElement } from "@bloknote/common";
   import { getSidebarSelection } from "./shell/sidebar/selection.svelte";
 
   let {

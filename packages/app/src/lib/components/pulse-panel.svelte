@@ -1,6 +1,6 @@
 <script lang="ts">
   import { building } from "$app/env";
-  import type { DataJSON } from "@bloknote/climbing-data-gen";
+  import type { DataJSON } from "@bloknote/common";
   import type { OsmFeature, OsmFeatureType } from "osm-api";
   import { getFeatureHistory } from "osm-api";
   import { getAppState } from "#lib/data/app-state.js";

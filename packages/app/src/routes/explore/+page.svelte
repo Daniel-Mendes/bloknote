@@ -3,7 +3,7 @@
   import { resolve } from "$app/paths";
   import { page } from "$app/state";
   import { onMount } from "svelte";
-  import type { DataJSON } from "@bloknote/climbing-data-gen";
+  import type { DataJSON } from "@bloknote/common";
   import type { OsmFeature } from "osm-api";
   import { localDb } from "#lib/data/db/local-db.svelte.js";
   import { searchState } from "#lib/components/shell/sidebar/search-state.svelte.js";

@@ -10,7 +10,7 @@
   import { getLocalizedName } from "#lib/data/parse/localized-name.js";
   import { getParentSlug } from "#lib/helpers/slug.js";
   import { pageTitle } from "#lib/page-title.js";
-  import type { DataJSON } from "@bloknote/climbing-data-gen";
+  import type { DataJSON } from "@bloknote/common";
 
   const slug = $derived(page.params.slug ?? "");
   let nearest = $state<{ slug: string; feature: DataJSON } | undefined>();

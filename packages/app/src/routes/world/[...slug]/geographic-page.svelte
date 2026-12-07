@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { DataTree } from "#lib/types.js";
   import ChildrenTable from "./children-table.svelte";
-  import type { GeographicFolderElement } from "@bloknote/climbing-data-gen";
+  import type { GeographicFolderElement } from "@bloknote/common";
   import { getDefaultGradingScales } from "#lib/data/parse/region-grading.js";
   import { page } from "$app/state";
   import Loader from "#components/ui/loader.svelte";

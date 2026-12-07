@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { DataJSON } from "@bloknote/climbing-data-gen";
+import type { DataJSON } from "@bloknote/common";
 import {
   findDuplicatedRoutePartNames,
   findRoutePartPairs,

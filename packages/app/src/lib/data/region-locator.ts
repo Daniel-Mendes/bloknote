@@ -1,5 +1,5 @@
 import { resolve as resolvePath } from "$app/paths";
-import type { GeographicFolderElement } from "@bloknote/climbing-data-gen";
+import type { GeographicFolderElement } from "@bloknote/common";
 import { haversineMeters } from "@bloknote/common";
 import type { IndexNode } from "@bloknote/reverse-geocoding-data";
 import type { AppState } from "./app-state.js";
@@ -7,7 +7,7 @@ import { featureToType } from "./parse/data.js";
 import { getLocalizedName } from "./parse/localized-name.js";
 import { getTreeCenter } from "./route-location.js";
 import type { DataTree } from "#lib/types.js";
-import type { Coordinates } from "@bloknote/climbing-data-gen";
+import type { Coordinates } from "@bloknote/common";
 
 export interface ParentOption {
   slug: string;
