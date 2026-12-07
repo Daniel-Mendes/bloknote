@@ -41,6 +41,14 @@ jobs:
 
       - run: bun install --frozen-lockfile
 
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache the Rust build of the data pipeline
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates/data-gen
+
       - name: Compute the OSM raw cache key
         id: raw_key
         # The raw caches are kept current with the OSM replication diffs (issue #416), so the
@@ -58,14 +66,14 @@ jobs:
           # corrupt cache falls back to a fresh download; bump the key suffix to force a refresh
           # (v3 added the climbing cache to the set).
           path: |
-            packages/climbing-data-gen/src/climbing.json
-            packages/climbing-data-gen/src/cliffs.json
-            packages/climbing-data-gen/src/cliffs-*.json
+            packages/climbing-data/src/climbing.json
+            packages/climbing-data/src/cliffs.json
+            packages/climbing-data/src/cliffs-*.json
           key: ${{ runner.os }}-raw-osm-v3-${{ steps.raw_key.outputs.week }}
           restore-keys: ${{ runner.os }}-raw-osm-v3-
 
       - run: bun run build:reverse-geocoding-data
-      - run: bun run build:climbing-data-gen
+      - run: bun run build:climbing-data
 
       - name: Check if data changed
         id: check_data
@@ -74,7 +82,7 @@ jobs:
             echo "should_deploy=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          NEW_VER=$(bun -e "console.log(JSON.parse(await Bun.file('packages/climbing-data-gen/build/world/data-version.json').text()).version)")
+          NEW_VER=$(bun -e "console.log(JSON.parse(await Bun.file('packages/climbing-data/build/world/data-version.json').text()).version)")
           LIVE_URL="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/api/world/data-version.json"
           LIVE_VER=$(curl -fsSL "$LIVE_URL" | bun -e "console.log(JSON.parse(await Bun.stdin.text()).version)" 2>/dev/null || echo "")
           echo "New data version: $NEW_VER"

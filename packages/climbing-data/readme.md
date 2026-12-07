@@ -1,25 +1,23 @@
 # Climbing data
 
-Generate a static API for the climbing data of the whole world from Overpass queries, organized
-with the worldwide boundaries from `@bloknote/reverse-geocoding-data`.
-
-## Usage
+Raw OSM caches and the generated static API for the climbing data of the whole world, organized
+with the worldwide boundaries from `@bloknote/reverse-geocoding-data`. The generation pipeline is
+the Rust binary in [`crates/data-gen`](../../crates/data-gen) — run it with:
 
 ```bash
-bun install
-bun run build
+bun run build:climbing-data
 ```
+
+See [agents.md](./agents.md) for the pipeline architecture and the update model.
 
 ## Download
 
-The build bootstraps the raw caches with Overpass queries, then keeps them current with the OSM
+The pipeline bootstraps the raw caches with Overpass queries, then keeps them current with the OSM
 replication diffs (issue #416): the `.osc` change files that planet.osm.org publishes every hour
 and every day are applied on top of the cached snapshots, deleted elements are pruned, and the
 changed ways and relations are re-fetched from Overpass with their coordinates. A full Overpass
-download only happens when the cache is missing or older than a month, or when the incremental
-update keeps failing — both methods are always tried before failing, and a stale cache is kept
-when even the full download fails. Failed requests are retried with constant delays. Run
-`bun run update` to force a full refresh and regenerate the API on demand.
+download only happens when a cache is missing or older than a month, or explicitly with
+`--redownload` when a drifted cache cannot be fixed by the diffs.
 
 The cliffs are split into one query per zone, derived from the hierarchy index and small enough
 for the overpass.ch free plan (60 s cap, issue #416). The zones overlap and the merge
@@ -39,3 +37,4 @@ the shards to `build/api/osm-index/` when it builds the static site.
 The reverse-geocoding package's source boundary files remain build inputs for data generation and
 the boundary editor. Only its generated `output/hierarchy-index.json` is included in the app build;
 the editor downloads the source GeoJSON files directly from this repository on GitHub.
+

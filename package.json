@@ -58,7 +58,7 @@
     "preview": "cd packages/app && bun run preview",
     "build": "cd packages/app && bun run build",
     "build:reverse-geocoding-data": "cd packages/reverse-geocoding-data && bun run build",
-    "build:climbing-data-gen": "cd packages/climbing-data-gen && bun run build",
+    "build:climbing-data": "cargo run --release --manifest-path crates/data-gen/Cargo.toml",
     "fmt": "bun fmt",
     "fmt:check": "bun fmt --check",
     "lint": "bun lint",

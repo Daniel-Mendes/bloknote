@@ -1,0 +1,158 @@
+//! Entry point of the data generation pipeline (main.ts, issue #418): bootstraps the raw climbing
+//! and cliffs caches from Overpass when they are missing, keeps them current with the OSM
+//! replication diffs (hourly or daily .osc files), and generates the static world API.
+//!
+//! Usage:
+//!   data-gen                      apply the OSM diffs, then generate the static API
+//!   data-gen --no-update          generate the static API from the caches as they are
+//!   data-gen --redownload         force a full Overpass bootstrap of climbing + cliffs data
+//!   data-gen --redownload-cliffs  force a full Overpass bootstrap of the cliffs data only
+//!   data-gen --redownload-climbing
+//!
+//! The diffs must be able to recompute the latest state. When a cache drifts away (invalid or
+//! beyond the replication window), the run fails and asks for an explicit `--redownload` instead
+//! of silently going through the new data again.
+
+mod cliffs;
+mod download;
+mod geo;
+mod osc;
+mod replication;
+mod rss;
+mod static_api;
+#[cfg(test)]
+mod tests;
+mod types;
+mod util;
+mod world_points;
+
+use std::path::{Path, PathBuf};
+
+use crate::replication::DiffUpdateOptions;
+
+fn repo_root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().expect("failed to resolve the repository root")
+}
+
+/// Loads packages/app/.env.local so that the overpass.ch API key is configured in a single place
+/// (issue #285). Real environment variables take precedence over the file.
+fn load_env_local(path: &Path) {
+    let Ok(content) = std::fs::read_to_string(path) else { return };
+    for line in content.lines() {
+        let Some((key, value)) = line.split_once('=') else { continue };
+        if key.is_empty() || !key.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_') {
+            continue;
+        }
+        if std::env::var_os(key).is_none() {
+            let value = value.trim().trim_matches('"').trim_matches('\'');
+            std::env::set_var(key, value);
+        }
+    }
+}
+
+fn fail(message: &str) -> ! {
+    eprintln!("error: {message}");
+    std::process::exit(1)
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.iter().any(|a| a == "--help" || a == "-h") {
+        println!("flags: --redownload | --redownload-climbing | --redownload-cliffs | --no-update");
+        return;
+    }
+    let redownload = args.iter().any(|a| a == "--redownload");
+    let redownload_climbing = redownload || args.iter().any(|a| a == "--redownload-climbing");
+    let redownload_cliffs = redownload || args.iter().any(|a| a == "--redownload-cliffs");
+    let no_update = args.iter().any(|a| a == "--no-update");
+
+    let root = repo_root();
+    load_env_local(&root.join("packages/app/.env.local"));
+
+    let cache_directory = root.join("packages/climbing-data/src");
+    let climbing_cache = cache_directory.join("climbing.json");
+    let cliffs_cache = cache_directory.join("cliffs.json");
+    let rss_previous_versions_cache = cache_directory.join("rss-previous-versions.json");
+    let out_api_directory = root.join("packages/climbing-data/build");
+    let geo_index_file = root.join("packages/reverse-geocoding-data/output/hierarchy-index.json");
+    let reverse_geocoding_data_directory = root.join("packages/reverse-geocoding-data/data");
+
+    // Climbing data: bootstrap from Overpass when missing, then only apply the OSM diffs
+    ensure_fresh_cache(
+        &climbing_cache,
+        world_points::WORLD_CLIMBING_QUERY,
+        redownload_climbing,
+        no_update,
+        "climbing data",
+        &DiffUpdateOptions {
+            selector: &world_points::matches_world_climbing_query,
+            filter_key: "climbing",
+            out: "center",
+            subject: "climbing data",
+        },
+    )
+    .unwrap_or_else(|error| fail(&format!("{error}\nRun `data-gen --redownload` to bootstrap the cache from Overpass.")));
+
+    // Keep the current API available if downloading the source data fails: the output directory is
+    // only replaced once the source caches are ready.
+    if out_api_directory.exists() {
+        println!("Deleting existing output directory at {}", out_api_directory.display());
+        std::fs::remove_dir_all(&out_api_directory).expect("failed to delete the output directory");
+    }
+
+    let options = static_api::StaticApiOptions {
+        out_api_directory: &out_api_directory,
+        geo_index_file: &geo_index_file,
+        reverse_geocoding_data_directory: &reverse_geocoding_data_directory,
+        rss_previous_versions_cache: &rss_previous_versions_cache,
+    };
+    let elements = static_api::read_osm_data(&[climbing_cache]);
+    static_api::write_static_api(&options, &elements);
+
+    // Cliffs are auxiliary data (issue #55): a failed download must not break the climbing API,
+    // which was already generated above.
+    let cliffs_result = cliffs::download_cliffs_data(&geo_index_file, &cliffs_cache, redownload_cliffs, no_update)
+        .and_then(|_| cliffs::generate_cliff_files(&geo_index_file, &reverse_geocoding_data_directory, &cliffs_cache, &out_api_directory));
+    if let Err(error) = cliffs_result {
+        println!("warning: Skipping the cliffs files (issue #55): {error}");
+    }
+}
+
+/// Keeps a raw Overpass cache current: applies the OSM replication diffs on top of it, falling
+/// back to a full Overpass bootstrap only when the cache is missing. A stale cache (beyond the
+/// replication window) or a cache the diffs cannot fix is a hard error: the diffs must be able to
+/// recompute the latest state, and drift is fixed with an explicit `--redownload`.
+fn ensure_fresh_cache(
+    cache_path: &Path,
+    bootstrap_query: &str,
+    force: bool,
+    no_update: bool,
+    subject: &str,
+    options: &DiffUpdateOptions,
+) -> Result<(), String> {
+    if force || !cache_path.exists() {
+        println!("Bootstrapping {subject} from Overpass...");
+        return download::download_overpass_data(bootstrap_query, cache_path, force, subject, true);
+    }
+    if no_update {
+        return Ok(());
+    }
+    // Transient network failures are retried; permanent ones ask for a manual redownload
+    let attempts = 3;
+    for attempt in 1..=attempts {
+        match replication::update_cache_with_diffs(cache_path, options) {
+            Ok(()) => return Ok(()),
+            Err(error) => {
+                if error.downcast_ref::<replication::PermanentDiffError>().is_some() || attempt == attempts {
+                    return Err(error.to_string());
+                }
+                println!(
+                    "warning: {subject}: incremental OSM update failed ({error}), retrying in 30 s ({} tries left)",
+                    attempts - attempt
+                );
+                std::thread::sleep(std::time::Duration::from_secs(30));
+            }
+        }
+    }
+    Ok(())
+}
