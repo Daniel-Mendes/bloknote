@@ -8,7 +8,7 @@ import {
   SpaceRecordEntry,
 } from "@bloknote/common";
 
-import { db } from "../database/client";
+import { db } from "../../database/client";
 
 export type StoredRating = SpaceRecordEntry<RatingRecord>;
 
@@ -68,39 +68,78 @@ export function remove(uri: AtUriString): void {
 
 export function getByUri(uri: AtUriString) {}
 
-export function getByOsmIdentifier(osm_type: BasicOsmType, osm_id: number) {
+export function getByOsmIdentifier(
+  osm_type: BasicOsmType,
+  osm_id: number,
+): Response {
   const rows = getByOsmIdentifierStatement.all(osm_type, osm_id) as {
     rating: number;
     author: string;
   }[];
 
   if (rows.length === 0) {
-    return Response.json(
-      {
-        error: "Rating not found",
+    return Response.json({
+      data: {
+        subject: { type: osm_type, id: osm_id },
+        rating: { average: null, count: 0, distribution: [] },
+        ratings: [],
       },
-      { status: 404 },
-    );
+    });
   }
 
   const ratings = rows.map(({ rating, author }) => ({
     value: normalizedRatingToStars(rating),
     author,
   }));
+
+  const total = rows.reduce((sum, row) => sum + row.rating, 0);
+
   const average =
-    Math.round(
-      (rows.reduce((total, row) => total + row.rating, 0) /
-        rows.length /
-        MAX_RATING) *
-        5 *
-        100,
-    ) / 100;
+    Math.round((total / rows.length / MAX_RATING) * 5 * 100) / 100;
+
+  const distribution = Array.from({ length: 5 }, (_, index) => {
+    const value = index + 1;
+
+    return {
+      value,
+      count: rows.filter((row) => normalizedRatingToStars(row.rating) === value)
+        .length,
+    };
+  });
 
   return Response.json({
-    osm: { type: osm_type, id: osm_id },
-    rating: { average, count: rows.length },
-    ratings,
+    data: {
+      subject: { type: osm_type, id: osm_id },
+      rating: { average, count: rows.length, distribution },
+      ratings,
+    },
   });
 }
 
-export function getStats() {}
+export function list(osm_type: BasicOsmType, osm_id: number): Response {
+  const ratings = getByOsmIdentifierStatement.all(osm_type, osm_id) as {
+    rating: number;
+    author: string;
+  }[];
+
+  if (ratings.length === 0) {
+    return Response.json({
+      data: {
+        subject: { type: osm_type, id: osm_id },
+        ratings: [],
+      },
+    });
+  }
+
+  // const ratings = rows.map(({ rating, author }) => ({
+  //   value: normalizedRatingToStars(rating),
+  //   author,
+  // }));
+
+  return Response.json({
+    data: {
+      subject: { type: osm_type, id: osm_id },
+      ratings,
+    },
+  });
+}

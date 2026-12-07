@@ -14,8 +14,8 @@ CREATE TABLE IF NOT EXISTS ratings (
   indexed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE INDEX idx_ratings_subject
+CREATE INDEX IF NOT EXISTS idx_ratings_subject
   ON ratings (osm_type, osm_id);
 
-CREATE INDEX idx_ratings_author
+CREATE INDEX IF NOT EXISTS idx_ratings_author
   ON ratings (author);
