@@ -33,13 +33,19 @@ const getSummaryStatement = db.prepare(`
       SELECT COUNT(*) AS count
       FROM comments
       WHERE osm_type = ? AND osm_id = ?
+    ),
+    tick_stats AS (
+      SELECT COUNT(*) AS count
+      FROM ticks
+      WHERE osm_type = ? AND osm_id = ?
     )
   SELECT
     rating_stats.average AS ratings_average,
     rating_stats.count AS ratings_count,
     bookmark_stats.count AS bookmarks_count,
-    comment_stats.count AS comments_count
-  FROM rating_stats, bookmark_stats, comment_stats;
+    comment_stats.count AS comments_count,
+    tick_stats.count AS ticks_count
+  FROM rating_stats, bookmark_stats, comment_stats, tick_stats;
 `);
 
 interface SummaryResult {
@@ -47,10 +53,20 @@ interface SummaryResult {
   ratings_count: number;
   bookmarks_count: number;
   comments_count: number;
+  ticks_count: number;
 }
 
 export function getSummary(osm_type: BasicOsmType, osm_id: number) {
-  const params = Array(3).fill([osm_type, osm_id]).flat();
+  const params = [
+    osm_type,
+    osm_id, // ratings
+    osm_type,
+    osm_id, // bookmarks
+    osm_type,
+    osm_id, // comments
+    osm_type,
+    osm_id, // ticks
+  ];
   const summary = getSummaryStatement.get(...params) as SummaryResult;
 
   return Response.json({
@@ -65,6 +81,9 @@ export function getSummary(osm_type: BasicOsmType, osm_id: number) {
     },
     comments: {
       count: summary.comments_count,
+    },
+    ticks: {
+      count: summary.ticks_count,
     },
   });
 }

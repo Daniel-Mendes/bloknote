@@ -51,7 +51,7 @@ const getEffectiveRatingsStatement = db.prepare(`
     FROM ratings
     WHERE osm_type = ? AND osm_id = ?
   )
-  SELECT uri, cid, author, rating, created_at
+  SELECT uri, cid, author, rating, created_at as createdAt
   FROM ranked_ratings
   WHERE position = 1
   ORDER BY created_at DESC, uri DESC

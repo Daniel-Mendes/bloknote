@@ -35,7 +35,7 @@ const removeStatement = db.prepare(`
 `);
 
 const listStatement = db.prepare(`
-  SELECT author, created_at
+  SELECT author, created_at as createdAt
   FROM bookmarks
   WHERE osm_type = ? AND osm_id = ?`);
 

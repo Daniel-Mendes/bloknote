@@ -37,7 +37,7 @@ const removeStatement = db.prepare(`
 `);
 
 const listStatement = db.prepare(`
-  SELECT text, author, created_at
+  SELECT text, author, created_at as createdAt
   FROM comments
   WHERE osm_type = ? AND osm_id = ?`);
 
