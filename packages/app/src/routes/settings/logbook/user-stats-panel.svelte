@@ -8,19 +8,30 @@
     extractRouteStyle,
     getCoordinates,
     getGrade,
+    getGradeBins,
     getGradeReference,
     getLength,
+    disciplineForStyle,
+    styleFromGradeScale,
     STAT_STYLE_COLORS,
     STAT_STYLE_LABELS,
+    type GradeBin,
+    type StatDisciplineSummary,
+    type StatGradeType,
+    type StatStyleKey,
   } from "@bloknote/osm-climbing";
   import type { Grade } from "#lib/types.js";
   import type { OsmFeature, Tags } from "osm-api";
+  import type { ScaleId } from "@bloknote/holy-grade";
+  import { gradingScales } from "#lib/data/grading-scales.svelte.js";
   import { Button } from "#components/ui/button/index.js";
+  import { showToast } from "#components/toasts.svelte.js";
   import LogbookChartCard from "./logbook-chart-card.svelte";
   import LogbookBarChart from "./logbook-bar-chart.svelte";
   import LogbookProgressionChart from "./logbook-progression-chart.svelte";
   import LogbookCalendar from "./logbook-calendar.svelte";
   import LogbookStyleBar from "./logbook-style-bar.svelte";
+  import GradeHistogram from "#components/charts/grade-histogram.svelte";
   import {
     ascentCounts,
     distanceStats,
@@ -132,7 +143,9 @@
         tick,
         grade,
         gradeRef: resolved?.gradeRef ?? (grade ? getGradeReference({ "climbing:grade": tick.grade } as Tags) : undefined),
-        routeStyle: resolved?.style,
+        // Ticks whose route is not resolved (or has no style tags) still land in the difficulty
+        // graph their parsed grade implies, like the area charts do (issue #413)
+        routeStyle: resolved?.style ?? (parsedGrade ? styleFromGradeScale(parsedGrade.scale) : undefined),
         length: resolved?.length,
         coordinates: resolved?.coordinates,
       } satisfies LogbookTickDatum;
@@ -166,23 +179,59 @@
     return STAT_STYLE_LABELS[style as keyof typeof STAT_STYLE_LABELS] ?? style;
   }
 
-  /** One difficulty histogram per route style, like the sector graphs (issue #406) */
+  function showNotice(label: string) {
+    showToast(`No ${label} logs to show.`);
+  }
+
+  /** The display scale of a difficulty group, matching how the tick grades are converted */
+  function displayScale(type: StatGradeType): ScaleId {
+    if (type === "route") return gradingScales.effective("route") as ScaleId;
+    if (type === "boulder") return gradingScales.effective("boulder") as ScaleId;
+    if (type === "ice") return "WI";
+    if (type === "aid") return "Aid";
+    return gradingScales.effective("viaFerrata") as ScaleId;
+  }
+
+  /**
+   * One difficulty histogram per climbing style, reusing the area charts' component (issue #413):
+   * ticks whose style is unknown are grouped by the style their parsed grade implies, and only
+   * ticks with a known grade reference take part (the area charts' "ungraded" bucket does not
+   * apply to the logbook).
+   */
   const difficultyGroups = $derived.by(() => {
-    const groups = new Map<string, LogbookTickDatum[]>();
+    const groups = new Map<StatStyleKey, StatDisciplineSummary>();
     for (const datum of filteredData) {
       if (!datum.grade || datum.gradeRef === undefined) continue;
-      const style = datum.routeStyle ?? "unknown";
-      const existing = groups.get(style);
-      if (existing) existing.push(datum);
-      else groups.set(style, [datum]);
+      const style = (datum.routeStyle ?? "unknown") as StatStyleKey;
+      const group = groups.get(style) ?? {
+        type: disciplineForStyle(style),
+        total: 0,
+        ungraded: 0,
+        styles: [{ style, total: 0, ungraded: 0, grades: {} }],
+      };
+      group.total++;
+      group.styles[0]!.total++;
+      group.styles[0]!.grades[datum.gradeRef] = (group.styles[0]!.grades[datum.gradeRef] ?? 0) + 1;
+      groups.set(style, group);
     }
     // Stable order: known styles in their label order first, unknown last (the "unknown" key of
     // STAT_STYLE_LABELS is skipped here so it is not pushed twice — issue #408 followup)
-    const keys = Object.keys(STAT_STYLE_LABELS).filter((key) => key !== "unknown" && groups.has(key));
+    const keys = Object.keys(STAT_STYLE_LABELS).filter((key) => key !== "unknown" && groups.has(key as StatStyleKey));
     if (groups.has("unknown")) keys.push("unknown");
     for (const key of groups.keys()) if (!keys.includes(key)) keys.push(key);
-    return keys.map((key) => ({ style: key, data: groups.get(key)! }));
+    return keys.map((key) => ({ style: key as StatStyleKey, stats: groups.get(key as StatStyleKey)! }));
   });
+
+  /** The grade bin matching an active "bin" filter of this group, for the chart highlight */
+  function selectedBinFor(style: StatStyleKey, scale: ScaleId): string | undefined {
+    if (filter?.kind !== "bin" || (filter.style ?? "unknown") !== style) return undefined;
+    const [min = 0, max = 0] = filter.value.split("-").map(Number);
+    return getGradeBins(scale).find((bin) => bin.min === min && bin.max === max)?.id;
+  }
+
+  function selectBin(style: StatStyleKey, bin: GradeBin) {
+    pick({ kind: "bin", value: `${bin.min}-${bin.max}`, style, label: bin.label });
+  }
 
   function pick(next: LogbookFilter) {
     onfilter(next);
@@ -242,15 +291,21 @@
 
     <div class="grid min-w-0 gap-3 lg:grid-cols-2">
       {#each difficultyGroups as group (group.style)}
+        {@const scale = displayScale(disciplineForStyle(group.style))}
         <LogbookChartCard title="{styleLabel(group.style)} difficulty">
-          <LogbookBarChart
-            data={gradeHistogram(group.data)}
-            label="Log count by grade"
-            color={() => STAT_STYLE_COLORS[group.style as keyof typeof STAT_STYLE_COLORS] ?? "var(--primary)"}
-            selected={filter?.kind === "grade" && (filter.style ?? "unknown") === group.style
-              ? filter.value
+          <GradeHistogram
+            stats={group.stats}
+            {scale}
+            label={styleLabel(group.style)}
+            selectedBin={selectedBinFor(group.style, scale)}
+            selectedStyle={filter?.kind === "bin" && (filter.style ?? "unknown") === group.style
+              ? group.style
               : undefined}
-            onclick={(datum) => pick({ kind: "grade", value: datum.key, style: group.style })}
+            onselectall={() => pick({ kind: "style", value: group.style })}
+            onselectstyle={() => pick({ kind: "style", value: group.style })}
+            onselectungraded={() => {}}
+            onselect={(bin: GradeBin) => selectBin(group.style, bin)}
+            onempty={showNotice}
           />
         </LogbookChartCard>
       {/each}

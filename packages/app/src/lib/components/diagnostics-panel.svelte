@@ -384,6 +384,21 @@
                   <span>{diag.title}</span>
                 </div>
                 <p class="text-xs text-muted-foreground">{diag.description}</p>
+                {#if appState.osmUser.loggedIn && fixes.length > 0}
+                  <div class="relative z-20 flex flex-wrap gap-1.5 pt-1">
+                    {#each fixes as fix (fix.label)}
+                      <Button
+                        size="xs"
+                        variant="outline"
+                        disabled={fixingSlugs.has(entry.slug)}
+                        onclick={() => applyFix(entry.slug, fix.patch, entry.feature)}
+                      >
+                        <span class="icon-[lucide--wrench] shrink-0 size-4"></span>
+                        {fix.label}
+                      </Button>
+                    {/each}
+                  </div>
+                {/if}
                 {#if appState.osmUser.loggedIn && diag.resolver}
                   <div class="relative z-20 pt-1">
                     {#if diag.resolver === "climbing-style"}
@@ -412,20 +427,6 @@
                         }}
                       />
                     {/if}
-                  </div>
-                {:else if appState.osmUser.loggedIn && fixes.length > 0}
-                  <div class="relative z-20 flex flex-wrap gap-1.5 pt-1">
-                    {#each fixes as fix (fix.label)}
-                      <Button
-                        size="xs"
-                        variant="outline"
-                        disabled={fixingSlugs.has(entry.slug)}
-                        onclick={() => applyFix(entry.slug, fix.patch, entry.feature)}
-                      >
-                        <span class="icon-[lucide--wrench] shrink-0 size-4"></span>
-                        {fix.label}
-                      </Button>
-                    {/each}
                   </div>
                 {/if}
               </li>

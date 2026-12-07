@@ -11,6 +11,7 @@ import {
   isViaFerrata,
   parseClimbingLength,
   scaleIdToTag,
+  styleFromGradeScale,
 } from "@bloknote/osm-climbing";
 import { findDuplicatedRoutePartNames, isRoutePartOf } from "./route-parts.js";
 import { getName } from "./data.js";
@@ -218,6 +219,11 @@ export function getFeatureDiagnostics(
   const primaryGradeKeys = presentGradeKeys.filter((k) => !SECONDARY_GRADE_KEYS.has(k));
 
   if (!routePartOfParent && featureType === "route" && classifyClimbStyle(tags) === "unknown") {
+    // A grade whose scale determines a style (Fontainebleau → boulder, WI → ice, ...) allows a
+    // one-click fix; route-family grades leave the choice to the style picker (issue #413)
+    const parsed = getGrade(tags);
+    const inferred = styleFromGradeScale(parsed?.v.scale);
+    const styleTag = inferred && inferred !== "viaferrata" ? (`climbing:${inferred}` as Key) : undefined;
     diagnostics.push({
       id: "missing:climbing-style",
       severity: "warning",
@@ -225,6 +231,14 @@ export function getFeatureDiagnostics(
       description:
         "This route is neither sport, trad, top-rope, deep-water, boulder, ice, mixed, dry-tooling, aid, nor via ferrata. Add its climbing style so it can be filtered accurately.",
       tags: ["climbing:sport", "climbing:trad"],
+      fixes: styleTag
+        ? [
+            {
+              label: `Set ${styleTag}=yes (from the ${parsed!.v.scale} grade)`,
+              patch: { set: { [styleTag]: "yes" } },
+            },
+          ]
+        : undefined,
       resolver: "climbing-style",
     });
   }

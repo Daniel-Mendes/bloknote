@@ -3,6 +3,7 @@ import type { Grade } from "#lib/types.js";
 
 export type LogbookFilterKind =
   | "grade"
+  | "bin"
   | "period"
   | "weekday"
   | "ascent"
@@ -17,6 +18,8 @@ export interface LogbookFilter {
   kind: LogbookFilterKind;
   value: string;
   style?: string;
+  /** Pretty label of the selection (e.g. the grade bin "5 · 5c+/6a"), shown in the filter chip (issue #413) */
+  label?: string;
 }
 
 export interface TickChartMeta {
@@ -28,6 +31,7 @@ export interface TickChartMeta {
 
 const kinds = new Set<LogbookFilterKind>([
   "grade",
+  "bin",
   "period",
   "weekday",
   "ascent",
@@ -48,14 +52,19 @@ export function tickStyle(tick: TickRecord): string {
 }
 
 export function serializeLogbookFilter(filter: LogbookFilter | undefined): string {
-  return filter ? [filter.kind, filter.value, filter.style ?? ""].join("|") : "";
+  return filter ? [filter.kind, filter.value, filter.style ?? "", filter.label ?? ""].join("|") : "";
 }
 
 export function parseLogbookFilter(value: string | null): LogbookFilter | undefined {
   if (!value || value.length > 200) return;
-  const [kind, selected, style] = value.split("|");
+  const [kind, selected, style, label] = value.split("|");
   if (!kinds.has(kind as LogbookFilterKind) || !selected) return;
-  return { kind: kind as LogbookFilterKind, value: selected, ...(style ? { style } : {}) };
+  return {
+    kind: kind as LogbookFilterKind,
+    value: selected,
+    ...(style ? { style } : {}),
+    ...(label ? { label } : {}),
+  };
 }
 
 export function toggleLogbookFilter(
@@ -79,6 +88,14 @@ export function matchesLogbookFilter(
         gradeKey(meta.grade) === filter.value &&
         (!filter.style || (meta.style ?? "unknown") === filter.style)
       );
+    case "bin": {
+      // A grade bin selected in the difficulty histograms: value is "min-max" over the grade
+      // reference ranking (issue #413)
+      if (meta.gradeRef === undefined) return false;
+      const [min = 0, max = 0] = filter.value.split("-").map(Number);
+      const inBin = meta.gradeRef > min && meta.gradeRef <= max;
+      return inBin && (!filter.style || (meta.style ?? "unknown") === filter.style);
+    }
     case "period": {
       const period = filter.value.length === 4 ? date?.slice(0, 4) : date?.slice(0, 7);
       return period === filter.value && (!filter.style || (meta.style ?? "unknown") === filter.style);
@@ -112,6 +129,9 @@ export function matchesLogbookFilter(
 export function logbookFilterLabel(filter: LogbookFilter): string {
   if (filter.kind === "grade") {
     return filter.style ? `${filter.style}: ${filter.value.replace(":", " · ")}` : filter.value.replace(":", " · ");
+  }
+  if (filter.kind === "bin") {
+    return filter.label ? `${filter.style ? `${filter.style}: ` : ""}${filter.label}` : filter.value;
   }
   if (filter.kind === "period") return filter.style ? `${filter.value} · ${filter.style}` : filter.value;
   if (filter.kind === "range") return filter.value.replace("/", " → ");

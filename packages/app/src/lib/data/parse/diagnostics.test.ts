@@ -51,6 +51,27 @@ describe("getFeatureDiagnostics", () => {
     expect(missingName?.resolver).toBe("name");
   });
 
+  it("offers a one-click style fix inferred from a grade that determines the style (issue #413)", () => {
+    const diagnostic = getFeatureDiagnostics(
+      route({ sport: "climbing", climbing: "route_bottom", "climbing:grade": "V5" }),
+    ).find((d) => d.id === "missing:climbing-style");
+
+    expect(diagnostic?.fixes).toEqual([
+      { label: "Set climbing:boulder=yes (from the Hueco grade)", patch: { set: { "climbing:boulder": "yes" } } },
+    ]);
+    // The full style picker stays available next to the one-click fix
+    expect(diagnostic?.resolver).toBe("climbing-style");
+  });
+
+  it("does not guess the style of a route-family grade (issue #413)", () => {
+    const diagnostic = getFeatureDiagnostics(
+      route({ sport: "climbing", climbing: "route_bottom", "climbing:grade:french": "6a" }),
+    ).find((d) => d.id === "missing:climbing-style");
+
+    expect(diagnostic?.fixes).toBeUndefined();
+    expect(diagnostic?.resolver).toBe("climbing-style");
+  });
+
   it("does not require route metadata on way endpoints", () => {
     const diagnostics = getFeatureDiagnostics(
       route({ climbing: "route_bottom" }),
