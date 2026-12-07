@@ -2,6 +2,7 @@ node_modules/
 src/climbing-data.json
 src/climbing.json
 src/cliffs.json
+src/cliffs-*.json
 build/
 src/world-climbing-points.json
 src/climbing-data/

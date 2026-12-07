@@ -1,5 +1,6 @@
-import { existsSync, readFileSync, writeFileSync } from "fs";
+import { existsSync, readFileSync, renameSync, writeFileSync } from "fs";
 import { dirname, join } from "path";
+import { HIERARCHY_INDEX } from "@bloknote/reverse-geocoding-data";
 import { downloadOverpassData } from "./download.ts";
 import { ReverseGeolocator } from "./reverse-geolocation.ts";
 import type { CliffPoint, OverpassRequest, RegionCliffs } from "./types.ts";
@@ -7,29 +8,112 @@ import type { CliffPoint, OverpassRequest, RegionCliffs } from "./types.ts";
 /**
  * Cliffs are downloaded on the build only (issue #55): there are more than a million of them
  * worldwide, which is too much for a client query, but per region and on demand (the app
- * downloads the cliffs.json of a region at high zoom) it stays reasonable. `out geom center`
- * without `meta` keeps the raw cache as small as possible while still carrying the geometry of
- * cliff ways, which the map draws as lines (issue #246): the app fetches full elements from the
- * OSM API when editing. Relations only get their center: their geometry is multi-member and too
- * bulky for the client.
+ * downloads the cliffs.json of a region at high zoom) it stays reasonable. `out geom` gives cliff
+ * ways their geometry, which the map draws as lines (issue #246, #415): the app fetches full
+ * elements from the OSM API when editing. Relations only get their representative point: their
+ * multi-member geometry is too bulky for the client.
  */
 export const WORLD_CLIFFS_QUERY = `
 [out:json][timeout:1800];
 nwr["natural"="cliff"];
 out geom;`;
 
+/**
+ * The worldwide download split in one query per continent (issue #416), each restricted to the
+ * bounding box of the continent in the hierarchy index — the same regions the cliffs are later
+ * geolocated into, so nothing that ends up in a regional cliffs.json can be missed. The boxes
+ * overlap, and the merge deduplicates by element id, which makes the split safe: a cliff crossing
+ * a box border is fetched by both neighbors and kept once.
+ */
+export function cliffZones(): { name: string; query: string }[] {
+  const margin = 0.25;
+  const world = JSON.parse(readFileSync(HIERARCHY_INDEX, "utf8")).world as Record<
+    string,
+    { _bbox?: { x0: number; x1: number; y0: number; y1: number } }
+  >;
+  return Object.entries(world)
+    .filter(([name, node]) => name !== "_bbox" && node?._bbox)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([name, node]) => {
+      const { x0, x1, y0, y1 } = node._bbox!;
+      // Overpass longitudes are [-180, 180]: the world bbox of the hierarchy index goes beyond
+      // both (dateline-crossing regions), so clamp
+      const bbox = [
+        Math.max(-90, y0 - margin),
+        Math.max(-180, x0 - margin),
+        Math.min(90, y1 + margin),
+        Math.min(180, x1 + margin),
+      ];
+      return { name, query: `[out:json][timeout:1800];\nnwr["natural"="cliff"](${bbox.join(",")});\nout geom;` };
+    });
+}
+
 export async function downloadCliffsData(
   outputFilePath: string,
   { force = false, onRetry }: { force?: boolean; onRetry?: (error: string) => void } = {},
 ): Promise<string> {
-  return downloadOverpassData(WORLD_CLIFFS_QUERY, outputFilePath, {
-    force,
-    onRetry,
-    subject: "cliffs data",
-    // The cliffs query runs far longer than the overpass.ch free plan allows (measured 244 s in
-    // December 2026, cap 60 s), so it keeps using the official instance (issue #285).
-    overpassCh: false,
-  });
+  if (!force && existsSync(outputFilePath)) {
+    try {
+      const cached = JSON.parse(readFileSync(outputFilePath, "utf8"));
+      if (Array.isArray(cached.elements)) {
+        console.log(`Using cached cliffs data from ${outputFilePath}`);
+        return outputFilePath;
+      }
+    } catch {
+      // Truncated or corrupted cache (e.g. cancelled CI job): fall through to a fresh download.
+    }
+    console.warn(`Invalid cliffs data cache at ${outputFilePath}: downloading a fresh copy`);
+  }
+
+  const zones = cliffZones();
+
+  if (zones.length === 0) {
+    // No hierarchy index (reverse-geocoding-data not built): fall back to one worldwide query
+    return downloadOverpassData(WORLD_CLIFFS_QUERY, outputFilePath, {
+      force,
+      onRetry,
+      subject: "cliffs data",
+      // The worldwide query runs far longer than the overpass.ch free plan allows (measured 244 s
+      // in December 2026, cap 60 s), so it keeps using the official instance (issue #285).
+      overpassCh: false,
+    });
+  }
+
+  // One cached download per continent, then a deduplicating merge into the single raw cache that
+  // generateCliffFiles reads. Zone caches are kept, so a failed run only re-downloads the missing
+  // continents on the next one.
+  const byId = new Map<string, OverpassRequest["elements"][number]>();
+  let base: OverpassRequest | undefined;
+  let timestamp = "";
+  let totalElements = 0;
+  for (const { name, query } of zones) {
+    const zoneFile = join(dirname(outputFilePath), `cliffs-${name}.json`);
+    await downloadOverpassData(query, zoneFile, {
+      force,
+      onRetry,
+      subject: `cliffs data (${name})`,
+      overpassCh: false,
+    });
+    const zone: OverpassRequest = JSON.parse(readFileSync(zoneFile, "utf8"));
+    base ??= zone;
+    timestamp = [timestamp, zone.osm3s?.timestamp_osm_base ?? ""].sort().at(-1)!;
+    totalElements += zone.elements.length;
+    for (const element of zone.elements) byId.set(`${element.type}/${element.id}`, element);
+  }
+
+  const merged: OverpassRequest = {
+    ...base!,
+    osm3s: { ...base!.osm3s, timestamp_osm_base: timestamp },
+    elements: [...byId.values()],
+  };
+  const temporaryPath = `${outputFilePath}.tmp`;
+  writeFileSync(temporaryPath, JSON.stringify(merged));
+  renameSync(temporaryPath, outputFilePath);
+  console.log(
+    `cliffs: merged ${merged.elements.length} cliffs from ${zones.length} continents ` +
+      `(${totalElements - byId.size} duplicates removed in the overlapping boxes, data of ${timestamp})`,
+  );
+  return outputFilePath;
 }
 
 /** Cap on the number of coordinates kept per cliff way, to bound the size of cliffs.json */

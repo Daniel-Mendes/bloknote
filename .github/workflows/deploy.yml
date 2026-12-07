@@ -51,12 +51,14 @@ jobs:
       - name: Cache worldwide cliffs data
         uses: actions/cache@v6
         with:
-          # Raw Overpass response holding every natural=cliff with its geometry (~470 MB, issue #415).
-          # Downloading it can take a long time, and a failed download must not break the build
-          # (issue #55), so the raw cache is persisted between runs and rebuilt every week
-          # (issue #246). The v2 key invalidated the geometry-less caches downloaded before
-          # `out geom center` was fixed (issue #415).
-          path: packages/climbing-data-gen/src/cliffs.json
+          # Raw Overpass responses holding every natural=cliff with its geometry: one per continent
+          # plus the merged cache (~1.8 GB together, issue #415/#416). Downloading them can take a
+          # long time, and a failed download must not break the build (issue #55), so the raw
+          # caches are persisted between runs and rebuilt every week (issue #246). The v2 key
+          # invalidated the geometry-less caches downloaded before `out geom` was fixed (issue #415).
+          path: |
+            packages/climbing-data-gen/src/cliffs.json
+            packages/climbing-data-gen/src/cliffs-*.json
           key: ${{ runner.os }}-world-cliffs-v2-${{ steps.cliffs_key.outputs.week }}
           restore-keys: ${{ runner.os }}-world-cliffs-v2-
 
