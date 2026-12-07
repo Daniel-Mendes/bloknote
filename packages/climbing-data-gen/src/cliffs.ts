@@ -1,7 +1,7 @@
-import { existsSync, readFileSync, renameSync, writeFileSync } from "fs";
+import { existsSync, openSync, readFileSync, readSync, closeSync, readdirSync, renameSync, rmSync, writeFileSync } from "fs";
 import { dirname, join } from "path";
 import { HIERARCHY_INDEX } from "@bloknote/reverse-geocoding-data";
-import { downloadOverpassData } from "./download.ts";
+import { ensureFreshOverpassData, runPool } from "./replication.ts";
 import { ReverseGeolocator } from "./reverse-geolocation.ts";
 import type { CliffPoint, OverpassRequest, RegionCliffs } from "./types.ts";
 
@@ -18,82 +18,165 @@ export const WORLD_CLIFFS_QUERY = `
 nwr["natural"="cliff"];
 out geom;`;
 
+/** Predicate matching the tags selected by WORLD_CLIFFS_QUERY (issue #416) */
+export const matchesWorldCliffsQuery = (tags: Record<string, string>): boolean => tags.natural === "cliff";
+
+interface BBox {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+}
+
+/** Longest bbox dimension a single cliffs query may span (issue #416) */
+const ZONE_MAX_DEGREES = 20;
+/** Overlap of neighboring zone boxes: a cliff crossing a border is fetched twice and kept once */
+const ZONE_MARGIN = 0.25;
+
 /**
- * The worldwide download split in one query per continent (issue #416), each restricted to the
- * bounding box of the continent in the hierarchy index — the same regions the cliffs are later
- * geolocated into, so nothing that ends up in a regional cliffs.json can be missed. The boxes
- * overlap, and the merge deduplicates by element id, which makes the split safe: a cliff crossing
- * a box border is fetched by both neighbors and kept once.
+ * The worldwide download split into one query per zone (issue #416): the hierarchy index is walked
+ * down from the continents, packing sibling regions into groups whose bounding box stays within
+ * ZONE_MAX_DEGREES — small enough for the overpass.ch free plan (60 s cap, issue #285), while the
+ * deduplicating merge keeps the split safe. The zones come from the same regions the cliffs are
+ * later geolocated into, so nothing that ends up in a regional cliffs.json can be missed.
  */
 export function cliffZones(): { name: string; query: string }[] {
-  const margin = 0.25;
-  const world = JSON.parse(readFileSync(HIERARCHY_INDEX, "utf8")).world as Record<
-    string,
-    { _bbox?: { x0: number; x1: number; y0: number; y1: number } }
-  >;
-  return Object.entries(world)
-    .filter(([name, node]) => name !== "_bbox" && node?._bbox)
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([name, node]) => {
-      const { x0, x1, y0, y1 } = node._bbox!;
-      // Overpass longitudes are [-180, 180]: the world bbox of the hierarchy index goes beyond
-      // both (dateline-crossing regions), so clamp
-      const bbox = [
-        Math.max(-90, y0 - margin),
-        Math.max(-180, x0 - margin),
-        Math.min(90, y1 + margin),
-        Math.min(180, x1 + margin),
-      ];
-      return { name, query: `[out:json][timeout:1800];\nnwr["natural"="cliff"](${bbox.join(",")});\nout geom;` };
-    });
+  let world: Record<string, { _bbox?: BBox }>;
+  try {
+    world = JSON.parse(readFileSync(HIERARCHY_INDEX, "utf8")).world;
+  } catch {
+    // No hierarchy index (reverse-geocoding-data not built): the caller falls back to one query
+    return [];
+  }
+  const zones: { name: string; bbox: BBox }[] = [];
+  const emit = (path: string[], bbox: BBox) => zones.push({ name: zoneName(path), bbox });
+  const walk = (path: string[], node: { _bbox?: BBox } & Record<string, unknown>) => {
+    const bbox = node._bbox;
+    if (!bbox) return;
+    const children = Object.keys(node).filter((key) => key !== "_bbox");
+    const splittable = children.length > 0 && children.every((key) => !!(node[key] as { _bbox?: BBox })?._bbox);
+    if (!splittable || Math.max(bbox.x1 - bbox.x0, bbox.y1 - bbox.y0) <= ZONE_MAX_DEGREES) {
+      emit(path, bbox);
+      return;
+    }
+    const packed = packSiblings(children.map((name) => ({ name, bbox: (node[name] as { _bbox: BBox })._bbox! })));
+    for (const group of packed) {
+      if (group.names.length === 1) walk([...path, group.names[0]!], node[group.names[0]!] as never);
+      else emit([...path, ...group.names], group.bbox);
+    }
+  };
+  for (const [name, node] of Object.entries(world)) {
+    if (name !== "_bbox") walk([name], node as never);
+  }
+  return zones.map(({ name, bbox }) => ({ name, query: cliffsZoneQuery(bbox) }));
 }
+
+/** Zone names are cache file names: cap them, staying unique with a hash of the full path */
+const MAX_ZONE_NAME = 120;
+
+function zoneName(path: string[]): string {
+  const name = path.join("-");
+  if (name.length <= MAX_ZONE_NAME) return name;
+  const hash = [...name].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 0).toString(36);
+  return `${name.slice(0, MAX_ZONE_NAME)}-${hash}`;
+}
+
+/** Greedily packs sibling regions into contiguous groups whose union bbox fits ZONE_MAX_DEGREES */
+function packSiblings(children: { name: string; bbox: BBox }[]): { names: string[]; bbox: BBox }[] {
+  const groups: { names: string[]; bbox: BBox }[] = [];
+  for (const { name, bbox } of [...children].sort((a, b) => a.bbox.y0 - b.bbox.y0 || a.bbox.x0 - b.bbox.x0)) {
+    const group = groups.at(-1);
+    const merged =
+      group && {
+        x0: Math.min(group.bbox.x0, bbox.x0),
+        x1: Math.max(group.bbox.x1, bbox.x1),
+        y0: Math.min(group.bbox.y0, bbox.y0),
+        y1: Math.max(group.bbox.y1, bbox.y1),
+      };
+    if (merged && Math.max(merged.x1 - merged.x0, merged.y1 - merged.y0) <= ZONE_MAX_DEGREES) {
+      group.names.push(name);
+      group.bbox = merged;
+    } else {
+      groups.push({ names: [name], bbox: { ...bbox } });
+    }
+  }
+  return groups;
+}
+
+function cliffsZoneQuery({ x0, x1, y0, y1 }: BBox): string {
+  // Overpass longitudes are [-180, 180]: hierarchy bboxes can go beyond both (dateline-crossing regions)
+  const bbox = [
+    Math.max(-90, y0 - ZONE_MARGIN),
+    Math.max(-180, x0 - ZONE_MARGIN),
+    Math.min(90, y1 + ZONE_MARGIN),
+    Math.min(180, x1 + ZONE_MARGIN),
+  ];
+  return `[out:json][timeout:600];\nnwr["natural"="cliff"](${bbox.join(",")});\nout geom;`;
+}
+
+/** At most two zones in parallel: Overpass etiquette, and the caches are heavy to hold in memory */
+const ZONES_IN_PARALLEL = 2;
 
 export async function downloadCliffsData(
   outputFilePath: string,
   { force = false, onRetry }: { force?: boolean; onRetry?: (error: string) => void } = {},
 ): Promise<string> {
-  if (!force && existsSync(outputFilePath)) {
-    try {
-      const cached = JSON.parse(readFileSync(outputFilePath, "utf8"));
-      if (Array.isArray(cached.elements)) {
-        console.log(`Using cached cliffs data from ${outputFilePath}`);
-        return outputFilePath;
-      }
-    } catch {
-      // Truncated or corrupted cache (e.g. cancelled CI job): fall through to a fresh download.
-    }
-    console.warn(`Invalid cliffs data cache at ${outputFilePath}: downloading a fresh copy`);
-  }
-
   const zones = cliffZones();
+  const directory = dirname(outputFilePath);
 
   if (zones.length === 0) {
-    // No hierarchy index (reverse-geocoding-data not built): fall back to one worldwide query
-    return downloadOverpassData(WORLD_CLIFFS_QUERY, outputFilePath, {
+    // No hierarchy index (reverse-geocoding-data not built): one worldwide query as bootstrap. It
+    // runs far longer than the overpass.ch free plan allows (measured 244 s in December 2026, cap
+    // 60 s), so it keeps using the official instance (issue #285).
+    return ensureFreshOverpassData(outputFilePath, WORLD_CLIFFS_QUERY, {
+      selector: matchesWorldCliffsQuery,
+      filterKey: "cliffs",
+      out: "geom",
+      subject: "cliffs data",
       force,
       onRetry,
-      subject: "cliffs data",
-      // The worldwide query runs far longer than the overpass.ch free plan allows (measured 244 s
-      // in December 2026, cap 60 s), so it keeps using the official instance (issue #285).
       overpassCh: false,
     });
   }
 
-  // One cached download per continent, then a deduplicating merge into the single raw cache that
-  // generateCliffFiles reads. Zone caches are kept, so a failed run only re-downloads the missing
-  // continents on the next one.
+  // One cache per zone (issue #416), kept current with the OSM replication diffs and bootstrapped
+  // from Overpass only when missing or too old: a failed run retries the failed zones only.
+  await runPool(zones, ZONES_IN_PARALLEL, async ({ name, query }) => {
+    await ensureFreshOverpassData(join(directory, `cliffs-${name}.json`), query, {
+      selector: matchesWorldCliffsQuery,
+      filterKey: "cliffs",
+      out: "geom",
+      subject: `cliffs data (${name})`,
+      force,
+      onRetry,
+    });
+  });
+
+  // Zone caches of a previous, different split would pollute the merge
+  for (const file of readdirSync(directory)) {
+    if (/^cliffs-.+\.json$/.test(file) && !zones.some(({ name }) => file === `cliffs-${name}.json`)) {
+      console.warn(`Removing obsolete cliffs zone cache ${file}`);
+      rmSync(join(directory, file));
+    }
+  }
+
+  // The merge is skipped when no zone cache advanced past the merged one: the daily runs only
+  // apply diffs, and re-merging the ~2 GB of zone caches takes minutes for nothing
+  const newestZone = zones.map(({ name }) => peekTimestamp(join(directory, `cliffs-${name}.json`))).sort().at(-1) ?? "";
+  const mergedTimestamp = existsSync(outputFilePath) ? peekTimestamp(outputFilePath) : "";
+  if (mergedTimestamp && mergedTimestamp >= newestZone) {
+    console.log(`Using cached cliffs data from ${outputFilePath} (data of ${mergedTimestamp})`);
+    return outputFilePath;
+  }
+
+  // Deduplicating merge into the single raw cache that generateCliffFiles reads: a cliff crossing
+  // a zone border is fetched by both neighbors and kept once
   const byId = new Map<string, OverpassRequest["elements"][number]>();
   let base: OverpassRequest | undefined;
   let timestamp = "";
   let totalElements = 0;
-  for (const { name, query } of zones) {
-    const zoneFile = join(dirname(outputFilePath), `cliffs-${name}.json`);
-    await downloadOverpassData(query, zoneFile, {
-      force,
-      onRetry,
-      subject: `cliffs data (${name})`,
-      overpassCh: false,
-    });
+  for (const { name } of zones) {
+    const zoneFile = join(directory, `cliffs-${name}.json`);
     const zone: OverpassRequest = JSON.parse(readFileSync(zoneFile, "utf8"));
     base ??= zone;
     timestamp = [timestamp, zone.osm3s?.timestamp_osm_base ?? ""].sort().at(-1)!;
@@ -110,10 +193,22 @@ export async function downloadCliffsData(
   writeFileSync(temporaryPath, JSON.stringify(merged));
   renameSync(temporaryPath, outputFilePath);
   console.log(
-    `cliffs: merged ${merged.elements.length} cliffs from ${zones.length} continents ` +
+    `cliffs: merged ${merged.elements.length} cliffs from ${zones.length} zones ` +
       `(${totalElements - byId.size} duplicates removed in the overlapping boxes, data of ${timestamp})`,
   );
   return outputFilePath;
+}
+
+/** Reads `osm3s.timestamp_osm_base` from the start of an Overpass JSON file, without parsing it */
+function peekTimestamp(file: string): string {
+  const handle = openSync(file, "r");
+  try {
+    const buffer = Buffer.alloc(2048);
+    const read = readSync(handle, buffer, 0, buffer.length, 0);
+    return buffer.toString("utf8", 0, read).match(/"timestamp_osm_base":"([^"]+)"/)?.[1] ?? "";
+  } finally {
+    closeSync(handle);
+  }
 }
 
 /** Cap on the number of coordinates kept per cliff way, to bound the size of cliffs.json */

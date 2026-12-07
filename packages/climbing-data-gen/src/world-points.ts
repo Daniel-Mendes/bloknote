@@ -37,6 +37,18 @@ export const WORLD_CLIMBING_QUERY = `
 );
 out center meta;`;
 
+/**
+ * Predicate matching the tags selected by WORLD_CLIMBING_QUERY, used to filter the OSM replication
+ * diffs when the raw cache is updated incrementally (issue #416). Keep in sync with the query.
+ */
+export function matchesWorldClimbingQuery(tags: Record<string, string>): boolean {
+  return (
+    tags.sport === "climbing" ||
+    /^(area|crag|boulder|route_bottom|bolt|route_top|route|abseil_route|via_ferrata)(;.*)?$/.test(tags.climbing ?? "") ||
+    tags.highway === "via_ferrata"
+  );
+}
+
 const PLACE_CLIMBING_RE = /^(area|crag|boulder)(;.*)?$/;
 const ROUTE_CLIMBING_RE = /^(route|bolt|abseil|toprope|drytooling|via_ferrata)/;
 

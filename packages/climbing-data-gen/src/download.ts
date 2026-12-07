@@ -5,8 +5,6 @@ import { dirname } from "path";
 import { USER_AGENT } from "@bloknote/reverse-geocoding-data";
 import { tryOverpassInstances } from "@bloknote/common";
 
-import { WORLD_CLIMBING_QUERY } from "./world-points.ts";
-
 const GLOBAL_RETRIES = 10;
 const GLOBAL_RETRY_DELAY = 60_000;
 
@@ -113,7 +111,7 @@ export async function postOverpassWithRetries(
   }
 }
 
-/** Downloads and caches one worldwide Overpass result instead of splitting it into tiles. */
+/** Downloads and caches one Overpass result, keeping any existing cache unless `force` is set. */
 export async function downloadOverpassData(
   query: string,
   outputFilePath: string,
@@ -141,7 +139,7 @@ export async function downloadOverpassData(
     subject,
     onRetry,
     overpassCh,
-    onInstanceUsed: (instance) => console.log(`Downloading worldwide ${subject} in one Overpass query from ${instance}...`),
+    onInstanceUsed: (instance) => console.log(`Downloading ${subject} in one Overpass query from ${instance}...`),
   });
 
   await mkdir(dirname(outputFilePath), { recursive: true });
@@ -152,14 +150,3 @@ export async function downloadOverpassData(
   return outputFilePath;
 }
 
-/** Downloads and caches one worldwide Overpass result instead of splitting it into tiles. */
-export async function downloadClimbingData(
-  outputFilePath: string,
-  { force = false, onRetry }: { force?: boolean; onRetry?: (error: string) => void } = {},
-): Promise<string> {
-  return downloadOverpassData(WORLD_CLIMBING_QUERY, outputFilePath, {
-    force,
-    onRetry,
-    subject: "climbing data",
-  });
-}

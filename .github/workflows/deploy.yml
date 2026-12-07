@@ -41,26 +41,28 @@ jobs:
 
       - run: bun install --frozen-lockfile
 
-      - name: Compute the cliffs cache key
-        id: cliffs_key
-        # Weekly expiry (issue #246): the cache key changes every ISO week, so the expensive
-        # Overpass query runs at most once a week. The restore-keys prefix reuses the previous
-        # week's cache as a fallback: a stale cache is always better than no cache.
+      - name: Compute the OSM raw cache key
+        id: raw_key
+        # The raw caches are kept current with the OSM replication diffs (issue #416), so the
+        # weekly key only forces a full Overpass bootstrap once a week at worst: the restore-keys
+        # prefix reuses the previous week's cache and the diffs are applied on top of it.
         run: echo "week=$(date -u +'%G-W%V')" >> "$GITHUB_OUTPUT"
 
-      - name: Cache worldwide cliffs data
+      - name: Cache raw OSM data
         uses: actions/cache@v6
         with:
-          # Raw Overpass responses holding every natural=cliff with its geometry: one per continent
-          # plus the merged cache (~1.8 GB together, issue #415/#416). Downloading them can take a
-          # long time, and a failed download must not break the build (issue #55), so the raw
-          # caches are persisted between runs and rebuilt every week (issue #246). The v2 key
-          # invalidated the geometry-less caches downloaded before `out geom` was fixed (issue #415).
+          # Raw Overpass responses: the worldwide climbing download plus every cliff zone and the
+          # merged cache (~2 GB together, issue #415/#416). Downloading them can take a long time,
+          # and a failed download must not break the build (issue #55), so the raw caches are
+          # persisted between runs and kept fresh with the OSM replication diffs (issue #416). A
+          # corrupt cache falls back to a fresh download; bump the key suffix to force a refresh
+          # (v3 added the climbing cache to the set).
           path: |
+            packages/climbing-data-gen/src/climbing.json
             packages/climbing-data-gen/src/cliffs.json
             packages/climbing-data-gen/src/cliffs-*.json
-          key: ${{ runner.os }}-world-cliffs-v2-${{ steps.cliffs_key.outputs.week }}
-          restore-keys: ${{ runner.os }}-world-cliffs-v2-
+          key: ${{ runner.os }}-raw-osm-v3-${{ steps.raw_key.outputs.week }}
+          restore-keys: ${{ runner.os }}-raw-osm-v3-
 
       - run: bun run build:reverse-geocoding-data
       - run: bun run build:climbing-data-gen

@@ -12,10 +12,18 @@ bun run build
 
 ## Download
 
-The build downloads one worldwide Overpass result containing every `sport=climbing` element with
-its center. The response is cached in `src/climbing.json`, so normal builds reuse it. Failed
-requests are retried up to 10 times with a constant 60-second delay. Run `bun run update` to refresh
-the cache and regenerate the API on demand.
+The build bootstraps the raw caches with Overpass queries, then keeps them current with the OSM
+replication diffs (issue #416): the `.osc` change files that planet.osm.org publishes every hour
+and every day are applied on top of the cached snapshots, deleted elements are pruned, and the
+changed ways and relations are re-fetched from Overpass with their coordinates. A full Overpass
+download only happens when the cache is missing or older than a month, or when the incremental
+update keeps failing — both methods are always tried before failing, and a stale cache is kept
+when even the full download fails. Failed requests are retried with constant delays. Run
+`bun run update` to force a full refresh and regenerate the API on demand.
+
+The cliffs are split into one query per zone, derived from the hierarchy index and small enough
+for the overpass.ch free plan (60 s cap, issue #416). The zones overlap and the merge
+deduplicates by element id, so nothing is missed on the borders.
 
 ## Structure
 

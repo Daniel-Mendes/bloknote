@@ -1,7 +1,8 @@
 import { existsSync, statSync } from "fs";
 import { readFile } from "fs/promises";
 
-import { downloadClimbingData, postOverpass } from "./download.ts";
+import { postOverpass } from "./download.ts";
+import { downloadClimbingData } from "./replication.ts";
 import { parseWorldClimbingPoints, type WorldClimbingPoints } from "./world-points.ts";
 
 export * from "./world-points.ts";

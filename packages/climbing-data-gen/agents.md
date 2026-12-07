@@ -7,10 +7,10 @@
 ## 1. Pipeline Architecture
 
 ```text
-Overpass API (sport=climbing)
+Overpass API (sport=climbing) + OSM replication diffs (issue #416)
           |
           v
-  src/climbing.json (cached raw OSM response)
+  src/climbing.json (cached raw OSM response, kept current with the diffs)
           |
           +<-- @bloknote/reverse-geocoding-data (output/hierarchy-index.json)
           |
@@ -34,12 +34,13 @@ Overpass API (sport=climbing)
 
 ## 2. Key Modules
 
-- **`src/download.ts`**: Queries the worldwide Overpass endpoint for all `sport=climbing` nodes, ways, and relations. Retries with 60s delays on timeout. Caches raw JSON in `src/climbing.json`.
+- **`src/download.ts`**: Low-level Overpass access: POSTs queries with raw `https.request` (Overpass sends response headers only when the whole query is done), retries with 60s delays on timeout, and caches raw JSON responses.
+- **`src/replication.ts`**: Keeps the raw caches current with the **OSM replication diffs** (issue #416): `diffWindow` resolves which hourly/daily `.osc` change files from planet.osm.org cover the time since the cached snapshot (bootstrap with Overpass when it is older than a month), `updateCacheWithDiffs` parses them (`src/osc.ts`, with version guards) and re-fetches the changed ways and relations with coordinates from Overpass in one explicit-id query per chunk, pruning deleted elements. `ensureFreshOverpassData` always tries both methods before failing, and keeps a stale usable cache when even the full download fails. Also hosts `downloadClimbingData` (worldwide climbing query, applied on top of the cache in `src/climbing.json`).
 - **`src/reverse-geolocation.ts`**: Evaluates point coordinates against the hierarchy bounding box index (`HIERARCHY_INDEX`), then performs precise Turf point-in-polygon checks on leaf GeoJSON boundaries.
 - **`src/static-api-generator.ts`**: Partitions climbing places into regional directory buckets, writes per-region `data.json`, `children.json`, and `feed.xml` (see `src/rss.ts`: one post per OpenStreetMap changeset, grouped from the Overpass metadata itself), and assembles the top-level `download.json` (every feature in one flat record) plus `data-version.json` (a date-based version number YYYYMMDD and the generation timestamp).
 - **`src/world-points.ts`**: Extracts lightweight point coordinates and attributes for fast spatial sorting and map rendering.
-- **`src/cliffs.ts`**: Downloads every `natural=cliff` worldwide with `out geom`, **split in one query per continent** (issue #416): the bounding boxes come from the hierarchy index itself (the same regions cliffs are geolocated into), overlap by 0.25°, and the per-continent caches (`src/cliffs-<continent>.json`) are merged with a by-id dedup into `src/cliffs.json` — a cliff crossing a box border is fetched twice and kept once, so no regional cliff can be missed. Cliff ways keep up to 100 coordinates each, and cliff-dense regions are thinned proportionally to a per-region coordinate budget (`MAX_REGION_GEOMETRY_POINTS`) to bound the client download (issue #415). A failed cliff download only logs a warning: the climbing API is already generated at that point.
-- **CI caching**: `src/cliffs.json` and the per-continent `src/cliffs-*.json` are gitignored and cached in `.github/workflows/deploy.yml` with a weekly key, so the Overpass downloads run at most once a week and a failed run only re-downloads the missing continents. A corrupt cache falls back to a fresh download; bump the cache key suffix to force a refresh.
+- **`src/cliffs.ts`**: Downloads every `natural=cliff` worldwide with `out geom`, **split into one query per zone derived from the hierarchy index** (issue #416): the index is walked down from the continents, packing sibling regions into groups whose bbox stays within 20° — small enough for the overpass.ch free plan (60 s cap), with automatic fallback to the official instance for the few zones that still exceed it. The zones overlap and the per-zone caches (`src/cliffs-<zone>.json`) are merged with a by-id dedup into `src/cliffs.json`, so a cliff crossing a border is fetched twice and kept once. Each zone cache is kept current with the OSM replication diffs (see `src/replication.ts`), and the merge is skipped when no zone advanced. Cliff ways keep up to 100 coordinates each, and cliff-dense regions are thinned proportionally to a per-region coordinate budget (`MAX_REGION_GEOMETRY_POINTS`) to bound the client download (issue #415). A failed cliff download only logs a warning: the climbing API is already generated at that point.
+- **CI caching**: `src/climbing.json`, `src/cliffs.json` and the per-zone `src/cliffs-*.json` are gitignored and cached in `.github/workflows/deploy.yml` with a weekly key, so a full Overpass bootstrap runs at most once a week and the replication diffs keep the caches fresh the rest of the time (issue #416). A corrupt cache falls back to a fresh download; bump the cache key suffix to force a refresh.
 
 ---
 

@@ -22,7 +22,7 @@ import { existsSync } from "fs";
 import { rm } from "fs/promises";
 import { CLIFFS_DATA_FILE, CLIMBING_DATA_FILE, OUT_DIR } from "./config.ts";
 import { downloadCliffsData, generateCliffFiles } from "./cliffs.ts";
-import { downloadClimbingData } from "./download.ts";
+import { downloadClimbingData } from "./replication.ts";
 import { generateStaticAPI } from "./static-api-generator.ts";
 
 import { DATA_DIR as REVERSE_GEOCODING_DATA_DIR, HIERARCHY_INDEX } from "@bloknote/reverse-geocoding-data";

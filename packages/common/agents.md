@@ -24,7 +24,7 @@
 
 - `src/overpass.ts` defines the Overpass endpoint priority used by `tryOverpassInstances(request, { overpassCh })`: `overpass.ch` with an API key when available (issue #285), then the official instance, then `overpass.private.coffee` as a last-resort fallback.
 - The API key is read by `overpassChApiKey()`: `VITE_OVERPASS_CH_API_KEY` in the app (baked into the bundle by Vite from `packages/app/.env.local`) or `OVERPASS_CH_API_KEY` in Bun/Node (climbing-data-gen loads that same `.env.local` through `src/config.ts`). Without a key, only the official instance and private.coffee are used.
-- Queries that run longer than the overpass.ch free plan allows (60 s) pass `overpassCh: false` to skip it — currently only the worldwide cliffs download.
+- Queries that run longer than the overpass.ch free plan allows (60 s) pass `overpassCh: false` to skip it — currently only the worldwide cliffs bootstrap used when the hierarchy index is missing. The per-zone cliffs queries are small enough for the 60 s cap (issue #416), and fall back to the official instance automatically.
 - Failures are reported by instance name only, so the API key never leaks into error messages.
 
 ### AT Protocol Models & Helpers
