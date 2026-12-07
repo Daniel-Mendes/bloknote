@@ -6,7 +6,8 @@ import { promisify } from "node:util";
 
 import { error, json } from "@sveltejs/kit";
 import { BOUNDARY_EXTENSION, DATA_DIR } from "@bloknote/reverse-geocoding-data";
-import { CLIMBING_DATA_FILE, getWorldClimbingPoints } from "@bloknote/climbing-data-gen";
+import { CLIMBING_DATA_FILE } from "#lib/server/config.js";
+import { getWorldClimbingPoints } from "../../../edit-map/world";
 
 import type { RequestHandler } from "./$types";
 import { MAX_STAGE_AREAS, type BoundaryState, type BoundaryStates, type DataFiles } from "../../../edit-map/types";

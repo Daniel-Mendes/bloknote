@@ -7,7 +7,7 @@ import { USER_AGENT } from "@bloknote/reverse-geocoding-data";
 import { postOverpassWithRetries, downloadOverpassData } from "./download.ts";
 import { applyOsc, parseOsc, type OscChanges, type OscElement } from "./osc.ts";
 import { WORLD_CLIMBING_QUERY, matchesWorldClimbingQuery } from "./world-points.ts";
-import type { OverpassRequest } from "./types.ts";
+import type { OverpassRequest } from "@bloknote/common";
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
