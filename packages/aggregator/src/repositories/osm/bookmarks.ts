@@ -59,15 +59,6 @@ export function remove(uri: AtUriString) {
 export function list(osm_type: BasicOsmType, osm_id: number) {
   const bookmarks = listStatement.all(osm_type, osm_id);
 
-  if (bookmarks.length === 0) {
-    return Response.json({
-      data: {
-        subject: { type: osm_type, id: osm_id },
-        bookmarks: [],
-      },
-    });
-  }
-
   return Response.json({
     data: {
       subject: { type: osm_type, id: osm_id },

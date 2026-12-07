@@ -19,3 +19,6 @@ CREATE INDEX IF NOT EXISTS idx_ratings_subject
 
 CREATE INDEX IF NOT EXISTS idx_ratings_author
   ON ratings (author);
+
+CREATE INDEX IF NOT EXISTS idx_ratings_subject_author_created
+  ON ratings (osm_type, osm_id, author, created_at DESC, uri DESC);

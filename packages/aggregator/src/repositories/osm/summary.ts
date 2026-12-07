@@ -4,10 +4,25 @@ import { db } from "../../database/client";
 
 const getSummaryStatement = db.prepare(`
   WITH
-    rating_stats AS (
-      SELECT AVG(rating) AS average, COUNT(*) AS count
+    ranked_ratings AS (
+      SELECT
+        rating,
+        author,
+        ROW_NUMBER() OVER (
+          PARTITION BY author
+          ORDER BY created_at DESC, uri DESC
+        ) AS position
       FROM ratings
       WHERE osm_type = ? AND osm_id = ?
+    ),
+    effective_ratings AS (
+      SELECT rating, author
+      FROM ranked_ratings
+      WHERE position = 1
+    ),
+    rating_stats AS (
+      SELECT AVG(rating) AS average, COUNT(*) AS count
+      FROM effective_ratings
     ),
     bookmark_stats AS (
       SELECT COUNT(*) AS count
@@ -36,11 +51,7 @@ interface SummaryResult {
 
 export function getSummary(osm_type: BasicOsmType, osm_id: number) {
   const params = Array(3).fill([osm_type, osm_id]).flat();
-
   const summary = getSummaryStatement.get(...params) as SummaryResult;
-
-  // should be precomputed and stored in a summary table
-  const distribution = null;
 
   return Response.json({
     subject: { type: osm_type, id: osm_id },

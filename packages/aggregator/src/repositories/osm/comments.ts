@@ -62,15 +62,6 @@ export function remove(uri: AtUriString) {
 export function list(osm_type: BasicOsmType, osm_id: number) {
   const comments = listStatement.all(osm_type, osm_id);
 
-  if (comments.length === 0) {
-    return Response.json({
-      data: {
-        subject: { type: osm_type, id: osm_id },
-        comments: [],
-      },
-    });
-  }
-
   return Response.json({
     data: {
       subject: { type: osm_type, id: osm_id },
