@@ -5,11 +5,11 @@ import { join } from "path";
 const dataDirectory = (() => {
   let dir = import.meta.dirname;
   // When building with SvelteKit, import.meta.dirname points into .svelte-kit: remap it back to
-  // this file's source location, which sits three levels below packages/
+  // this file's source location, which sits four levels below packages/
   if (dir.includes(".svelte-kit")) {
     dir = join(dir.slice(0, dir.indexOf(".svelte-kit")), "src/lib/server");
   }
-  return join(dir, "../../../climbing-data");
+  return join(dir, "../../../../climbing-data");
 })();
 
 export const OUT_DIR = join(dataDirectory, "build");
