@@ -1658,6 +1658,7 @@ msgstr "<0/> Publier le commentaire"
 #~ msgstr "Vos ascensions ({0})"
 
 #: src/lib/components/route-logbook.svelte
+#: src/lib/components/route-logbook.svelte
 msgid "Climber"
 msgstr "Grimpeur"
 
@@ -5011,4 +5012,27 @@ msgstr ""
 
 #: src/lib/components/shell/sidebar/sidebar-status.svelte
 msgid "<0/> Downloading all data..."
+msgstr ""
+
+#: src/lib/components/route-logbook.svelte
+#: src/lib/components/route-logbook.svelte
+msgid "Cancel reply"
+msgstr ""
+
+#. 0: replyTo.author ?? "Climber"
+#: src/lib/components/route-logbook.svelte
+msgid "<0/> Replying to {0} <1/>"
+msgstr ""
+
+#: src/lib/components/route-logbook.svelte
+msgid "Write a reply..."
+msgstr ""
+
+#: src/lib/components/route-logbook.svelte
+msgid "Reply to another comment"
+msgstr ""
+
+#: src/lib/components/route-logbook.svelte
+#: src/lib/components/route-logbook.svelte
+msgid "Reply"
 msgstr ""

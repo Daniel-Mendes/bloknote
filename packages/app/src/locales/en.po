@@ -1658,6 +1658,7 @@ msgstr "<0/> Post comment"
 #~ msgstr "Your ticks ({0})"
 
 #: src/lib/components/route-logbook.svelte
+#: src/lib/components/route-logbook.svelte
 msgid "Climber"
 msgstr "Climber"
 
@@ -5005,3 +5006,26 @@ msgstr "No {0} logs to show."
 #: src/lib/components/shell/sidebar/sidebar-status.svelte
 msgid "<0/> Downloading all data..."
 msgstr "<0/> Downloading all data..."
+
+#: src/lib/components/route-logbook.svelte
+#: src/lib/components/route-logbook.svelte
+msgid "Cancel reply"
+msgstr "Cancel reply"
+
+#. 0: replyTo.author ?? "Climber"
+#: src/lib/components/route-logbook.svelte
+msgid "<0/> Replying to {0} <1/>"
+msgstr "<0/> Replying to {0} <1/>"
+
+#: src/lib/components/route-logbook.svelte
+msgid "Write a reply..."
+msgstr "Write a reply..."
+
+#: src/lib/components/route-logbook.svelte
+msgid "Reply to another comment"
+msgstr "Reply to another comment"
+
+#: src/lib/components/route-logbook.svelte
+#: src/lib/components/route-logbook.svelte
+msgid "Reply"
+msgstr "Reply"

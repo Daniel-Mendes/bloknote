@@ -85,6 +85,8 @@ export interface LocalTickEntry extends TickRecord {
 
 export interface LocalCommentEntry extends CommentRecord {
   uri?: string;
+  /** Cid of the remote record: replying to the comment references it with a strong ref (issue #438) */
+  cid?: string;
   author?: string;
   label?: string;
 }
@@ -237,7 +239,7 @@ function createOAuthClient(): Promise<BrowserOAuthClient> {
 }
 
 interface ListRecordsResponse<T> {
-  records?: { uri: string; value: T }[];
+  records?: { uri: string; cid?: string; value: T }[];
   cursor?: string;
 }
 
@@ -454,7 +456,7 @@ class AtProtoClient {
         const localIds = new Map(local.filter((e) => e.uri && e.localId).map((e) => [e.uri!, e.localId!]));
         // Content signature used to drop stale local copies that duplicate a remote record
         // (caches written by older versions stored remote entries without their uri)
-        const signature = (e: T) => JSON.stringify({ ...e, uri: undefined, label: undefined, localId: undefined });
+        const signature = (e: T) => JSON.stringify({ ...e, uri: undefined, cid: undefined, label: undefined, localId: undefined });
         const remoteSignatures = new Set(remote.map(signature));
         const localOnly = local.filter((e) => !e.uri && !remoteSignatures.has(signature(e)));
         // Defensive: dedupe remote entries by uri
@@ -526,6 +528,7 @@ class AtProtoClient {
         .map(async (e) => {
           const record: Record<string, unknown> = { ...e };
           delete record.uri;
+          delete record.cid;
           delete record.label;
           delete record.author;
           delete record.localId;
@@ -667,7 +670,8 @@ class AtProtoClient {
       if (!res.ok) throw new Error(`Could not list ${collection} (HTTP ${res.status})${await xrpcErrorMessage(res)}`);
       const data = (await res.json()) as ListRecordsResponse<T>;
       // Keep the record uri: it is required to detect duplicates during merges and to delete records
-      for (const record of data.records ?? []) out.push({ ...record.value, uri: record.uri } as T);
+      // Keep the cid too: replying to a comment references it with a strong ref (issue #438)
+      for (const record of data.records ?? []) out.push({ ...record.value, uri: record.uri, cid: record.cid } as T);
       cursor = data.cursor;
     } while (cursor);
     return out;
@@ -1202,7 +1206,7 @@ class AtProtoClient {
     return added;
   }
 
-  async addComment(feature: OsmFeature, text: string): Promise<LocalCommentEntry> {
+  async addComment(feature: OsmFeature, text: string, reply?: { uri: string; cid: string }): Promise<LocalCommentEntry> {
     if (!this.session) throw new Error("ATProto is not configured");
     const trimmed = text.trim();
     if (!trimmed) throw new Error("Enter a comment");
@@ -1212,6 +1216,8 @@ class AtProtoClient {
       createdAt: new Date().toISOString(),
       author: this.session.handle ?? this.session.did,
       label: feature.tags?.name,
+      // The uri comes from the comment being replied to: it is always an at:// URI (issue #438)
+      ...(reply ? { reply: reply as CommentRecord["reply"] } : {}),
     };
     // Optimistic UI (issue #283): the comment shows up right away, #uploadPending retries on the
     // next sync when the upload fails (e.g. while offline)
@@ -1223,6 +1229,8 @@ class AtProtoClient {
         local.uri = await this.#createRemoteRecord(COMMENT_COLLECTION, {
           subject: entry.subject,
           text: entry.text,
+          // The uri comes from listRecords: it is always an at:// URI (issue #438)
+          ...(entry.reply ? { reply: entry.reply as CommentRecord["reply"] } : {}),
           createdAt: entry.createdAt,
         });
         this.#persistComments();
