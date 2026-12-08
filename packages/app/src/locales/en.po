@@ -564,7 +564,6 @@ msgstr "Clear search"
 msgid "Collapse all"
 msgstr "Collapse all"
 
-#: src/lib/components/shell/app-top-navigation.svelte
 #: src/lib/components/shell/sidebar/search-dialog.svelte
 msgid "Filters"
 msgstr "Filters"
@@ -2689,16 +2688,15 @@ msgstr "Results"
 msgid "Search options"
 msgstr "Search options"
 
-#: src/routes/world/[...slug]/+layout.svelte
-msgid "A search is filtering the sidebar. Click to clear it."
-msgstr "A search is filtering the sidebar. Click to clear it."
+#~ msgid "A search is filtering the sidebar. Click to clear it."
+#~ msgstr "A search is filtering the sidebar. Click to clear it."
 
 #. 0: searchState.result?.matches.size ?? 0
 #: src/routes/world/[...slug]/+layout.svelte
 msgid "{0} results"
 msgstr "{0} results"
 
-#: src/lib/components/shell/app-top-navigation.svelte
+#: src/routes/world/[...slug]/+layout.svelte
 #: src/routes/world/[...slug]/+layout.svelte
 msgid "Clear the active search"
 msgstr "Clear the active search"
@@ -5062,3 +5060,7 @@ msgstr "<0/> Comments"
 #: src/lib/components/bookmark-button.svelte
 msgid "Connect Atmosphere to add climbs to your to-do list"
 msgstr "Connect Atmosphere to add climbs to your to-do list"
+
+#: src/routes/world/[...slug]/+layout.svelte
+msgid "Open the search settings"
+msgstr "Open the search settings"

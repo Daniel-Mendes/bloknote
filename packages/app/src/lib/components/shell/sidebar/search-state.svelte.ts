@@ -76,6 +76,8 @@ class SearchState {
   /** Lets the sidebar collapse search-expanded branches before the filters are removed */
   clearRevision = $state(0);
   clearPending = $state(false);
+  /** Whether the search options dialog is open, shared by the sidebar button and the header indicator */
+  optionsOpen = $state(false);
   #clearTimer: ReturnType<typeof setTimeout> | undefined;
 
   get hasFilters(): boolean {

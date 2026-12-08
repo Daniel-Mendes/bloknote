@@ -54,12 +54,9 @@
     collapseVersion++;
   });
 
-  /** Whether the search dialog with all the options is open (issue #166) */
-  let searchDialogOpen = $state(false);
-
   /** Called by the search dialog: close it and show the results in the sidebar (also on mobile) */
   function showResults() {
-    searchDialogOpen = false;
+    searchState.optionsOpen = false;
     if (sidebar.isMobile) sidebar.setOpenMobile(true);
     else sidebar.setOpen(true);
   }
@@ -203,6 +200,8 @@
   const INDENT_STEP_PX = 15;
   let contentRef = $state<HTMLElement | null>(null);
   let unindentPx = $state(0);
+  /** Path of the shallowest visible tree row, shown above the list while it is unindented (issue #436) */
+  let pathLabel = $state<string>();
   let unindentRaf: number | undefined;
 
   function computeUnindent() {
@@ -212,15 +211,27 @@
     if (containerRect.height <= 0) return;
 
     let minDepth = Infinity;
+    let minSlug: string | undefined;
     for (const el of contentRef.querySelectorAll<HTMLElement>("[data-tree-depth]")) {
       const rect = el.getBoundingClientRect();
       if (rect.height <= 0) continue;
       if (rect.bottom > containerRect.top && rect.top < containerRect.bottom) {
         const depth = Number(el.dataset.treeDepth);
-        if (Number.isFinite(depth) && depth < minDepth) minDepth = depth;
+        if (Number.isFinite(depth) && depth < minDepth) {
+          minDepth = depth;
+          minSlug = el.dataset.sidebarSlug;
+        }
       }
     }
     unindentPx = Number.isFinite(minDepth) && minDepth > 0 ? minDepth * INDENT_STEP_PX : 0;
+    // While the tree is unindented, the label above the list shows where in the tree we are:
+    // world › continent › sub › sub of the topmost visible row (issue #436)
+    pathLabel = unindentPx > 0 && minSlug
+      ? getParentSlugs(minSlug)
+          .concat(minSlug)
+          .map((slug) => getLocalizedName(appState.tree.getReactiveNode(slug)?.feature) ?? "…")
+          .join(" › ")
+      : undefined;
   }
 
   function scheduleUnindent() {
@@ -359,7 +370,7 @@
         size="icon"
         aria-label="Search options"
         title="Search options"
-        onclick={() => (searchDialogOpen = true)}
+        onclick={() => (searchState.optionsOpen = true)}
       >
         <span class="icon-[lucide--list-filter] shrink-0 size-4"></span>
       </Button>
@@ -421,7 +432,14 @@
     {#if !(searchState.result?.status === "done" && searchState.result.matches.size === 0)}
       <Sidebar.Group>
         <Sidebar.GroupLabel class="gap-2">
-          <a href={resolve("world")}>{getLocalizedName(appState.tree.root.feature)}</a>
+          {#if unindentPx > 0 && pathLabel}
+            <!-- While scrolled deep into the unindented tree, show where we are (issue #436) -->
+            <span class="min-w-0 flex flex-wrap items-center text-xs leading-4 text-muted-foreground">
+              {pathLabel}
+            </span>
+          {:else}
+            <a href={resolve("world")}>{getLocalizedName(appState.tree.root.feature)}</a>
+          {/if}
           <Button
             class="ms-auto"
             variant="ghost"
@@ -590,4 +608,4 @@
 {/if}
 
 <SidebarBulkDialogs bind:dialog={bulkDialog} {selection} />
-<SearchDialog bind:open={searchDialogOpen} onShowResults={showResults} />
+<SearchDialog bind:open={searchState.optionsOpen} onShowResults={showResults} />
