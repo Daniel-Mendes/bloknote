@@ -1,7 +1,13 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { overpassChApiKey, overpassInstances, tryOverpassInstances } from "./overpass.ts";
 
 const ENV_KEYS = ["OVERPASS_CH_API_KEY", "VITE_OVERPASS_CH_API_KEY"] as const;
+
+// CI exports the real key to the whole test job (deploy.yml job env): it must not leak into the
+// tests that describe the no-key behavior.
+beforeEach(() => {
+  for (const key of ENV_KEYS) delete process.env[key];
+});
 
 afterEach(() => {
   for (const key of ENV_KEYS) delete process.env[key];
@@ -46,6 +52,20 @@ describe("overpass instances", () => {
     );
     expect(result).toBe("ok");
     expect(tried).toEqual(["overpass-api.de", "private.coffee"]);
+  });
+
+  test("onInstanceUsed with a key: overpass.ch is tried first, then the fallbacks", async () => {
+    process.env.OVERPASS_CH_API_KEY = "secret-key";
+    const tried: string[] = [];
+    const result = await tryOverpassInstances(
+      async (endpoint) => {
+        if (!endpoint.includes("private.coffee")) throw new Error("down");
+        return "ok";
+      },
+      { onInstanceUsed: (name) => tried.push(name) },
+    );
+    expect(result).toBe("ok");
+    expect(tried).toEqual(["overpass.ch", "overpass-api.de", "private.coffee"]);
   });
 
   test("overpass.ch can be excluded for queries known to exceed its plan", () => {

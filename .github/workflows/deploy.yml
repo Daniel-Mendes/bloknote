@@ -66,6 +66,9 @@ jobs:
           # persisted between runs and kept fresh with the OSM replication diffs (issue #416). A
           # corrupt cache falls back to a fresh download; bump the key suffix to force a refresh
           # (v3 added the climbing cache to the set).
+          # `save-always` persists whatever was downloaded even when a later step of the build
+          # fails (tests, merge, …): the expensive Overpass queries must not run twice.
+          save-always: true
           path: |
             packages/climbing-data/src/climbing.json
             packages/climbing-data/src/cliffs.json
