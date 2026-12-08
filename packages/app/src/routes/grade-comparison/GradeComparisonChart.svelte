@@ -220,7 +220,9 @@
                   ? (usage[scale.id] ?? 0).toLocaleString()
                   : localDb.ready
                     ? "Counting…"
-                    : "Download all data to see"}
+                    : localDb.status === "downloading"
+                      ? "Downloading all data..."
+                      : "Download all data to see"}
               </dd>
             </div>
           </dl>

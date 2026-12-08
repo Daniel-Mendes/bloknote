@@ -40,9 +40,16 @@
         {/if}
       </span>
       {#if online && localDb.status !== "error"}
-        <Button size="xs" variant="outline" class="self-start" onclick={() => localDb.download()}>
-          Download all data
-        </Button>
+        {#if localDb.status === "downloading"}
+          <span class="flex items-center gap-1.5">
+            <span class="icon-[lucide--loader-circle] size-3.5 shrink-0 animate-spin" aria-hidden="true"></span>
+            Downloading all data...
+          </span>
+        {:else}
+          <Button size="xs" variant="outline" class="self-start" onclick={() => localDb.download()}>
+            Download all data
+          </Button>
+        {/if}
       {/if}
     {/if}
   </Sidebar.Footer>

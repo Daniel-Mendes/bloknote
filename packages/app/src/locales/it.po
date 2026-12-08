@@ -201,6 +201,7 @@ msgstr "Ghiaccio"
 #: src/lib/components/sector-stats.svelte
 #: src/routes/explore/+page.svelte
 #: src/routes/grade-comparison/+layout.svelte
+#: src/routes/settings/logbook/user-stats-panel.svelte
 msgid "Aid"
 msgstr "Artificiale"
 
@@ -577,6 +578,7 @@ msgid "Results only include areas you have already opened."
 msgstr "I risultati includono solo le zone già aperte."
 
 #: src/lib/components/shell/sidebar/app-sidebar.svelte
+#: src/routes/grade-comparison/GradeComparisonChart.svelte
 msgid "Downloading all data..."
 msgstr "Download di tutti i dati..."
 
@@ -858,6 +860,7 @@ msgstr "Entrambi"
 
 #: src/lib/components/map-legend.svelte
 #: src/lib/components/map-legend.svelte
+#: src/routes/settings/logbook/tick-route-edit.svelte
 #: src/routes/settings/logbook/ticks-list.svelte
 msgid "Grade"
 msgstr "Grado"
@@ -2487,9 +2490,8 @@ msgstr ""
 msgid "The offline map data is not available: open the map once to download it, then try again."
 msgstr ""
 
-#: src/routes/settings/logbook/ticks-list.svelte
-msgid "Not in the map data"
-msgstr ""
+#~ msgid "Not in the map data"
+#~ msgstr ""
 
 #: src/lib/components/shell/pre-alpha-warning.svelte
 msgid "<0/> Pre-alpha software"
@@ -3920,9 +3922,8 @@ msgstr ""
 msgid "The closest crag or sector is selected automatically. Use the breadcrumbs or select a child to change it."
 msgstr ""
 
-#: src/routes/settings/+page.svelte
-msgid "Submit an issue"
-msgstr ""
+#~ msgid "Submit an issue"
+#~ msgstr ""
 
 #~ msgid "Join the chat"
 #~ msgstr ""
@@ -4848,9 +4849,8 @@ msgstr ""
 msgid "<0/> Import logs"
 msgstr ""
 
-#: src/routes/settings/logbook/ticks-list.svelte
-msgid "Logs whose route is missing from your downloaded map data. This can only happen when your local data is not up to date — the route was added to OpenStreetMap after your dataset was built — or when the route is not on OpenStreetMap yet."
-msgstr ""
+#~ msgid "Logs whose route is missing from your downloaded map data. This can only happen when your local data is not up to date — the route was added to OpenStreetMap after your dataset was built — or when the route is not on OpenStreetMap yet."
+#~ msgstr ""
 
 #: src/routes/settings/logbook/ticks-list.svelte
 msgid "Could not save the log."
@@ -4898,9 +4898,8 @@ msgstr ""
 msgid "{0} logs ({1} sends, {2} attempts) · {3} routes · {4} sessions · {5} bookmarked · {6} comments · {7} ratings"
 msgstr ""
 
-#: src/routes/settings/logbook/user-stats-panel.svelte
-msgid "Log count by grade"
-msgstr ""
+#~ msgid "Log count by grade"
+#~ msgstr ""
 
 #: src/routes/settings/logbook/user-stats-panel.svelte
 msgid "Logs by weekday"
@@ -4977,4 +4976,39 @@ msgstr ""
 #. 0: styleLabel(group.style)
 #: src/routes/settings/logbook/user-stats-panel.svelte
 msgid "{0} difficulty"
+msgstr ""
+
+#. 0: name
+#: src/routes/settings/logbook/tick-route-edit.svelte
+msgid "Route grade of {0}"
+msgstr ""
+
+#. 0: name
+#: src/routes/settings/logbook/tick-route-edit.svelte
+msgid "Route style of {0}"
+msgstr ""
+
+#: src/routes/settings/logbook/ticks-list.svelte
+msgid "Missing from local data"
+msgstr ""
+
+#: src/routes/settings/logbook/ticks-list.svelte
+msgid "Added to your logbook, but referencing map data that is not in your downloaded dataset yet. The data is fully refreshed every few days — come back then to see it placed in the hierarchy."
+msgstr ""
+
+#: src/routes/settings/logbook/ticks-list.svelte
+msgid "Not in OSM yet"
+msgstr ""
+
+#: src/routes/settings/logbook/ticks-list.svelte
+msgid "These routes are not on OpenStreetMap yet. You can add them with the \"Add to OSM\" button on each log."
+msgstr ""
+
+#. 0: label
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "No {0} logs to show."
+msgstr ""
+
+#: src/lib/components/shell/sidebar/sidebar-status.svelte
+msgid "<0/> Downloading all data..."
 msgstr ""
