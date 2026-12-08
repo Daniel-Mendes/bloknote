@@ -99,12 +99,18 @@ pub fn get_root_osm_data_nodes(elements: &Elements) -> Vec<Obj> {
 
 /// Direct tagged children of a way (only tagged geometry nodes belong in the tree, issue #280),
 /// or every member of a relation.
-fn children_of(el: &Obj, elements: &Elements) -> Vec<Obj> {
+pub(crate) fn children_of(el: &Obj, elements: &Elements) -> Vec<Obj> {
     let mut children = Vec::new();
     if el_type(el) == "way" {
         if let Some(nodes) = el.get("nodes").and_then(|n| n.as_array()) {
+            // Closed ways repeat their first node: visiting it twice would emit it twice with
+            // the same path (false duplicate path diagnostics)
+            let mut seen: BTreeSet<i64> = BTreeSet::new();
             for node in nodes {
                 let Some(id) = node.as_i64() else { continue };
+                if !seen.insert(id) {
+                    continue;
+                }
                 let Some(child) = elements.get(&crate::types::key_of("node", id)) else { continue };
                 // A way mapped as a route or cliff line carries untagged geometry nodes
                 if child.get("tags").and_then(|t| t.as_object()).map(|t| !t.is_empty()).unwrap_or(false) {
@@ -176,6 +182,20 @@ fn get_name(el: &Obj) -> Option<String> {
 fn get_path_name(el: &Obj) -> String {
     let fallback = format!("{}:{}", el_type(el), el_id(el));
     slugify(get_name(el).unwrap_or(fallback).as_str())
+}
+
+/// Role of a route point node (climbing=route_bottom / route_top), used to disambiguate its slug
+/// when it collides with a sibling route point sharing the route's name.
+pub(crate) fn route_point_role(el: &Obj) -> Option<&'static str> {
+    let climbing = el_tag(el, "climbing")?;
+    let values: Vec<&str> = climbing.split(';').map(str::trim).collect();
+    if values.contains(&"route_bottom") {
+        Some("bottom")
+    } else if values.contains(&"route_top") {
+        Some("top")
+    } else {
+        None
+    }
 }
 
 /// One entry of world/diagnostics.json (issue #420): the minimal description of an impacted place,
@@ -285,22 +305,34 @@ pub fn write_static_api(options: &StaticApiOptions, elements: &Elements, cliff_g
             }
 
             let osm_path: Vec<String> = path.iter().map(|el| get_path_name(el)).collect();
-            let complete_path: Vec<String> = location.iter().chain(osm_path.iter()).cloned().collect();
-            let path_string = complete_path.join("/");
+            let mut complete_path: Vec<String> = location.iter().chain(osm_path.iter()).cloned().collect();
+            let mut path_string = complete_path.join("/");
             if visited.contains(&path_string) {
-                println!(
-                    "warning: Duplicate path: {path_string} For routes or projects, disambiguate the name (e.g. 'Project 1'. If this shows up for a route with the same name as its sector, don't forget to set the sector as a relation and add this route to the relation."
-                );
-                duplicate_paths.push(Value::Object(
-                    diagnostic_entry(&el, None)
-                        .as_object()
-                        .map(|object| {
-                            let mut object = object.clone();
-                            object.insert("path".into(), Value::String(path_string.clone()));
-                            object
-                        })
-                        .unwrap_or_default(),
-                ));
+                // The route_bottom/route_top points of a route way (via ferratas, multipitches)
+                // share the way's name and are connected by it: their slugs would collide and one
+                // point would silently overwrite the other. Disambiguate with the point's role
+                // instead of reporting a build error (issue #135).
+                if let Some(role) = route_point_role(&el) {
+                    if let Some(segment) = complete_path.last_mut() {
+                        *segment = format!("{segment}-{role}");
+                    }
+                    path_string = complete_path.join("/");
+                }
+                if visited.contains(&path_string) {
+                    println!(
+                        "warning: Duplicate path: {path_string} For routes or projects, disambiguate the name (e.g. 'Project 1'. If this shows up for a route with the same name as its sector, don't forget to set the sector as a relation and add this route to the relation."
+                    );
+                    duplicate_paths.push(Value::Object(
+                        diagnostic_entry(&el, None)
+                            .as_object()
+                            .map(|object| {
+                                let mut object = object.clone();
+                                object.insert("path".into(), Value::String(path_string.clone()));
+                                object
+                            })
+                            .unwrap_or_default(),
+                    ));
+                }
             }
             visited.insert(path_string.clone());
 

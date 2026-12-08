@@ -41,9 +41,19 @@
 
   pageTitle("Bloknote - Pipeline diagnostics");
 
-  const outsideRegions = $derived(diagnostics?.outsideRegions ?? []);
-  const duplicatePaths = $derived(diagnostics?.duplicatePaths ?? []);
-  const noCoordinates = $derived(diagnostics?.noCoordinates ?? []);
+  const outsideRegionsRaw = $derived(diagnostics?.outsideRegions ?? []);
+  const duplicatePathsRaw = $derived(diagnostics?.duplicatePaths ?? []);
+  const noCoordinatesRaw = $derived(diagnostics?.noCoordinates ?? []);
+  const totalIssues = $derived(outsideRegionsRaw.length + duplicatePathsRaw.length + noCoordinatesRaw.length);
+
+  /** Once the live OSM verification ran, entries it proved fixed are no longer shown (issue #420) */
+  function affected(entries: DiagnosticEntry[]): DiagnosticEntry[] {
+    return live ? entries.filter((entry) => statusOf(entry) === "unchanged") : entries;
+  }
+
+  const outsideRegions = $derived(affected(outsideRegionsRaw));
+  const duplicatePaths = $derived(affected(duplicatePathsRaw));
+  const noCoordinates = $derived(affected(noCoordinatesRaw));
   const hasIssues = $derived(outsideRegions.length + duplicatePaths.length + noCoordinates.length > 0);
 
   function key(entry: DiagnosticEntry): string {
@@ -66,7 +76,8 @@
   }
 
   const stillAffected = $derived(
-    [...outsideRegions, ...duplicatePaths, ...noCoordinates].filter((entry) => statusOf(entry) === "unchanged").length,
+    [...outsideRegionsRaw, ...duplicatePathsRaw, ...noCoordinatesRaw].filter((entry) => statusOf(entry) === "unchanged")
+      .length,
   );
 
   function osmLink(entry: DiagnosticEntry): string {
@@ -103,7 +114,7 @@
     verifying = true;
     verifyError = "";
     try {
-      const entries = [...outsideRegions, ...duplicatePaths, ...noCoordinates];
+      const entries = [...outsideRegionsRaw, ...duplicatePathsRaw, ...noCoordinatesRaw];
       const result: Record<string, { lon: number; lat: number; climbing: boolean }> = {};
       // Overpass answers with the current state of each element: deleted ones are simply missing
       const BATCH = 500;
@@ -172,7 +183,8 @@
   <h1 class="text-2xl font-semibold">Pipeline diagnostics</h1>
   <p class="mt-2 text-sm text-muted-foreground">
     Places where the data generation pipeline could not produce a correct entry (issue #420). Every
-    place is re-queried from OSM when the page opens: a fix may have already landed since the build.
+    place is re-queried from OSM when the page opens: fixed places are hidden, a fix may have
+    already landed since the build.
   </p>
 
   {#if loadError}
@@ -186,6 +198,9 @@
       <span class="text-muted-foreground">Generated {new Date(diagnostics.generatedAt).toLocaleString()}</span>
       {#if live}
         <span class="font-medium">{stillAffected} still affected</span>
+        {#if totalIssues - stillAffected > 0}
+          <span class="text-muted-foreground">{totalIssues - stillAffected} fixed since the build</span>
+        {/if}
       {/if}
       {#if hasIssues}
         <Button size="sm" variant="outline" onclick={() => void verifyAgainstOsm()} disabled={verifying}>
@@ -200,7 +215,13 @@
     {/if}
 
     {#if !hasIssues}
-      <div class="mt-6 rounded-md border p-4 text-sm">No known issues. 🎉</div>
+      <div class="mt-6 rounded-md border p-4 text-sm">
+        {#if live && totalIssues > 0}
+          All {totalIssues} issues from the build were already fixed in OSM. 🎉
+        {:else}
+          No known issues. 🎉
+        {/if}
+      </div>
     {:else}
       {#each
         [

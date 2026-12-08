@@ -5167,9 +5167,8 @@ msgstr ""
 msgid "Pipeline diagnostics"
 msgstr ""
 
-#: src/routes/diagnostics/+page.svelte
-msgid "Places where the data generation pipeline could not produce a correct entry (issue #420). Every place is re-queried from OSM when the page opens: a fix may have already landed since the build."
-msgstr ""
+#~ msgid "Places where the data generation pipeline could not produce a correct entry (issue #420). Every place is re-queried from OSM when the page opens: a fix may have already landed since the build."
+#~ msgstr ""
 
 #: src/lib/components/topo/topo-viewer.svelte
 msgid "Images of this feature"
@@ -5264,4 +5263,18 @@ msgstr ""
 #. 0: stats.total
 #: src/lib/components/cluster-chart-preview.svelte
 msgid "{0} climbs<0/>"
+msgstr ""
+
+#: src/routes/diagnostics/+page.svelte
+msgid "Places where the data generation pipeline could not produce a correct entry (issue #420). Every place is re-queried from OSM when the page opens: fixed places are hidden, a fix may have already landed since the build."
+msgstr ""
+
+#. 0: totalIssues - stillAffected
+#: src/routes/diagnostics/+page.svelte
+msgid "{0} fixed since the build"
+msgstr ""
+
+#. 0: totalIssues
+#: src/routes/diagnostics/+page.svelte
+msgid "All {0} issues from the build were already fixed in OSM. 🎉"
 msgstr ""

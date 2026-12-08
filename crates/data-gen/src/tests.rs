@@ -251,3 +251,45 @@ fn decimates_geometry_evenly() {
     assert!(crate::cliffs::decimate_geometry(&points[..1], 100).is_none());
 }
 
+fn way(id: i64, nodes: &[i64], tags: &[(&str, &str)]) -> Obj {
+    let mut el = json!({ "type": "way", "id": id, "nodes": nodes });
+    let tags: serde_json::Map<String, serde_json::Value> =
+        tags.iter().map(|(k, v)| (k.to_string(), json!(v))).collect();
+    el.as_object_mut().unwrap().insert("tags".into(), tags.into());
+    el.as_object().cloned().unwrap()
+}
+
+fn elements(list: &[Obj]) -> crate::static_api::Elements {
+    let mut order = Vec::new();
+    let mut map = std::collections::HashMap::new();
+    for el in list {
+        let key = crate::types::el_key(el);
+        if !map.contains_key(&key) {
+            order.push(key.clone());
+        }
+        map.insert(key, el.clone());
+    }
+    crate::static_api::Elements { order, map }
+}
+
+#[test]
+fn closed_ways_visit_each_tagged_node_once() {
+    // A closed crag way repeats its first node: the tagged node must be emitted once, otherwise
+    // it collides with itself and shows up as a duplicate path (issue #420)
+    let node = feature(1, &[("climbing", "crag")]);
+    let el = way(2, &[1, 3, 1], &[("climbing", "crag")]);
+    let children = crate::static_api::children_of(&el, &elements(&[node, el.clone(), feature(3, &[])]));
+    assert_eq!(children.len(), 1);
+    assert_eq!(crate::types::el_id(&children[0]), 1);
+}
+
+#[test]
+fn route_point_roles_come_from_the_climbing_tag() {
+    let bottom = feature(1, &[("climbing", "route_bottom"), ("name", "X")]);
+    let top = feature(2, &[("climbing", "route_top; viewpoint"), ("name", "X")]);
+    let plain = feature(3, &[("climbing", "crag"), ("name", "X")]);
+    assert_eq!(crate::static_api::route_point_role(&bottom), Some("bottom"));
+    assert_eq!(crate::static_api::route_point_role(&top), Some("top"));
+    assert_eq!(crate::static_api::route_point_role(&plain), None);
+}
+
