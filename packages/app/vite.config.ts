@@ -25,6 +25,7 @@ const API_FILES = new Set([
   "cliffs.json",
   "download.json",
   "data-version.json",
+  "diagnostics.json",
 ]);
 
 function getAppVersion(): string {

@@ -958,6 +958,7 @@ msgid "Climbing image"
 msgstr "Climbing image"
 
 #: src/lib/components/commons-topo.svelte
+#: src/routes/diagnostics/+page.svelte
 #: src/routes/print/+page.svelte
 msgid "Loading…"
 msgstr "Loading…"
@@ -5064,3 +5065,100 @@ msgstr "Connect Atmosphere to add climbs to your to-do list"
 #: src/routes/world/[...slug]/+layout.svelte
 msgid "Open the search settings"
 msgstr "Open the search settings"
+
+#: src/routes/diagnostics/+page.svelte
+msgid "Still affected"
+msgstr "Still affected"
+
+#: src/routes/diagnostics/+page.svelte
+msgid "Deleted from OSM"
+msgstr "Deleted from OSM"
+
+#: src/routes/diagnostics/+page.svelte
+msgid "No longer tagged as climbing"
+msgstr "No longer tagged as climbing"
+
+#: src/routes/diagnostics/+page.svelte
+msgid "Moved, may now be inside a region"
+msgstr "Moved, may now be inside a region"
+
+#: src/routes/diagnostics/+page.svelte
+msgid "Bloknote - Pipeline diagnostics"
+msgstr "Bloknote - Pipeline diagnostics"
+
+#. 0: loadError
+#: src/routes/diagnostics/+page.svelte
+msgid "Failed to load the diagnostics: {0}"
+msgstr "Failed to load the diagnostics: {0}"
+
+#. 0: stillAffected
+#: src/routes/diagnostics/+page.svelte
+msgid "{0} still affected"
+msgstr "{0} still affected"
+
+#: src/routes/diagnostics/+page.svelte
+msgid "Verifying…"
+msgstr "Verifying…"
+
+#: src/routes/diagnostics/+page.svelte
+msgid "Verify again"
+msgstr "Verify again"
+
+#. 0: new Date(diagnostics.generatedAt).toLocaleString()
+#: src/routes/diagnostics/+page.svelte
+msgid "Generated {0}"
+msgstr "Generated {0}"
+
+#. 0: verifyError
+#: src/routes/diagnostics/+page.svelte
+msgid "Verification failed: {0}"
+msgstr "Verification failed: {0}"
+
+#: src/routes/diagnostics/+page.svelte
+msgid "No known issues. 🎉"
+msgstr "No known issues. 🎉"
+
+#: src/routes/diagnostics/+page.svelte
+#: src/routes/diagnostics/+page.svelte
+msgid "Outside every region"
+msgstr "Outside every region"
+
+#: src/routes/diagnostics/+page.svelte
+msgid "Skipped by the build: no region boundary covers them yet. Fix the position in OSM, or add a boundary in the editor."
+msgstr "Skipped by the build: no region boundary covers them yet. Fix the position in OSM, or add a boundary in the editor."
+
+#: src/routes/diagnostics/+page.svelte
+msgid "Duplicate paths"
+msgstr "Duplicate paths"
+
+#: src/routes/diagnostics/+page.svelte
+msgid "Two elements share the same slug in their parent: the last one wins. Disambiguate the names in OSM."
+msgstr "Two elements share the same slug in their parent: the last one wins. Disambiguate the names in OSM."
+
+#: src/routes/diagnostics/+page.svelte
+msgid "No coordinates"
+msgstr "No coordinates"
+
+#: src/routes/diagnostics/+page.svelte
+msgid "The element has no representative position (empty relation or missing geometry)."
+msgstr "The element has no representative position (empty relation or missing geometry)."
+
+#: src/routes/diagnostics/+page.svelte
+msgid "Open in app"
+msgstr "Open in app"
+
+#: src/routes/diagnostics/+page.svelte
+msgid "Boundary editor"
+msgstr "Boundary editor"
+
+#: src/routes/diagnostics/+page.svelte
+msgid "Fix in OSM"
+msgstr "Fix in OSM"
+
+#: src/routes/diagnostics/+page.svelte
+msgid "Pipeline diagnostics"
+msgstr "Pipeline diagnostics"
+
+#: src/routes/diagnostics/+page.svelte
+msgid "Places where the data generation pipeline could not produce a correct entry (issue #420). Every place is re-queried from OSM when the page opens: a fix may have already landed since the build."
+msgstr "Places where the data generation pipeline could not produce a correct entry (issue #420). Every place is re-queried from OSM when the page opens: a fix may have already landed since the build."

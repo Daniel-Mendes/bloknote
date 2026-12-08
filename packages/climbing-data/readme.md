@@ -27,7 +27,10 @@ deduplicates by element id, so nothing is missed on the borders.
 
 It writes the regional static API under `build/world/`, including `data.json` and `children.json`
 for each directory, plus `download.json`, `data-version.json`, optional RSS feeds, and cliff data.
-Climbing places outside every region are skipped.
+Climbing places outside every region are skipped. They are listed in
+`world/diagnostics.json`, together with duplicate paths and roots without
+coordinates; the `/diagnostics` page of the app reads that file and re-queries
+every impacted place from OSM on open (issue #420).
 
 `build/osm-index/` contains sharded OSM-ID-to-slug lookup files named
 `node-N.json`, `way-N.json`, and `relation-N.json`, where `N` is the OSM ID modulo 1024. The app

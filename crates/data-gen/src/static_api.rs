@@ -178,6 +178,21 @@ fn get_path_name(el: &Obj) -> String {
     slugify(get_name(el).unwrap_or(fallback).as_str())
 }
 
+/// One entry of world/diagnostics.json (issue #420): the minimal description of an impacted place,
+/// enough for the app to re-query it from OSM and link to it.
+fn diagnostic_entry(el: &Obj, coordinates: Option<(f64, f64)>) -> Value {
+    let mut entry = serde_json::json!({
+        "type": el_type(el),
+        "id": el_id(el),
+        "name": get_name(el),
+    });
+    if let Some((lon, lat)) = coordinates {
+        entry["lon"] = serde_json::json!(lon);
+        entry["lat"] = serde_json::json!(lat);
+    }
+    entry
+}
+
 fn write_json(path: &Path, value: &impl serde::Serialize) {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).expect("failed to create output directory");
@@ -220,17 +235,21 @@ pub fn write_static_api(options: &StaticApiOptions, elements: &Elements) {
     let mut no_tags = 0usize;
     let mut empty_tags = 0usize;
     let mut cliffs = 0usize;
-    let mut outside_regions: Vec<String> = Vec::new();
+    // Generation diagnostics (issue #420): written to world/diagnostics.json for the app page
+    let mut outside_regions: Vec<Value> = Vec::new();
+    let mut duplicate_paths: Vec<Value> = Vec::new();
+    let mut no_coordinates: Vec<Value> = Vec::new();
 
     for root_node in &root_nodes {
         let Some((lon, lat)) = get_representative_coordinates(root_node, elements) else {
             eprintln!("Failed to get representative coordinates for node {}/{}", el_type(root_node), el_id(root_node));
+            no_coordinates.push(diagnostic_entry(root_node, None));
             continue;
         };
         let Some(location) = geolocator.geolocate(lon, lat) else {
             // Outside of every region of @bloknote/reverse-geocoding-data: not in the API until a
             // region is added there
-            outside_regions.push(format!("{}/{} ({lon},{lat})", el_type(root_node), el_id(root_node)));
+            outside_regions.push(diagnostic_entry(root_node, Some((lon, lat))));
             continue;
         };
 
@@ -267,6 +286,16 @@ pub fn write_static_api(options: &StaticApiOptions, elements: &Elements) {
                 println!(
                     "warning: Duplicate path: {path_string} For routes or projects, disambiguate the name (e.g. 'Project 1'. If this shows up for a route with the same name as its sector, don't forget to set the sector as a relation and add this route to the relation."
                 );
+                duplicate_paths.push(Value::Object(
+                    diagnostic_entry(&el, None)
+                        .as_object()
+                        .map(|object| {
+                            let mut object = object.clone();
+                            object.insert("path".into(), Value::String(path_string.clone()));
+                            object
+                        })
+                        .unwrap_or_default(),
+                ));
             }
             visited.insert(path_string.clone());
 
@@ -279,14 +308,35 @@ pub fn write_static_api(options: &StaticApiOptions, elements: &Elements) {
     println!("empty tags: {empty_tags}");
     println!("cliffs: {cliffs}");
     if !outside_regions.is_empty() {
-        let shown: Vec<String> = outside_regions.iter().take(20).cloned().collect();
         println!(
-            "warning: {} root elements are outside of every region, and skipped: {}{}",
+            "warning: {} root elements are outside of every region, and skipped (see world/diagnostics.json)",
             outside_regions.len(),
-            shown.join(", "),
-            if outside_regions.len() > 20 { ", ..." } else { "" }
         );
     }
+    if !duplicate_paths.is_empty() {
+        println!(
+            "warning: {} duplicate paths (see world/diagnostics.json)",
+            duplicate_paths.len(),
+        );
+    }
+    if !no_coordinates.is_empty() {
+        println!(
+            "warning: {} root elements without representative coordinates (see world/diagnostics.json)",
+            no_coordinates.len(),
+        );
+    }
+
+    // The diagnostics of this generation (issue #420), read by the /diagnostics page of the app:
+    // every impacted place is re-queried from OSM there, so only the minimal description is kept.
+    write_json(
+        &options.out_api_directory.join("world").join("diagnostics.json"),
+        &serde_json::json!({
+            "generatedAt": chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true),
+            "outsideRegions": outside_regions,
+            "duplicatePaths": duplicate_paths,
+            "noCoordinates": no_coordinates,
+        }),
+    );
 
     for (file, bucket) in &osm_index {
         write_json(
