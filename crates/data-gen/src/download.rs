@@ -2,8 +2,8 @@
 //! with 60 s delays on failure. Overpass sends response headers only when the query is done, so
 //! no read timeout is set.
 
-use std::collections::BTreeMap;
-use std::sync::OnceLock;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::{Mutex, OnceLock};
 
 use serde_json::Value;
 
@@ -57,8 +57,25 @@ fn truncate(text: &str, max: usize) -> &str {
     &text[..end]
 }
 
+/// Logs an Overpass provider decision once per run: the retries and the many cliffs zone queries
+/// would otherwise repeat the same line hundreds of times (issue #445).
+fn log_overpass_ch_skip_once(reason: &'static str) {
+    static LOGGED: Mutex<BTreeSet<&'static str>> = Mutex::new(BTreeSet::new());
+    if let Ok(mut logged) = LOGGED.lock() {
+        if logged.insert(reason) {
+            println!("Overpass: overpass.ch is not used, {reason}");
+        }
+    }
+}
+
 /// POSTs the query to every instance in turn, validating the JSON response (download.ts postOverpass).
 pub fn post_overpass(query: &str, overpass_ch: bool) -> Result<String, String> {
+    // Make the provider choice visible in the build logs (issue #445): why overpass.ch is skipped
+    if !overpass_ch {
+        log_overpass_ch_skip_once("this query exceeds the overpass.ch free plan (60 s cap, issue #285)");
+    } else if overpass_ch_api_key().is_empty() {
+        log_overpass_ch_skip_once("no OVERPASS_CH_API_KEY is configured (issue #285)");
+    }
     let mut failures: Vec<String> = Vec::new();
     for (index, (name, endpoint)) in instances(overpass_ch).into_iter().enumerate() {
         let result = (|| -> Result<String, String> {
