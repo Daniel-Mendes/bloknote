@@ -135,7 +135,13 @@
         return {
           type: "Feature" as const,
           geometry: { type: "LineString" as const, coordinates: point.geometry },
-          properties: { ref: point.id, name: point.name ?? "", created: false, pending: cliffIsPending(point.id), elementType: "cliff" },
+          properties: {
+            ref: point.id,
+            name: point.name ?? "",
+            created: false,
+            pending: cliffIsPending(point.id),
+            elementType: "cliff",
+          },
         };
       }
       const position = dragging ?? cliffPosition(point);
@@ -773,11 +779,12 @@
 
   type LassoPoint = { x: number; y: number };
 
-  /** Coordinates of every vertex of a rendered feature line, for the lasso hit test */
+  /** Coordinates of every vertex of a rendered feature line or polygon, for the lasso hit test */
   function featureLineCoordinates(geometry: GeoJSON.Geometry): [number, number][] {
     if (geometry.type === "LineString") return geometry.coordinates as [number, number][];
     if (geometry.type === "MultiLineString") return geometry.coordinates.flat() as [number, number][];
     if (geometry.type === "Point") return [geometry.coordinates as [number, number]];
+    if (geometry.type === "Polygon") return (geometry.coordinates[0] ?? []) as [number, number][];
     return [];
   }
 
@@ -855,15 +862,22 @@
       const polygon = trace;
       endLasso();
       const slugs = new Set<string>();
-      // Clusters (issue #196) are expanded to their leaves, which are tested individually
+      // Every mapped element with a position is selectable (issue #442): routes, areas, sectors,
+      // gyms and cliffs. Clusters (issue #196) are expanded to their leaves, tested individually.
       const rendered = [
-        ...map.queryRenderedFeatures({ layers: ["routes"] }),
+        ...map.queryRenderedFeatures({ layers: ["routes", "areas", "gyms", "sectors-fill"] }),
         ...map.queryRenderedFeatures({ layers: ["clusters"] }),
       ];
       const leafPromises: Promise<void>[] = [];
       const leafHit = (leaf: MapElementFeature) => {
         const points = featureLineCoordinates(leaf.geometry).map((c) => map.project(c));
-        return points.some((p) => pointInPolygon(p, polygon)) || lineCrossesPolygon(points, polygon);
+        if (points.some((p) => pointInPolygon(p, polygon)) || lineCrossesPolygon(points, polygon)) return true;
+        // Polygons enclosing their children (issue #444): a lasso drawn entirely inside the
+        // polygon has no vertex inside it, so test the other way around too
+        if (leaf.geometry.type === "Polygon") {
+          return polygon.some((p) => pointInPolygon(p, points as LassoPoint[]));
+        }
+        return false;
       };
       for (const feature of rendered) {
         const clusterId = feature.properties?.cluster_id as number | undefined;
@@ -877,7 +891,7 @@
               .getClusterLeaves(clusterId, count, 0)
               .then((leaves) => {
                 for (const leaf of leaves as unknown as MapElementFeature[]) {
-                  if (leaf.properties.elementType === "route" && leafHit(leaf)) {
+                  if (leafHit(leaf)) {
                     const slug = leaf.properties?.slug;
                     if (typeof slug === "string") slugs.add(slug);
                   }
@@ -989,7 +1003,8 @@
         "selected-sector-label",
         "selected-sector",
         "sectors-label",
-        "sectors-contour",
+        // sectors-fill is deliberately not interactive (issue #444): the enclosing path covers
+        // its children, so the area is opened through its name label, not through the fill
       ];
 
       map.on("mousemove", (e) => {
@@ -1191,7 +1206,8 @@
   // The lasso and the sidebar share the same selection: both highlight on the map and the tree
   $effect(() => {
     lassoSelect = (slugs) => {
-      for (const slug of slugs) selection?.selected.add(slug);
+      // Parent-wins: a selected area brings its children with it (issue #442)
+      selection?.add(slugs);
     };
     clearSidebarSelection = () => {
       selection?.clear();

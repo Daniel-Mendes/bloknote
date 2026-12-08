@@ -107,12 +107,26 @@ fn main() {
         rss_previous_versions_cache: &rss_previous_versions_cache,
     };
     let elements = static_api::read_osm_data(&[climbing_cache]);
-    static_api::write_static_api(&options, &elements);
 
     // Cliffs are auxiliary data (issue #55): a failed download must not break the climbing API,
-    // which was already generated above.
-    let cliffs_result = cliffs::download_cliffs_data(&geo_index_file, &cliffs_cache, redownload_cliffs, no_update)
-        .and_then(|_| cliffs::generate_cliff_files(&geo_index_file, &reverse_geocoding_data_directory, &cliffs_cache, &out_api_directory));
+    // which was already generated above. The cliffs cache carries the whole geometry of every
+    // cliff way, which the climbing cache (`out center`) lacks: the static API injects the real
+    // path of the tree cliff ways from it (issue #441), so the cache is parsed only once here.
+    let cliffs_data = cliffs::download_cliffs_data(&geo_index_file, &cliffs_cache, redownload_cliffs, no_update)
+        .ok()
+        .and_then(|_| std::fs::read(&cliffs_cache).ok())
+        .and_then(|bytes| types::OverpassData::parse(&bytes).ok());
+    let cliff_geometries = cliffs_data
+        .as_ref()
+        .map(|data| cliffs::way_geometries(&data.elements()))
+        .unwrap_or_default();
+    static_api::write_static_api(&options, &elements, &cliff_geometries);
+
+    let cliffs_result = cliffs_data
+        .map(|data| {
+            cliffs::generate_cliff_files(&geo_index_file, &reverse_geocoding_data_directory, &data, &out_api_directory)
+        })
+        .unwrap_or_else(|| Err("cliffs data unavailable".to_string()));
     if let Err(error) = cliffs_result {
         println!("warning: Skipping the cliffs files (issue #55): {error}");
     }

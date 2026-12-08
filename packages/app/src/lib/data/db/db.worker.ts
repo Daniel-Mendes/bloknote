@@ -15,14 +15,7 @@ import {
 import type { OsmFeature } from "osm-api";
 import { getColorFromGrade } from "#lib/data/network/grade.js";
 import { buildSectorContour, extractRouteStyle, FEATURE_COLORS, ROUTE_STYLE_COLORS } from "@bloknote/osm-climbing";
-import type {
-  DbRequest,
-  DbResponse,
-  MapElementFeature,
-  NearbyCandidate,
-  OsmRefEntry,
-  TickRouteMatch,
-} from "./types";
+import type { DbRequest, DbResponse, MapElementFeature, NearbyCandidate, OsmRefEntry, TickRouteMatch } from "./types";
 import { getSubtreeDiagnosticStatus, type DiagnosticStatus } from "#lib/data/parse/diagnostics.js";
 import { buildFilterQuery, toMatchQuery } from "./filter-query.js";
 import { isRoutePartOf } from "#lib/data/parse/route-parts.js";
@@ -265,9 +258,9 @@ function* iterateSubtreeRows(
   const stmt = db.prepare(
     rootSlug === ""
       ? "SELECT slug, parent_slug, data FROM elements"
-      // The range scan narrows to the subtree via the primary key index, and the substr
-      // condition keeps siblings sharing a string prefix (e.g. `…/seine-et-marne2`) out
-      : "SELECT slug, parent_slug, data FROM elements WHERE slug = ? OR (slug >= ? AND slug < ? AND substr(slug, 1, ?) = ?)",
+      : // The range scan narrows to the subtree via the primary key index, and the substr
+        // condition keeps siblings sharing a string prefix (e.g. `…/seine-et-marne2`) out
+        "SELECT slug, parent_slug, data FROM elements WHERE slug = ? OR (slug >= ? AND slug < ? AND substr(slug, 1, ?) = ?)",
   );
   try {
     if (rootSlug !== "") {
@@ -301,7 +294,8 @@ async function computeSubtreeStats(
         continue;
       }
       const feature = JSON.parse(data as string) as DataJSON;
-      children[slug as string] = feature.type === "geographic" ? emptySectorStats() : computeClimbStats(feature as OsmFeature);
+      children[slug as string] =
+        feature.type === "geographic" ? emptySectorStats() : computeClimbStats(feature as OsmFeature);
     }
     return { stats: subtreeStatsCache.get(rootSlug)!, children };
   }
@@ -791,7 +785,8 @@ async function handle(req: DbRequest): Promise<DbResponse> {
         item: any;
       }[] = [];
       const nodeCoords = new Map<number, [number, number]>();
-      const sectorRoutes = new Map<string, [number, number][]>();
+      /** Positions of every child element by parent slug, for the enclosing contours (issue #444) */
+      const childPoints = new Map<string, [number, number][]>();
 
       for (const [slug, type, parentSlug, dataJson] of rows) {
         const item = JSON.parse(dataJson as string);
@@ -803,12 +798,11 @@ async function handle(req: DbRequest): Promise<DbResponse> {
           nodeCoords.set(item.id, [lon, lat]);
         }
 
-        const isRoute = (type as string) === "route";
-        if (isRoute && parentSlug) {
-          if (!sectorRoutes.has(parentSlug as string)) {
-            sectorRoutes.set(parentSlug as string, []);
+        if (parentSlug) {
+          if (!childPoints.has(parentSlug as string)) {
+            childPoints.set(parentSlug as string, []);
           }
-          sectorRoutes.get(parentSlug as string)!.push([lon, lat]);
+          childPoints.get(parentSlug as string)!.push([lon, lat]);
         }
 
         parsedItems.push({
@@ -832,7 +826,10 @@ async function handle(req: DbRequest): Promise<DbResponse> {
         if (isCliff) {
           // Cliffs should be paths made out of their nodes, not circles
           let coords: [number, number][] = [];
-          if (item.type === "way" && Array.isArray(item.nodes)) {
+          if (item.type === "way" && Array.isArray(item.geometry) && item.geometry.length > 1) {
+            // The pipeline injects the whole way geometry into the tree cliff ways (issue #441)
+            coords = item.geometry.map((p: { lon: number; lat: number }) => [p.lon, p.lat] as [number, number]);
+          } else if (item.type === "way" && Array.isArray(item.nodes)) {
             coords = item.nodes.map((id: number) => nodeCoords.get(id)).filter(Boolean) as [number, number][];
           }
           if (coords.length < 2) {
@@ -900,27 +897,28 @@ async function handle(req: DbRequest): Promise<DbResponse> {
         }
 
         if (type === "area") {
-          const routes = sectorRoutes.get(slug);
-          if (routes && routes.length > 0) {
-            // Sector with routes: show as contour around its routes, not as center point
-            const contour = buildSectorContour(routes);
+          const points = childPoints.get(slug);
+          if (points && points.length > 0) {
+            // Area/crag with children: show as a path enclosing all of them instead of a center
+            // point — a semi transparent fill without border, so nested areas stack (issue #444)
+            const contour = buildSectorContour(points);
             if (contour.length >= 3) {
               features.push({
                 type: "Feature",
-                geometry: { type: "LineString", coordinates: contour },
+                geometry: { type: "Polygon", coordinates: [contour] },
                 properties: {
                   slug,
-                  name: tags.name ?? "Sector",
+                  name: tags.name ?? "Unnamed",
                   elementType: "sector",
-                  fillColor: "transparent",
-                  strokeColor: "#64748b",
+                  fillColor: FEATURE_COLORS.area.fill,
+                  strokeColor: "transparent",
                   href: "",
                 },
               });
               continue;
             }
           }
-          // Area without child routes: show as general area point
+          // Area without children: show as general area point
           features.push({
             type: "Feature",
             geometry: { type: "Point", coordinates: [lon, lat] },
@@ -1003,9 +1001,12 @@ async function handle(req: DbRequest): Promise<DbResponse> {
           JSON.stringify(feature),
           type,
           getGradeReference(feature.tags ?? {}) ?? null,
-          computeClimbStats(feature).disciplines.map((entry) => entry.type).join(",") || null,
-          computeClimbStats(feature).disciplines.flatMap((entry) => entry.styles.map((style) => style.style)).join(",") ||
-            null,
+          computeClimbStats(feature)
+            .disciplines.map((entry) => entry.type)
+            .join(",") || null,
+          computeClimbStats(feature)
+            .disciplines.flatMap((entry) => entry.styles.map((style) => style.style))
+            .join(",") || null,
           `${feature.type}-${feature.id}`,
         ])
         .stepReset();

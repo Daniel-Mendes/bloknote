@@ -111,16 +111,12 @@ describe("location-map-helper", () => {
     };
 
     const partitioned = partitionMapElements([marker("route"), marker("area"), marker("gym"), contour]);
-    expect(partitioned.clustered.map((feature) => feature.properties.elementType)).toEqual([
-      "route",
-      "area",
-      "gym",
-    ]);
+    expect(partitioned.clustered.map((feature) => feature.properties.elementType)).toEqual(["route", "area", "gym"]);
     expect(partitioned.other).toEqual([contour]);
   });
 
   it("shows crag contours only when individual route markers can be seen", () => {
-    const contour = CLIMBING_LAYERS.find((layer) => layer.id === "sectors-contour");
+    const contour = CLIMBING_LAYERS.find((layer) => layer.id === "sectors-fill");
     const route = CLIMBING_LAYERS.find((layer) => layer.id === "routes");
     expect(contour?.minzoom).toBe(route?.minzoom);
     expect(CLIMBING_LAYERS.find((layer) => layer.id === "sectors-label")?.minzoom).toBe(route?.minzoom);

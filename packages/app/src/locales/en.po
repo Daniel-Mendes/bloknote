@@ -4942,6 +4942,8 @@ msgid "Log in to keep your logs, bookmarks, and comments in your own ATProto rep
 msgstr "Log in to keep your logs, bookmarks, and comments in your own ATProto repository."
 
 #: src/lib/components/geo-heatmap.svelte
+#: src/lib/components/location-map.svelte
+#: src/lib/components/location-map.svelte
 msgid "Polygon"
 msgstr "Polygon"
 
@@ -5162,3 +5164,6 @@ msgstr "Pipeline diagnostics"
 #: src/routes/diagnostics/+page.svelte
 msgid "Places where the data generation pipeline could not produce a correct entry (issue #420). Every place is re-queried from OSM when the page opens: a fix may have already landed since the build."
 msgstr "Places where the data generation pipeline could not produce a correct entry (issue #420). Every place is re-queried from OSM when the page opens: a fix may have already landed since the build."
+
+#~ msgid "MultiPolygon"
+#~ msgstr "MultiPolygon"

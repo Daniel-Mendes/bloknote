@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use crate::geo::ReverseGeolocator;
-use crate::types::{el_type, CliffPoint, Obj, OverpassData, RegionCliffs};
+use crate::types::{el_id, el_type, CliffPoint, Obj, OverpassData, RegionCliffs};
 use crate::util::run_pool;
 
 /// Cliffs are downloaded on the build only (issue #55): there are more than a million of them
@@ -328,25 +328,42 @@ pub fn decimate_geometry(points: &[[f64; 2]], max_points: usize) -> Option<Vec<[
     Some((0..max_points).map(|i| points[(i as f64 * step).round() as usize]).collect())
 }
 
+/// Way id -> decimated geometry of every cliff way of the cliffs cache (issue #441). The climbing
+/// cache is downloaded with `out center` and lacks the way geometry, so the static API injects the
+/// real path of the tree cliff ways from here.
+pub fn way_geometries(elements: &[Obj]) -> BTreeMap<i64, Vec<[f64; 2]>> {
+    elements
+        .iter()
+        .filter(|el| el_type(el) == "way")
+        .filter_map(|el| {
+            let geometry = el.get("geometry").and_then(geometry_points)?;
+            let geometry = decimate_geometry(&geometry, MAX_GEOMETRY_POINTS)?;
+            Some((el_id(el), geometry))
+        })
+        .collect()
+}
+
+/// Reads an Overpass `geometry` array (`[{"lon": …, "lat": …}, …]`) into coordinate pairs.
+fn geometry_points(value: &serde_json::Value) -> Option<Vec<[f64; 2]>> {
+    value
+        .as_array()?
+        .iter()
+        .map(|point| {
+            let point = point.as_object()?;
+            Some([point.get("lon")?.as_f64()?, point.get("lat")?.as_f64()?])
+        })
+        .collect::<Option<Vec<[f64; 2]>>>()
+}
+
 /// Converts an Overpass element to a CliffPoint (cliffs.ts toCliffPoint): the representative point
 /// is the middle of the geometry, and cliff ways keep their decimated line geometry (issue #246).
 fn to_cliff_point(el: &Obj) -> Option<CliffPoint> {
-    fn points_of(value: &serde_json::Value) -> Option<Vec<[f64; 2]>> {
-        value
-            .as_array()?
-            .iter()
-            .map(|point| {
-                let point = point.as_object()?;
-                Some([point.get("lon")?.as_f64()?, point.get("lat")?.as_f64()?])
-            })
-            .collect::<Option<Vec<[f64; 2]>>>()
-    }
     let geometry: Option<Vec<[f64; 2]>> = match el_type(el) {
-        "way" => el.get("geometry").and_then(points_of),
+        "way" => el.get("geometry").and_then(geometry_points),
         "relation" => el
             .get("members")
             .and_then(|m| m.as_array())
-            .and_then(|members| members.iter().find_map(|member| member.get("geometry").and_then(points_of))),
+            .and_then(|members| members.iter().find_map(|member| member.get("geometry").and_then(geometry_points))),
         _ => None,
     };
     let coordinates = if el_type(el) == "node" {
@@ -374,12 +391,9 @@ fn to_cliff_point(el: &Obj) -> Option<CliffPoint> {
 pub fn generate_cliff_files(
     hierarchy_index: &Path,
     reverse_geocoding_data_directory: &Path,
-    cliffs_data_file: &Path,
+    data: &OverpassData,
     out_api_directory: &Path,
 ) -> Result<(), String> {
-    let bytes = std::fs::read(cliffs_data_file)
-        .map_err(|e| format!("Missing cliffs data: Please ensure {} exists. ({e})", cliffs_data_file.display()))?;
-    let data = OverpassData::parse(&bytes)?;
     let timestamp = data.timestamp_osm_base().unwrap_or("").to_string();
     let elements = data.elements();
 

@@ -224,7 +224,12 @@ impl TreeNode {
 }
 
 /// Writes the static API (writeStaticApi).
-pub fn write_static_api(options: &StaticApiOptions, elements: &Elements) {
+///
+/// `cliff_geometries` carries the decimated path of every cached cliff way (issue #441): the
+/// climbing cache is downloaded with `out center` and lacks the way geometry, so the tree cliff
+/// ways get their real path injected from the cliffs cache, and the app draws them as lines at
+/// every zoom instead of a placeholder segment.
+pub fn write_static_api(options: &StaticApiOptions, elements: &Elements, cliff_geometries: &BTreeMap<i64, Vec<[f64; 2]>>) {
     let geolocator = ReverseGeolocator::new(options.geo_index_file, options.reverse_geocoding_data_directory, 100);
     let root_nodes = get_root_osm_data_nodes(elements);
 
@@ -261,7 +266,7 @@ pub fn write_static_api(options: &StaticApiOptions, elements: &Elements) {
         // The path starts with the root element itself, like the TS recursiveIterateOsmFeatureChildren
         recursive_iterate(root_node, elements, &mut vec![root_node.clone()], &mut subtree);
 
-        for (path, el) in subtree {
+        for (path, mut el) in subtree {
             let Some(tags) = el.get("tags").and_then(|t| t.as_object()) else {
                 no_tags += 1;
                 continue;
@@ -298,6 +303,21 @@ pub fn write_static_api(options: &StaticApiOptions, elements: &Elements) {
                 ));
             }
             visited.insert(path_string.clone());
+
+            // Cliff ways carry their whole path so the map draws them as lines at every zoom
+            // (issue #441): the climbing cache is downloaded with `out center` and has no way
+            // geometry, so it is injected from the cliffs cache when available.
+            if el_type(&el) == "way" && el_tag(&el, "natural") == Some("cliff") {
+                if let Some(geometry) = cliff_geometries.get(&el_id(&el)) {
+                    let geometry = Value::Array(
+                        geometry
+                            .iter()
+                            .map(|p| serde_json::json!({"lon": p[0], "lat": p[1]}))
+                            .collect(),
+                    );
+                    el.insert("geometry".to_string(), geometry);
+                }
+            }
 
             write_json(&options.out_api_directory.join(&path_string).join("data.json"), &Value::Object(el.clone()));
             let index_file = crate::types::osm_index_file(el_type(&el), el_id(&el));

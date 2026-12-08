@@ -25,8 +25,7 @@ export function partitionMapElements(features: MapElementFeature[]): {
   const other: MapElementFeature[] = [];
   for (const feature of features) {
     const type = feature.properties.elementType;
-    const pointMarker =
-      feature.geometry.type === "Point" && (type === "route" || type === "area" || type === "gym");
+    const pointMarker = feature.geometry.type === "Point" && (type === "route" || type === "area" || type === "gym");
     (pointMarker ? clustered : other).push(feature);
   }
   return { clustered, other };
@@ -85,15 +84,19 @@ export function featureToMapElement(
   let gradeStr: string | undefined;
 
   if (isCliff) {
+    // Cliff ways carry their full path when the pipeline injected it (issue #441); without it a
+    // short placeholder segment is drawn through the representative point
+    const geometry = (feature as { geometry?: { lon: number; lat: number }[] }).geometry;
+    const coordinates =
+      feature.type === "way" && geometry && geometry.length > 1
+        ? geometry.map((p) => [p.lon, p.lat] as [number, number])
+        : [
+            [lon - 0.00015, lat],
+            [lon + 0.00015, lat],
+          ];
     return {
       type: "Feature",
-      geometry: {
-        type: "LineString",
-        coordinates: [
-          [lon - 0.00015, lat],
-          [lon + 0.00015, lat],
-        ],
-      },
+      geometry: { type: "LineString", coordinates },
       properties: {
         slug,
         name: tags.name ?? "Cliff",
@@ -154,7 +157,7 @@ export const ELEMENT_TYPE_LAYERS: Record<string, string[]> = {
   area: ["areas"],
   gym: ["gyms"],
   cliff: ["cliffs", "cliff-points", "cliff-ways", "cliff-way-labels", "cliff-labels"],
-  sector: ["sectors-contour", "sectors-label"],
+  sector: ["sectors-fill", "sectors-label"],
 };
 
 /**
@@ -227,16 +230,17 @@ const DIMMED_OPACITY = ["case", ["boolean", ["get", "dimmed"], false], 0.2, 1] a
 
 export const CLIMBING_LAYERS: LayerSpecification[] = [
   {
-    id: "sectors-contour",
-    type: "line",
+    // Areas/crags with children (issue #444): a borderless, semi transparent fill enclosing all
+    // the children, so nested areas stack while the map stays visible underneath. Selecting the
+    // area happens through its name label or the selection outline (selected-sector).
+    id: "sectors-fill",
+    type: "fill",
     source: "climbing-elements",
     minzoom: 11,
-    filter: ["==", ["get", "elementType"], "sector"],
+    filter: ["all", ["==", ["get", "elementType"], "sector"], ["==", ["geometry-type"], "Polygon"]],
     paint: {
-      "line-color": "#64748b",
-      "line-dasharray": [4, 3],
-      "line-width": 1.5,
-      "line-opacity": DIMMED_OPACITY,
+      "fill-color": ["get", "fillColor"],
+      "fill-opacity": ["case", ["boolean", ["get", "dimmed"], false], 0.06, 0.3],
     },
   },
   {
@@ -246,7 +250,7 @@ export const CLIMBING_LAYERS: LayerSpecification[] = [
     minzoom: 11,
     filter: ["==", ["get", "elementType"], "sector"],
     layout: {
-      "symbol-placement": "line",
+      // No symbol-placement: point placement puts the name at the polygon centroid (issue #444)
       "text-field": ["get", "name"],
       "text-size": 11,
       "text-offset": [0, -0.6],
@@ -276,7 +280,6 @@ export const CLIMBING_LAYERS: LayerSpecification[] = [
     source: "climbing-elements",
     filter: ["all", ["==", ["get", "elementType"], "sector"], ["==", ["get", "slug"], ""]],
     layout: {
-      "symbol-placement": "line",
       "text-field": ["get", "name"],
       "text-size": 12,
       "text-offset": [0, -0.6],
