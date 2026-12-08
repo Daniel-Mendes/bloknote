@@ -5,6 +5,7 @@
   import { getDefaultGradingScales } from "#lib/data/parse/region-grading.js";
   import { page } from "$app/state";
   import Loader from "#components/ui/loader.svelte";
+  import IdleDeferred from "#lib/components/idle-defer.svelte";
 
   let {
     item = $bindable(),
@@ -26,6 +27,9 @@
 {#await import("#lib/components/sector-stats.svelte")}
   <Loader class="h-24" />
 {:then { default: SectorStats }}
-  <SectorStats {item} {slug} />
+  <!-- Charts render on idle time: they are heavy and must not delay the first interactions (issue #434) -->
+  <IdleDeferred>
+    <SectorStats {item} {slug} />
+  </IdleDeferred>
 {/await}
 <ChildrenTable bind:item />
