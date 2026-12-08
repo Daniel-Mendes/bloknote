@@ -2,6 +2,7 @@
 //! with 60 s delays on failure. Overpass sends response headers only when the query is done, so
 //! no read timeout is set.
 
+use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
 use serde_json::Value;
@@ -136,7 +137,16 @@ pub fn write_atomic(path: &std::path::Path, value: &impl serde::Serialize) -> Re
 }
 
 /// Downloads and caches one Overpass result, keeping any existing cache unless `force` is set.
-pub fn download_overpass_data(query: &str, output_path: &std::path::Path, force: bool, subject: &str, overpass_ch: bool) -> Result<(), String> {
+/// `filter` drops the downloaded elements whose tags it rejects before the cache is written
+/// (issue #421): the queries stay regex-free and the filtering happens locally instead.
+pub fn download_overpass_data(
+    query: &str,
+    output_path: &std::path::Path,
+    force: bool,
+    subject: &str,
+    overpass_ch: bool,
+    filter: Option<&dyn Fn(&BTreeMap<String, String>) -> bool>,
+) -> Result<(), String> {
     if !force && output_path.exists() {
         let cached_ok = std::fs::read(output_path)
             .map(|bytes| {
@@ -151,7 +161,14 @@ pub fn download_overpass_data(query: &str, output_path: &std::path::Path, force:
         }
         println!("warning: Invalid {subject} cache at {}: downloading a fresh copy", output_path.display());
     }
-    let data = post_overpass_with_retries(subject, query, overpass_ch)?;
+    let mut data = post_overpass_with_retries(subject, query, overpass_ch)?;
+    if let Some(filter) = filter {
+        if let Some(elements) = data.get_mut("elements").and_then(|e| e.as_array_mut()) {
+            let before = elements.len();
+            elements.retain(|el| el.as_object().is_some_and(|el| filter(&crate::types::el_tags(el).unwrap_or_default())));
+            println!("Filtered {subject}: keeping {} of {before} elements", elements.len());
+        }
+    }
     write_atomic(output_path, &data)?;
     let count = data.get("elements").and_then(|e| e.as_array()).map(Vec::len).unwrap_or(0);
     println!("Saved {count} elements to {}", output_path.display());

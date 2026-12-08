@@ -32,6 +32,8 @@ describe("parseWorldClimbingPoints", () => {
         { type: "node", id: 7, lat: 48.46, lon: 2.66, tags: { climbing: "bolt" } },
         { type: "node", id: 8, lat: 48.47, lon: 2.67, tags: { climbing: "abseil_route" } },
         { type: "node", id: 9, lat: 48.48, lon: 2.68, tags: { sport: "climbing", name: "Mystery Spot" } },
+        // Downloaded since the query was widened (issue #421), but not a climbing place
+        { type: "node", id: 10, lat: 48.49, lon: 2.69, tags: { climbing: "sport", name: "Only a style tag" } },
       ],
     });
 

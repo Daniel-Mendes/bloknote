@@ -286,6 +286,9 @@ export async function ensureFreshOverpassData(
       onRetry: diffOptions.onRetry,
       overpassCh,
       subject: diffOptions.subject,
+      // The download is filtered with the diff selector (issue #421): the query selects a wide
+      // superset of the cache, and the predicate narrows it locally
+      filter: diffOptions.selector,
     });
   if (!force) {
     for (let attempt = 1; ; attempt++) {

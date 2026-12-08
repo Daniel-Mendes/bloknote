@@ -1,12 +1,16 @@
 //! Overpass climbing query and its tag predicate (world-points.ts). The boundary editor keeps its
-//! own TypeScript copy (`packages/climbing-data/src/world-points.ts`): keep the two in sync.
+//! own TypeScript copy (`packages/app/src/routes/edit-map/world-points.ts`): keep the two in sync.
 
 use std::collections::BTreeMap;
 
-/** Worldwide climbing query, kept current with the OSM replication diffs. */
-pub const WORLD_CLIMBING_QUERY: &str = "\n[out:json][timeout:600];\n(\n  nwr[\"sport\"=\"climbing\"];\n  nwr[\"climbing\"~\"^(area|crag|boulder|route_bottom|bolt|route_top|route|abseil_route|via_ferrata)(;.*)?$\"];\n  nwr[\"highway\"=\"via_ferrata\"];\n);\nout center meta;\n";
+/// Worldwide climbing query, kept current with the OSM replication diffs. Tag regexes make
+/// Overpass queries extremely slow (issue #421): every `climbing=*` value is downloaded instead,
+/// and [`matches_world_climbing_query`] filters the relevant ones locally.
+pub const WORLD_CLIMBING_QUERY: &str = "\n[out:json][timeout:600];\n(\n  nwr[\"sport\"=\"climbing\"];\n  nwr[\"climbing\"];\n  nwr[\"highway\"=\"via_ferrata\"];\n);\nout center meta;\n";
 
-/// Predicate matching the tags selected by WORLD_CLIMBING_QUERY (world-points.ts).
+/// Predicate matching the tags of the elements kept from WORLD_CLIMBING_QUERY (world-points.ts):
+/// it locally filters the wide download (issue #421) and selects the created and modified
+/// elements of the OSM replication diffs (issue #416).
 pub fn matches_world_climbing_query(tags: &BTreeMap<String, String>) -> bool {
     if tags.get("sport").map(String::as_str) == Some("climbing") {
         return true;

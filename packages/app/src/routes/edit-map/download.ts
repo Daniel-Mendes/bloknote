@@ -111,7 +111,11 @@ export async function postOverpassWithRetries(
   }
 }
 
-/** Downloads and caches one Overpass result, keeping any existing cache unless `force` is set. */
+/**
+ * Downloads and caches one Overpass result, keeping any existing cache unless `force` is set.
+ * `filter` drops the downloaded elements whose tags it rejects before the cache is written
+ * (issue #421): the queries stay regex-free and the filtering happens locally instead.
+ */
 export async function downloadOverpassData(
   query: string,
   outputFilePath: string,
@@ -120,7 +124,14 @@ export async function downloadOverpassData(
     onRetry,
     overpassCh = true,
     subject,
-  }: { force?: boolean; onRetry?: (error: string) => void; overpassCh?: boolean; subject: string },
+    filter,
+  }: {
+    force?: boolean;
+    onRetry?: (error: string) => void;
+    overpassCh?: boolean;
+    subject: string;
+    filter?: (tags: Record<string, string>) => boolean;
+  },
 ): Promise<string> {
   if (!force && existsSync(outputFilePath)) {
     try {
@@ -141,6 +152,11 @@ export async function downloadOverpassData(
     overpassCh,
     onInstanceUsed: (instance) => console.log(`Downloading ${subject} in one Overpass query from ${instance}...`),
   });
+  if (filter) {
+    const before = data.elements.length;
+    data.elements = (data.elements as { tags?: Record<string, string> }[]).filter((el) => filter(el.tags ?? {}));
+    console.log(`Filtered ${subject}: keeping ${data.elements.length} of ${before} elements`);
+  }
 
   await mkdir(dirname(outputFilePath), { recursive: true });
   const temporaryPath = `${outputFilePath}.tmp`;

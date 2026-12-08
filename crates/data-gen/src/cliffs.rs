@@ -248,7 +248,7 @@ pub fn download_cliffs_data(hierarchy_index: &Path, output_path: &Path, force: b
 fn update_or_bootstrap(cache_path: &PathBuf, query: &str, force: bool, subject: &str, overpass_ch: bool) -> Result<(), String> {
     if force || !cache_path.exists() {
         // Bootstrap: full Overpass download, only on demand (manual redownload or first run)
-        return crate::download::download_overpass_data(query, cache_path, force, subject, overpass_ch);
+        return crate::download::download_overpass_data(query, cache_path, force, subject, overpass_ch, None);
     }
     let options = crate::replication::DiffUpdateOptions { selector: &matches_world_cliffs_query, filter_key: "cliffs", out: "geom", subject };
     crate::replication::update_cache_with_diffs(cache_path, &options).map_err(|e| e.to_string())

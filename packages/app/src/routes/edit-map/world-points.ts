@@ -28,18 +28,24 @@ export interface WorldClimbingPoints {
 // Overpass only answers once the whole query has run, which can take several minutes. It may
 // refuse the query when it is busy ("Dispatcher_Client::request_read_and_idx::timeout"): then
 // retry later.
+/**
+ * Worldwide climbing query, kept current with the OSM replication diffs. Tag regexes make Overpass
+ * queries extremely slow (issue #421): every `climbing=*` value is downloaded instead, and
+ * {@link matchesWorldClimbingQuery} filters the relevant ones locally.
+ */
 export const WORLD_CLIMBING_QUERY = `
 [out:json][timeout:600];
 (
   nwr["sport"="climbing"];
-  nwr["climbing"~"^(area|crag|boulder|route_bottom|bolt|route_top|route|abseil_route|via_ferrata)(;.*)?$"];
+  nwr["climbing"];
   nwr["highway"="via_ferrata"];
 );
 out center meta;`;
 
 /**
- * Predicate matching the tags selected by WORLD_CLIMBING_QUERY, used to filter the OSM replication
- * diffs when the raw cache is updated incrementally (issue #416). Keep in sync with the query.
+ * Predicate matching the tags of the climbing elements kept after the download: it filters the
+ * wide result of WORLD_CLIMBING_QUERY (issue #421) and selects the created/modified elements of
+ * the OSM replication diffs (issue #416). Keep in sync with the query.
  */
 export function matchesWorldClimbingQuery(tags: Record<string, string>): boolean {
   return (
@@ -107,6 +113,10 @@ export function toClimbingPoint(el: OsmFeature): ClimbingPoint | undefined {
 
 /** Converts the Overpass result of WORLD_CLIMBING_QUERY */
 export function parseWorldClimbingPoints(data: any): WorldClimbingPoints {
-  const points = (data.elements as OsmFeature[]).map(toClimbingPoint).filter((p) => p !== undefined);
+  // The query downloads every `climbing=*` value (issue #421): keep the climbing places only
+  const points = (data.elements as OsmFeature[])
+    .filter((el) => matchesWorldClimbingQuery((el.tags ?? {}) as Record<string, string>))
+    .map(toClimbingPoint)
+    .filter((p) => p !== undefined);
   return { timestamp: data.osm3s?.timestamp_osm_base ?? "", points };
 }

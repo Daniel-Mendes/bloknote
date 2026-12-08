@@ -132,7 +132,9 @@ fn ensure_fresh_cache(
 ) -> Result<(), String> {
     if force || !cache_path.exists() {
         println!("Bootstrapping {subject} from Overpass...");
-        return download::download_overpass_data(bootstrap_query, cache_path, force, subject, true);
+        // The download is filtered with the diff selector (issue #421): the query selects a wide
+        // superset of the cache, and the predicate narrows it locally
+        return download::download_overpass_data(bootstrap_query, cache_path, force, subject, true, Some(options.selector));
     }
     if no_update {
         return Ok(());
