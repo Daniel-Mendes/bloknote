@@ -472,6 +472,7 @@
           <Sidebar.MenuItem bind:ref={ref as HTMLLIElement} {...props} class="group/button">
             <Sidebar.MenuButton
               bind:ref={ref as HTMLButtonElement}
+              isActive={isCurrentPage}
               data-sidebar-slug={itemType !== "geographic" ? slug : undefined}
               data-tree-slug={slug}
               data-tree-depth={treeDepth}
