@@ -1,8 +1,7 @@
 <script lang="ts">
-  import "maplibre-gl/dist/maplibre-gl.css";
   import { onMount } from "svelte";
-  import { GeolocateControl, Map, NavigationControl, ScaleControl, type GeoJSONSource } from "#lib/maplibre.js";
-  import { VECTOR_STYLE } from "./location-map-helper.js";
+  import type { GeoJSONSource, MapLayerMouseEvent } from "#lib/maplibre.js";
+  import { attachSharedMap, getSharedMap, setHeatmapSelecting } from "./location-map.svelte";
   import type { MapElementFeature } from "#lib/data/db/types.js";
 
   export interface HeatmapPoint {
@@ -39,7 +38,6 @@
     onopen?: (href: string) => void;
   } = $props();
   let host = $state<HTMLDivElement>();
-  let map = $state.raw<Map>();
   let ready = $state(false);
 
   const EMPTY_COLLECTION = { type: "FeatureCollection" as const, features: [] };
@@ -70,8 +68,8 @@
     };
   }
 
-  // Shift+drag lasso (issue #406): maplibre's own shift+drag box zoom is replaced by a rubber
-  // band that selects the logs inside the rectangle instead of zooming.
+  // Shift+drag lasso (issue #406): the shared map's own shift+drag route lasso stands down
+  // (setHeatmapSelecting), and the rubber band selects the logs inside the rectangle instead.
   let selecting = $state(false);
   let band = $state<{ left: number; top: number; width: number; height: number } | undefined>();
   let bandStart: { x: number; y: number } | undefined;
@@ -82,11 +80,13 @@
   }
 
   function pointerDown(event: PointerEvent) {
-    if (!event.shiftKey || !map) return;
+    const shared = getSharedMap();
+    if (!event.shiftKey || !shared) return;
     event.preventDefault();
     // maplibre listens for mousedown, which fires after pointerdown: disabling drag pan here
     // still prevents it from engaging
-    map.dragPan.disable();
+    setHeatmapSelecting(true);
+    shared.map.dragPan.disable();
     selecting = true;
     bandStart = relativePosition(event);
     band = { left: bandStart.x, top: bandStart.y, width: 0, height: 0 };
@@ -107,20 +107,21 @@
   function pointerUp(event: PointerEvent) {
     if (!selecting) return;
     selecting = false;
-    const mapInstance = map;
+    setHeatmapSelecting(false);
+    const shared = getSharedMap();
     const start = bandStart;
     bandStart = undefined;
     band = undefined;
-    mapInstance?.dragPan.enable();
-    if (!mapInstance || !start) return;
+    shared?.map.dragPan.enable();
+    if (!shared || !start) return;
     const end = relativePosition(event);
     // A tiny drag is a plain shift+click: clear the selection instead of selecting a sliver
     if (Math.abs(end.x - start.x) < 4 || Math.abs(end.y - start.y) < 4) {
       onselect?.(undefined);
       return;
     }
-    const a = mapInstance.unproject([start.x, start.y]);
-    const b = mapInstance.unproject([end.x, end.y]);
+    const a = shared.map.unproject([start.x, start.y]);
+    const b = shared.map.unproject([end.x, end.y]);
     onselect?.({
       minLon: Math.min(a.lng, b.lng),
       maxLon: Math.max(a.lng, b.lng),
@@ -148,23 +149,45 @@
     };
   }
 
+  /** Fits the camera to the logs; also run when the shared map comes back from another consumer */
+  function fitToPoints() {
+    const map = getSharedMap()?.map;
+    if (!map) return;
+    if (points.length === 1) {
+      const point = points[0]!;
+      map.easeTo({ center: [point.lon, point.lat], zoom: 9 });
+    } else if (points.length > 1) {
+      const longs = points.map((point) => point.lon);
+      const lats = points.map((point) => point.lat);
+      map.fitBounds(
+        [
+          [Math.min(...longs), Math.min(...lats)],
+          [Math.max(...longs), Math.max(...lats)],
+        ],
+        { padding: 40, maxZoom: 10 },
+      );
+    }
+  }
+
   onMount(() => {
     if (!host) return;
-    map = new Map({
-      container: host,
-      style: VECTOR_STYLE,
-      center: [0, 30],
-      zoom: 1.5,
-      attributionControl: { compact: true },
-    });
-    map.addControl(new NavigationControl(), "top-right");
-    // Same map context as the main map (issue #407): geolocation and a metric scale control
-    map.addControl(new GeolocateControl({ positionOptions: { enableHighAccuracy: true } }), "top-right");
-    map.addControl(new ScaleControl({ unit: "metric" }), "bottom-left");
-    // Shift+drag is repurposed for the selection lasso (issue #406)
-    map.boxZoom.disable();
-    map.on("load", () => {
-      if (!map) return;
+    // Single map for the whole app (issue #455): the shared location map is mounted here, and the
+    // heatmap layers are added on top of the full map context (OSM data, selection outlines)
+    const detach = attachSharedMap(host, fitToPoints);
+    const map = getSharedMap()!.map;
+    // The heatmap is a world overview: reset the camera kept from the previous page, then fit
+    map.jumpTo({ center: [0, 30], zoom: 1.5 });
+
+    const enterRoutes = () => (map.getCanvas().style.cursor = "pointer");
+    const leaveRoutes = () => (map.getCanvas().style.cursor = "");
+    const clickRoute = (event: MapLayerMouseEvent) => {
+      const href = event.features?.[0]?.properties?.href;
+      if (typeof href === "string") onopen?.(href);
+    };
+
+    let disposed = false;
+    const addLayers = () => {
+      if (disposed) return;
       map.addSource("activity-heat", { type: "geojson", data: collection() });
       map.addLayer({
         id: "activity-heat",
@@ -211,16 +234,9 @@
           "circle-stroke-opacity": 0.9,
         },
       });
-      map.on("mouseenter", "activity-routes", () => {
-        if (map) map.getCanvas().style.cursor = "pointer";
-      });
-      map.on("mouseleave", "activity-routes", () => {
-        if (map) map.getCanvas().style.cursor = "";
-      });
-      map.on("click", "activity-routes", (event) => {
-        const href = event.features?.[0]?.properties?.href;
-        if (typeof href === "string") onopen?.(href);
-      });
+      map.on("mouseenter", "activity-routes", enterRoutes);
+      map.on("mouseleave", "activity-routes", leaveRoutes);
+      map.on("click", "activity-routes", clickRoute);
       map.addSource("activity-area", { type: "geojson", data: areaCollection(undefined) });
       map.addLayer({
         id: "activity-area-fill",
@@ -235,40 +251,53 @@
         paint: { "line-color": "#3b82f6", "line-width": 1.5 },
       });
       ready = true;
+    };
+
+    // The load event only fires once in the shared map's life: when the style is already loaded
+    // (e.g. navigated from a world page) the layers are added right away
+    if (map.getLayer("routes")) addLayers();
+    else map.once("load", addLayers);
+
+    const ro = new ResizeObserver(() => {
+      if (host?.clientWidth) map.resize();
     });
-    return () => map?.remove();
+    ro.observe(host);
+
+    return () => {
+      disposed = true;
+      ready = false;
+      setHeatmapSelecting(false);
+      ro.disconnect();
+      map.off("mouseenter", "activity-routes", enterRoutes);
+      map.off("mouseleave", "activity-routes", leaveRoutes);
+      map.off("click", "activity-routes", clickRoute);
+      for (const id of ["activity-heat", "activity-routes", "activity-area-fill", "activity-area-line"]) {
+        if (map.getLayer(id)) map.removeLayer(id);
+      }
+      for (const id of ["activity-heat", "activity-routes", "activity-area"]) {
+        if (map.getSource(id)) map.removeSource(id);
+      }
+      detach();
+    };
   });
 
   $effect(() => {
     const next = collection();
-    if (!ready || !map) return;
-    map.getSource<GeoJSONSource>("activity-heat")?.setData(next);
-    if (points.length === 1) {
-      const point = points[0]!;
-      map.easeTo({ center: [point.lon, point.lat], zoom: 9 });
-    } else if (points.length > 1) {
-      const longs = points.map((point) => point.lon);
-      const lats = points.map((point) => point.lat);
-      map.fitBounds(
-        [
-          [Math.min(...longs), Math.min(...lats)],
-          [Math.max(...longs), Math.max(...lats)],
-        ],
-        { padding: 40, maxZoom: 10 },
-      );
-    }
+    if (!ready) return;
+    getSharedMap()?.map.getSource<GeoJSONSource>("activity-heat")?.setData(next);
+    fitToPoints();
   });
 
   $effect(() => {
     const value = area;
-    if (!ready || !map) return;
-    map.getSource<GeoJSONSource>("activity-area")?.setData(areaCollection(value));
+    if (!ready) return;
+    getSharedMap()?.map.getSource<GeoJSONSource>("activity-area")?.setData(areaCollection(value));
   });
 
   $effect(() => {
     const features = routeCollection();
-    if (!ready || !map) return;
-    map.getSource<GeoJSONSource>("activity-routes")?.setData(features);
+    if (!ready) return;
+    getSharedMap()?.map.getSource<GeoJSONSource>("activity-routes")?.setData(features);
   });
 </script>
 
@@ -282,14 +311,15 @@
   onpointerup={pointerUp}
   onpointercancel={() => {
     selecting = false;
+    setHeatmapSelecting(false);
     band = undefined;
     bandStart = undefined;
-    map?.dragPan.enable();
+    getSharedMap()?.map.dragPan.enable();
   }}
 >
   {#if band}
     <div
-      class="pointer-events-none absolute border border-primary bg-primary/10"
+      class="pointer-events-none absolute z-10 border border-primary bg-primary/10"
       style:left="{band.left}px"
       style:top="{band.top}px"
       style:width="{band.width}px"

@@ -123,6 +123,7 @@ msgstr "Horaires d'ouverture : {0}"
 #: src/lib/components/geo-heatmap.svelte
 #: src/lib/components/geo-heatmap.svelte
 #: src/lib/components/geo-heatmap.svelte
+#: src/lib/components/geo-heatmap.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
@@ -156,6 +157,7 @@ msgid "Feature"
 msgstr "Feature"
 
 #: src/lib/components/geo-heatmap.svelte
+#: src/lib/components/geo-heatmap.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
@@ -165,6 +167,7 @@ msgstr "Feature"
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
+#: src/routes/settings/logbook/user-stats-panel.svelte
 msgid "Point"
 msgstr "Point"
 
@@ -363,6 +366,7 @@ msgstr "Ce tag existe déjà"
 #: src/routes/settings/logbook/logbook-bar-chart.svelte
 #: src/routes/settings/logbook/logbook-calendar.svelte
 #: src/routes/settings/logbook/logbook-progression-chart.svelte
+#: src/routes/settings/logbook/logbook-send-scatter.svelte
 #: src/routes/settings/logbook/logbook-style-bar.svelte
 #: src/routes/world/[...slug]/children-table.svelte
 msgid "Enter"
@@ -1493,9 +1497,8 @@ msgstr "Atmosphere"
 msgid "Disconnect Atmosphere"
 msgstr "Déconnecter Atmosphere"
 
-#: src/routes/settings/account/accounts-tab.svelte
-msgid "Signed in as <0/>"
-msgstr "Connecté en tant que <0/>"
+#~ msgid "Signed in as <0/>"
+#~ msgstr "Connecté en tant que <0/>"
 
 #: src/routes/settings/account/accounts-tab.svelte
 msgid "Hosts freely licensed topo photos and crag images linked from OpenStreetMap climbing features. Sign in to upload new photos and attach them as topos."
@@ -4035,9 +4038,8 @@ msgstr ""
 #~ msgid "Tick count by grade"
 #~ msgstr ""
 
-#: src/routes/settings/logbook/user-stats-panel.svelte
-msgid "Maximum grade over time"
-msgstr ""
+#~ msgid "Maximum grade over time"
+#~ msgstr ""
 
 #: src/routes/settings/logbook/user-stats-panel.svelte
 msgid "Sends by weekday"
@@ -5178,4 +5180,26 @@ msgstr ""
 
 #: src/lib/components/topo/topo-viewer.svelte
 msgid "Images of this feature"
+msgstr ""
+
+#: src/routes/settings/logbook/logbook-send-scatter.svelte
+msgid "Sends over time"
+msgstr ""
+
+#. 0: point.grade; 1: point.ascent; 2: point.date
+#: src/routes/settings/logbook/logbook-send-scatter.svelte
+msgid "{0} {1} on {2}"
+msgstr ""
+
+#. 0: styleLabel(style)
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "{0} sends over time"
+msgstr ""
+
+#: src/routes/settings/account/accounts-tab.svelte
+msgid "Connected as <0/> · <1>your page</1> · <2>latest changesets</2>"
+msgstr ""
+
+#: src/routes/settings/account/accounts-tab.svelte
+msgid "Connected as <0/> · <1>your page</1>"
 msgstr ""

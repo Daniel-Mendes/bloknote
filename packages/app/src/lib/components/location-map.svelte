@@ -839,7 +839,8 @@
     }
 
     map.on("mousedown", (e) => {
-      if (activePlacementMode || !e.originalEvent.shiftKey || e.originalEvent.button !== 0 || trace) return;
+      if (activePlacementMode || heatmapSelecting || !e.originalEvent.shiftKey || e.originalEvent.button !== 0 || trace)
+        return;
       // Without the default box zoom, shift+drag would pan the map: freeze it while selecting
       e.preventDefault();
       suppressNextClick = true;
@@ -948,7 +949,7 @@
     });
   }
 
-  function getSharedMap() {
+  export function getSharedMap() {
     if (shared) return shared;
     const element = document.createElement("div");
     element.className = "size-full location-map-host";
@@ -1008,7 +1009,7 @@
       ];
 
       map.on("mousemove", (e) => {
-        if (activePlacementMode) {
+        if (activePlacementMode || heatmapSelecting) {
           map.getCanvas().style.cursor = "crosshair";
           popup.remove();
           return;
@@ -1133,6 +1134,54 @@
     });
 
     return (shared = { map, element });
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Shared map hosting (issue #455): every consumer (LocationMap instances and the logbook
+  // heatmap) mounts the same map element. The most recently attached one owns it, and on detach
+  // the element is handed back to the previous still-mounted consumer (e.g. the tick dialog
+  // closing above the logbook heatmap) or removed from the DOM when none remains.
+  // ---------------------------------------------------------------------------------------------
+  interface MapHost {
+    host: HTMLElement;
+    /** Called when the map element comes back to this host after being borrowed elsewhere */
+    resume?: () => void;
+  }
+  const mapHosts: MapHost[] = [];
+
+  export function attachSharedMap(host: HTMLElement, resume?: () => void) {
+    const { map, element } = getSharedMap();
+    const entry: MapHost = { host, resume };
+    mapHosts.push(entry);
+    host.appendChild(element);
+    map.resize();
+    // Instance-scoped state of the previous consumer (placement mode, add-route button) must not
+    // leak into the new one; the new consumer's own effects restore whatever it needs
+    addRouteState = undefined;
+    activePlacementMode = null;
+    currentOnmapclick = undefined;
+    map.getCanvas().style.cursor = "";
+    syncAddRouteControl();
+    return () => {
+      const index = mapHosts.indexOf(entry);
+      if (index >= 0) mapHosts.splice(index, 1);
+      if (element.parentElement !== host) return;
+      const previous = mapHosts.at(-1);
+      if (previous) {
+        previous.host.appendChild(element);
+        map.resize();
+        previous.resume?.();
+      } else {
+        element.remove();
+      }
+    };
+  }
+
+  /** True while the logbook heatmap draws its shift+drag bbox selection (issue #406): the shared
+   * map's route lasso and hover popups stand down for the duration */
+  let heatmapSelecting = false;
+  export function setHeatmapSelecting(value: boolean) {
+    heatmapSelecting = value;
   }
 </script>
 
@@ -1339,10 +1388,9 @@
   }
 
   onMount(() => {
-    const { map, element } = getSharedMap();
+    const map = getSharedMap().map;
     if (typeof window !== "undefined") (window as any).__maplibre = map;
-    host.appendChild(element);
-    map.resize();
+    const detach = attachSharedMap(host);
     attached = true;
 
     const onMapReady = () => {
@@ -1375,13 +1423,13 @@
     ro.observe(host);
 
     return () => {
+      detach();
       attached = false;
       ro.disconnect();
       map.off("zoom", updateDraggableMarker);
       // When the placement dialog closes (or any host unmounts), the pin is dropped with it
       placementMarker?.remove();
       placementMarker = undefined;
-      if (element.parentElement === host) element.remove();
     };
   });
 
