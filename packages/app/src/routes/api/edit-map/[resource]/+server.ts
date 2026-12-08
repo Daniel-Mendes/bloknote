@@ -4,7 +4,7 @@ import { mkdir, readdir, readFile, rm, rmdir, writeFile } from "fs/promises";
 import { dirname, join, relative, resolve, sep } from "path";
 import { promisify } from "node:util";
 
-import { error, json } from "@sveltejs/kit";
+import { error } from "@sveltejs/kit";
 import { BOUNDARY_EXTENSION, DATA_DIR } from "@bloknote/reverse-geocoding-data";
 import { CLIMBING_DATA_FILE } from "#lib/server/config.js";
 import { getWorldClimbingPoints } from "../../../edit-map/world";
@@ -89,17 +89,17 @@ async function countBoundaryFiles(path: string): Promise<number> {
 export const GET: RequestHandler = async ({ params }) => {
   switch (params.resource) {
     case "files.json":
-      return json(await readDataFiles());
+      return Response.json(await readDataFiles());
     case "git-status.json":
       if (!import.meta.env.DEV) error(404, `Unknown resource ${params.resource}`);
-      return json(await readGitAreaStates());
+      return Response.json(await readGitAreaStates());
     // The download takes minutes: instead of keeping the request open, it runs in the background
     // and these answer 202 with its progress until it is done. The page polls climbing.json.
     case "climbing.json":
     case "climbing-refresh.json": {
       const force = params.resource === "climbing-refresh.json";
       const result = await getWorldClimbingPoints(CLIMBING_DATA_FILE, { force });
-      return "data" in result ? json(result.data) : json(result.status, { status: 202 });
+      return "data" in result ? Response.json(result.data) : Response.json(result.status, { status: 202 });
     }
   }
   error(404, `Unknown resource ${params.resource}`);
@@ -120,7 +120,7 @@ const put: RequestHandler = async ({ params, request }) => {
     await mkdir(dirname(file!), { recursive: true });
     await writeFile(file!, text!);
   }
-  return json({ written: writes.length, deleted: deletes.length });
+  return Response.json({ written: writes.length, deleted: deletes.length });
 };
 
 /** Stages one area (and all its descendants) in the local repository's Git index. */
@@ -147,7 +147,7 @@ const post: RequestHandler = async ({ params, request }) => {
   } catch (e) {
     error(500, `git add failed: ${e instanceof Error ? e.message : String(e)}`);
   }
-  return json({ staged: path, areas, states: await readGitAreaStates() });
+  return Response.json({ staged: path, areas, states: await readGitAreaStates() });
 };
 
 // Endpoints with mutative methods cannot be prerendered, and the static build only accepts
