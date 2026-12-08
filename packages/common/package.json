@@ -14,7 +14,7 @@
     "generate": "lex build --lexicons ../../lexicons --out src/lexicons --lib @atproto/lex --index-file --clear --import-ext \".ts\""
   },
   "devDependencies": {
-    "@atproto/lex": "^0.7.0",
+    "@atproto/lex": "catalog:",
     "@types/bun": "catalog:",
     "osm-api": "catalog:",
     "typescript": "catalog:"

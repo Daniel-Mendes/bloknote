@@ -17,12 +17,9 @@ interface OverpassInstance {
 
 declare global {
   // Type of `import.meta.env.VITE_…`, statically replaced by Vite at build time in the app.
+  // Do not re-declare `ImportMeta.env` here: it conflicts with bun-types' own declaration.
   interface ImportMetaEnv {
     readonly VITE_OVERPASS_CH_API_KEY?: string;
-  }
-
-  interface ImportMeta {
-    readonly env: ImportMetaEnv;
   }
 }
 

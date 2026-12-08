@@ -26,6 +26,13 @@ type AppRecord<T extends { $type: string }, DateTimes extends keyof T = never> =
 /** Reference to an OpenStreetMap element (node, way, or relation) — org.bloknote.osm.defs#elementRef */
 export type OsmElementRef = OsmDefs.ElementRef;
 
+/** A record seen on the firehose, identified by its AT-URI and CID */
+export interface SpaceRecordEntry<T> {
+  uri: string;
+  cid: string;
+  value: T;
+}
+
 /**
  * Record corresponding to org.bloknote.logbook.tick.
  * Minimal ticks are valid: every field is optional. The subject is absent for routes that are
