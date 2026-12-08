@@ -887,11 +887,14 @@ class AtProtoClient {
    * Minimal quick tick (issue #253): no date, no ascent style, no comment — the details can be
    * added afterwards from the tick popup or the logbook.
    */
-  async addQuickTick(feature: OsmFeature): Promise<LocalTickEntry> {
+  /** Quick tick (issue #253): a minimal tick with no data, unless an ascent is given — the
+   * ticking UI defaults to a redpoint send (issue #450) */
+  async addQuickTick(feature: OsmFeature, ascent?: TickAscent): Promise<LocalTickEntry> {
     if (!this.session) throw new Error("ATProto is not configured");
     const record: LocalTickEntry = {
       subject: { type: feature.type, id: feature.id },
       label: feature.tags?.name,
+      ...(ascent ?? {}),
     };
     return this.#saveNewTick(record, feature);
   }

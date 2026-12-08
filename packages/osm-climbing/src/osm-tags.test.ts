@@ -239,18 +239,21 @@ describe("gym phone numbers", () => {
 });
 
 describe("isProjectRoute", () => {
-  it("detects routes with 'project' or variations in name", () => {
+  it("detects routes with 'project' or variations in name or description (issue #452)", () => {
     expect(isProjectRoute({ name: "Project" })).toBe(true);
     expect(isProjectRoute({ name: "The Big Project" })).toBe(true);
     expect(isProjectRoute({ name: "Open Projet" })).toBe(true);
     expect(isProjectRoute({ name: "Projekt 1" })).toBe(true);
     expect(isProjectRoute({ name: "Progetto 5" })).toBe(true);
+    expect(isProjectRoute({ description: "Still a project" })).toBe(true);
+    expect(isProjectRoute({ name: "Route 12", description: "Projet ouvert" })).toBe(true);
   });
 
   it("returns false for regular names or undefined", () => {
     expect(isProjectRoute(undefined)).toBe(false);
     expect(isProjectRoute({ name: "Action Directe" })).toBe(false);
     expect(isProjectRoute({ name: "Projection" })).toBe(false);
+    expect(isProjectRoute({ description: "Projection of the ridge" })).toBe(false);
   });
 });
 

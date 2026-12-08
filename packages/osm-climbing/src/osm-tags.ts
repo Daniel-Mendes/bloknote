@@ -72,8 +72,9 @@ export function isMultipitchRoute(tags: Tags | undefined): boolean {
 }
 
 export function isProjectRoute(tags: Tags | undefined): boolean {
-  if (!tags?.name) return false;
-  return /\b(project|projet|projekt|progetto)\b/i.test(tags.name);
+  if (!tags) return false;
+  // Marked as project either in the name or the description (issue #452)
+  return /\b(project|projet|projekt|progetto)\b/i.test(`${tags.name ?? ""} ${tags.description ?? ""}`);
 }
 
 /** Whether the element is a via ferrata (issue #234). `sport=via_ferrata` is the legacy way of

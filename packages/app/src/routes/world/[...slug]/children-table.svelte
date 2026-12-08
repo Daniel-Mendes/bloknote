@@ -189,7 +189,7 @@
             <RouteRating feature={child.feature as OsmFeature} />
           </Table.Cell>
           <Table.Cell class="w-10 text-center">
-            <TickButton feature={child.feature as OsmFeature} />
+            <TickButton feature={child.feature as OsmFeature} side="left" />
           </Table.Cell>
         </Table.Row>
         {/if}

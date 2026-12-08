@@ -16,9 +16,13 @@
   let {
     feature,
     class: className,
+    /** Which side of the button the popup opens on: the area children table passes "left" so
+     * the popup no longer covers the rows underneath (issue #451) */
+    side = "bottom",
   }: {
     feature: OsmFeature;
     class?: string;
+    side?: "top" | "bottom" | "left" | "right";
   } = $props();
 
   let resumeTicking = $state(false);
@@ -71,11 +75,12 @@
     // connected (the popup then shows the Atmosphere login form, issues #253 and #263)
     open = true;
     if (!atproto.configured || routeTicks.length > 0) return;
-    // Quick tick (issue #253): tick it right away with no data, then let the popup add details
+    // Quick tick (issue #253): tick it right away as a redpoint send by default (issue #450),
+    // then let the popup change the details
     busy = true;
     error = undefined;
     try {
-      await atproto.addQuickTick(feature);
+      await atproto.addQuickTick(feature, ascentFromStyle("redpoint"));
     } catch (e) {
       error = e instanceof Error ? e.message : "Could not save the log";
     } finally {
@@ -88,7 +93,7 @@
     busy = true;
     error = undefined;
     try {
-      const entry = await atproto.addQuickTick(feature);
+      const entry = await atproto.addQuickTick(feature, ascentFromStyle("redpoint"));
       expand(entry);
     } catch (e) {
       error = e instanceof Error ? e.message : "Could not save the log";
@@ -166,7 +171,7 @@
     {/snippet}
   </Popover.Trigger>
 
-  <Popover.Content class="w-72" side="bottom" align="end">
+  <Popover.Content class="w-72" {side} align="end">
     {#if !atproto.configured}
       <!-- Not connected (issue #253): the same Atmosphere login form as the account page -->
       <div class="flex flex-col gap-2.5">
