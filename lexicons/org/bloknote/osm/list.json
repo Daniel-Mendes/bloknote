@@ -1,0 +1,64 @@
+{
+  "lexicon": 1,
+  "id": "org.bloknote.osm.list",
+  "description": "A named, user-curated list of OpenStreetMap elements (e.g. \"Summer vacation 2027\"). The list embeds its items so it is self-contained: a single fetch shows the whole list.",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "tid",
+      "record": {
+        "type": "object",
+        "required": ["name", "items"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 640,
+            "maxLengthGrapheme": 64,
+            "description": "Name of the list"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 2560,
+            "maxLengthGrapheme": 640,
+            "description": "Optional free-text description of the list"
+          },
+          "items": {
+            "type": "array",
+            "maxLength": 1000,
+            "description": "The OpenStreetMap elements in the list, in order",
+            "items": {
+              "type": "ref",
+              "ref": "org.bloknote.osm.list#listItem"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "datetime",
+            "description": "ISO 8601 timestamp when the list was created"
+          }
+        }
+      }
+    },
+    "listItem": {
+      "type": "object",
+      "required": ["type", "id"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "knownValues": ["node", "way", "relation"],
+          "description": "The OpenStreetMap element type"
+        },
+        "id": {
+          "type": "integer",
+          "description": "The OpenStreetMap element id"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 640,
+          "maxLengthGrapheme": 256,
+          "description": "The element name when the list was edited, kept so lists display without resolving the element"
+        }
+      }
+    }
+  }
+}

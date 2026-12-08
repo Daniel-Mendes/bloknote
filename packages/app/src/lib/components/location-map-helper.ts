@@ -160,6 +160,87 @@ export const ELEMENT_TYPE_LAYERS: Record<string, string[]> = {
   sector: ["sectors-fill", "sectors-label"],
 };
 
+// -------------------------------------------------------------------------------------------
+// Cluster pies (issue #396): marker clusters render as a pie chart of the climb types they
+// contain. The per-type counts are aggregated by the clusterer itself (clusterProperties on
+// the route-clusters source), and the map draws one canvas icon per rendered cluster.
+// -------------------------------------------------------------------------------------------
+
+/** Pie segments in draw order, with the cluster property carrying their aggregated count */
+export const CLUSTER_SEGMENTS: { key: string; property: string; label: string; color: string }[] = [
+  { key: "boulder", property: "nBoulder", label: "Boulder", color: ROUTE_STYLE_COLORS.boulder! },
+  { key: "gym", property: "nGym", label: "Gyms", color: FEATURE_COLORS.gym.fill },
+  { key: "ice", property: "nIce", label: "Ice & mixed", color: ROUTE_STYLE_COLORS.ice! },
+  { key: "aid", property: "nAid", label: "Aid", color: ROUTE_STYLE_COLORS.aid! },
+  { key: "trad", property: "nTrad", label: "Trad", color: ROUTE_STYLE_COLORS.trad! },
+  { key: "sport", property: "nSport", label: "Sport", color: ROUTE_STYLE_COLORS.sport! },
+  { key: "other", property: "nOther", label: "Other routes", color: ROUTE_STYLE_COLORS.other! },
+  { key: "area", property: "nArea", label: "Crags", color: FEATURE_COLORS.area.fill },
+];
+
+/** MapLibre expression matching clustered routes of the given styles */
+function routeStyleIs(...styles: string[]) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return ["all", ["==", ["get", "elementType"], "route"], ["any", ...styles.map((s) => ["==", ["get", "routeStyle"], s] as any)]] as any;
+}
+
+/**
+ * Per-type counts aggregated into every cluster feature by the clusterer (issue #396).
+ * The expression is evaluated per feature and summed across the clustered points.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export const CLUSTER_COUNT_PROPERTIES: Record<string, any> = {
+  nBoulder: ["+", ["case", routeStyleIs("boulder"), 1, 0]],
+  nGym: ["+", ["case", ["==", ["get", "elementType"], "gym"], 1, 0]],
+  nIce: ["+", ["case", routeStyleIs("ice", "mixed", "dry"), 1, 0]],
+  nAid: ["+", ["case", routeStyleIs("aid"), 1, 0]],
+  nTrad: ["+", ["case", routeStyleIs("trad"), 1, 0]],
+  nSport: ["+", ["case", routeStyleIs("sport"), 1, 0]],
+  nOther: ["+", ["case", routeStyleIs("toprope", "deepwater", "viaferrata"), 1, 0]],
+  nArea: ["+", ["case", ["==", ["get", "elementType"], "area"], 1, 0]],
+};
+
+/** Reads the aggregated type counts of a rendered cluster feature */
+export function clusterPieCounts(props: Record<string, unknown>): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const segment of CLUSTER_SEGMENTS) counts[segment.key] = Number(props[segment.property] ?? 0);
+  return counts;
+}
+
+const PIE_IMAGE_SIZE = 64;
+export const PIE_PIXEL_RATIO = 2;
+
+/** Draws the pie chart of a cluster as a MapLibre image (RGBA), with a white ring (issue #396) */
+export function clusterPieImage(counts: Record<string, number>): { width: number; height: number; data: Uint8Array } | undefined {
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  if (total <= 0 || typeof document === "undefined") return undefined;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = PIE_IMAGE_SIZE;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return undefined;
+  const center = PIE_IMAGE_SIZE / 2;
+  const radius = center - 3;
+  ctx.beginPath();
+  ctx.arc(center, center, radius + 2, 0, 2 * Math.PI);
+  ctx.fillStyle = "#ffffff";
+  ctx.fill();
+  let angle = -Math.PI / 2;
+  for (const segment of CLUSTER_SEGMENTS) {
+    const count = counts[segment.key] ?? 0;
+    if (!count) continue;
+    const next = angle + (count / total) * 2 * Math.PI;
+    ctx.beginPath();
+    ctx.moveTo(center, center);
+    ctx.arc(center, center, radius, angle, next);
+    ctx.closePath();
+    ctx.fillStyle = segment.color;
+    ctx.fill();
+    angle = next;
+  }
+  const { data } = ctx.getImageData(0, 0, PIE_IMAGE_SIZE, PIE_IMAGE_SIZE);
+  return { width: PIE_IMAGE_SIZE, height: PIE_IMAGE_SIZE, data: new Uint8Array(data.buffer) };
+}
+
 /**
  * Shows or hides every non-selection layer of the given element types on the map.
  * Passing "all" (or an empty hidden set) restores the original filters.
@@ -414,17 +495,18 @@ export const CLIMBING_LAYERS: LayerSpecification[] = [
   },
   {
     // Marker clustering (issue #196): routes are clustered at low zoom instead of only being
-    // added past a zoom threshold. Clicking a cluster expands it.
+    // added past a zoom threshold. Clicking a cluster expands it. Each cluster renders as a pie
+    // chart of its climb types (issue #396): the map draws one canvas icon per rendered cluster
+    // (pie-<cluster_id>), from the counts aggregated by the clusterer itself.
     id: "clusters",
-    type: "circle",
+    type: "symbol",
     source: "route-clusters",
     filter: ["has", "point_count"],
-    paint: {
-      "circle-radius": ["interpolate", ["linear"], ["get", "point_count"], 2, 10, 10, 14, 50, 18, 200, 22],
-      "circle-color": "#2563eb",
-      "circle-opacity": 0.8,
-      "circle-stroke-color": "#ffffff",
-      "circle-stroke-width": 1.5,
+    layout: {
+      "icon-image": ["concat", "pie-", ["to-string", ["get", "cluster_id"]]],
+      "icon-size": ["interpolate", ["linear"], ["get", "point_count"], 2, 0.62, 10, 0.87, 50, 1.12, 200, 1.37],
+      "icon-allow-overlap": true,
+      "icon-ignore-placement": true,
     },
   },
   {
@@ -440,6 +522,8 @@ export const CLIMBING_LAYERS: LayerSpecification[] = [
     },
     paint: {
       "text-color": "#ffffff",
+      "text-halo-color": "#1e293b",
+      "text-halo-width": 1,
     },
   },
   {

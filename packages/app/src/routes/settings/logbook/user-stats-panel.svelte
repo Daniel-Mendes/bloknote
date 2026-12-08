@@ -81,7 +81,10 @@
   const osmTicks = $derived(atproto.ticks.filter((t) => t.subject));
 
   const osmRefs = $derived([
-    ...new Set([...osmTicks, ...atproto.stars].map((entry) => `${entry.subject!.type}-${entry.subject!.id}`)),
+    ...new Set([
+      ...[...osmTicks, ...atproto.stars].map((entry) => `${entry.subject!.type}-${entry.subject!.id}`),
+      ...atproto.lists.flatMap((list) => list.items.map((item) => `${item.type}-${item.id}`)),
+    ]),
   ]);
 
   $effect(() => {
@@ -109,6 +112,17 @@
   });
 
   const refKey = (subject: OsmElementRef) => `${subject.type}-${subject.id}`;
+
+  /** Inline rename of a bookmark list (issue #382): the uri of the list being renamed */
+  let editingListUri = $state<string>();
+  let editName = $state("");
+
+  function commitRename(list: (typeof atproto.lists)[number]) {
+    const name = editName.trim();
+    if (editingListUri !== list.uri) return;
+    editingListUri = undefined;
+    if (name && name !== list.name) void atproto.updateList(list, { name });
+  }
 
   /** Grade of a tick's route in the display scale, resolved against the local database */
   function gradeLookup(subject: OsmElementRef): ClimbingGradeRef | undefined {
@@ -427,6 +441,72 @@
             </li>
           {/each}
         </ul>
+      </div>
+    {/if}
+
+    {#if atproto.lists.length > 0}
+      <div>
+        <h3 class="text-xs font-semibold uppercase text-muted-foreground">Bookmark lists</h3>
+        <div class="mt-1.5 grid gap-3 sm:grid-cols-2">
+          {#each atproto.lists as list (list.uri ?? list.createdAt ?? list.name)}
+            <div class="rounded-md border p-2.5">
+              <div class="flex items-center justify-between gap-2">
+                {#if editingListUri === list.uri}
+                  <input
+                    bind:value={editName}
+                    class="w-full rounded border bg-transparent px-1 py-0.5 text-sm outline-hidden focus:border-primary"
+                    onkeydown={(e) => {
+                      if (e.key === "Enter") commitRename(list);
+                      else if (e.key === "Escape") editingListUri = undefined;
+                    }}
+                    onblur={() => commitRename(list)}
+                  />
+                {:else}
+                  <button
+                    class="truncate text-sm font-medium hover:underline"
+                    title="Rename list"
+                    onclick={() => {
+                      editingListUri = list.uri;
+                      editName = list.name;
+                    }}
+                  >
+                    {list.name}
+                  </button>
+                {/if}
+                <Button
+                  size="icon-xs"
+                  variant="ghost"
+                  title="Delete list"
+                  aria-label="Delete list"
+                  onclick={() => void atproto.deleteList(list)}
+                >
+                  <span class="icon-[lucide--trash-2] size-3.5"></span>
+                </Button>
+              </div>
+              {#if list.description}
+                <p class="mt-0.5 text-xs text-muted-foreground">{list.description}</p>
+              {/if}
+              {#if list.items.length > 0}
+                <ul class="mt-1.5 flex flex-wrap gap-2 text-sm">
+                  {#each list.items as item (item.type + "-" + item.id)}
+                    <li>
+                      <a
+                        href={refHref(item.type, item.id)}
+                        class="inline-flex rounded border px-2 py-0.5 text-xs hover:bg-muted"
+                      >
+                        {resolvedRefs[`${item.type}-${item.id}`]?.name ?? item.name ?? `${item.type}/${item.id}`}
+                      </a>
+                    </li>
+                  {/each}
+                </ul>
+              {:else}
+                <p class="mt-1 text-xs text-muted-foreground">
+                  Empty list. Add climbs with the list button next to the bookmark.
+                </p>
+              {/if}
+            </div>
+          {/each}
+        </div>
       </div>
     {/if}
   </section>

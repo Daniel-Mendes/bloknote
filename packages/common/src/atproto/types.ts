@@ -13,6 +13,7 @@ import type { AscentInfo, AscentOutcome, AttemptStyle, SendStyle } from "../lexi
 import type * as TickLex from "../lexicons/org/bloknote/logbook/tick.defs.ts";
 import type * as BookmarkLex from "../lexicons/org/bloknote/osm/bookmark.defs.ts";
 import type * as CommentLex from "../lexicons/org/bloknote/osm/comment.defs.ts";
+import type * as ListLex from "../lexicons/org/bloknote/osm/list.defs.ts";
 import type * as OsmDefs from "../lexicons/org/bloknote/osm/defs.defs.ts";
 import type * as RatingLex from "../lexicons/org/bloknote/osm/rating.defs.ts";
 
@@ -47,6 +48,10 @@ export type CommentRecord = AppRecord<CommentLex.Main, "createdAt">;
 export type RatingRecord = AppRecord<RatingLex.Main, "createdAt">;
 
 export type StarRecord = AppRecord<BookmarkLex.Main, "createdAt">;
+
+/** Record corresponding to org.bloknote.osm.list: a named, self-contained list of OSM elements (issue #382) */
+export type ListRecord = AppRecord<ListLex.Main, "createdAt">;
+export type ListItem = ListLex.ListItem;
 
 /** Record corresponding to org.bloknote.feed.subscription: an RSS feed the account follows */
 export type FeedSubscriptionRecord = AppRecord<FeedSubscriptionLex.Main, "createdAt">;

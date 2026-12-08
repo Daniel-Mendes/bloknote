@@ -20,7 +20,7 @@
   import { localDb } from "#lib/data/db/local-db.svelte.js";
   import type { MapElementFeature, MapElementFeatureCollection } from "#lib/data/db/types.js";
   import type { FeatureCollection } from "geojson";
-  import { FEATURE_COLORS } from "@bloknote/osm-climbing";
+  import { FEATURE_COLORS, computeSectorStats, type SectorStats } from "@bloknote/osm-climbing";
   import type { OsmFeature, OsmNode } from "osm-api";
   import { featureToType } from "#lib/data/parse/data.js";
   import { getRouteWays, movedWayNodes, type RouteWayGeometry } from "#lib/data/route-ways.svelte.js";
@@ -30,11 +30,15 @@
   import {
     CLIFFS_MIN_ZOOM,
     CLIMBING_LAYERS,
+    CLUSTER_COUNT_PROPERTIES,
     applyElementTypeVisibility,
     cliffPopupHtml,
+    clusterPieCounts,
+    clusterPieImage,
     featureToMapElement,
     formatPopupHtml,
     partitionMapElements,
+    PIE_PIXEL_RATIO,
     VECTOR_STYLE,
   } from "./location-map-helper.js";
   import {
@@ -47,6 +51,7 @@
   } from "#lib/data/cliffs.svelte.js";
   import { getFallbackCoordinates } from "#lib/data/route-location.js";
   import MapLegend from "./map-legend.svelte";
+  import ClusterChartPreview from "./cluster-chart-preview.svelte";
 
   // One map (and WebGL context) for the whole app: kept across page navigation.
   let shared: { map: MapLibreMap; element: HTMLDivElement } | undefined;
@@ -423,6 +428,86 @@
     map.getSource<GeoJSONSource>("route-clusters")?.setData({ type: "FeatureCollection", features: clustered });
   }
 
+  // -------------------------------------------------------------------------------------------
+  // Cluster pies and hover charts (issues #396)
+  // -------------------------------------------------------------------------------------------
+
+  /** Canvas icons of the rendered clusters, keyed "pie-<cluster_id>" (issue #396) */
+  let clusterPieIds = new Set<string>();
+
+  /** Draws the pie icon of every rendered cluster, and prunes the ones that left the view */
+  function refreshClusterPies(map: MapLibreMap) {
+    if (!map.getLayer("clusters")) return;
+    const rendered = new Set<string>();
+    for (const feature of map.queryRenderedFeatures({ layers: ["clusters"] })) {
+      const clusterId = feature.properties?.cluster_id;
+      if (clusterId === undefined) continue;
+      const key = `pie-${clusterId}`;
+      rendered.add(key);
+      if (map.hasImage(key)) continue;
+      const image = clusterPieImage(clusterPieCounts(feature.properties as Record<string, unknown>));
+      if (image) map.addImage(key, image, { pixelRatio: PIE_PIXEL_RATIO });
+    }
+    for (const key of clusterPieIds) {
+      if (!rendered.has(key) && map.hasImage(key)) map.removeImage(key);
+    }
+    clusterPieIds = rendered;
+  }
+
+  /** Hovered cluster preview: anchored at the cluster, with its aggregated type counts */
+  let clusterPreview = $state.raw<{
+    x: number;
+    y: number;
+    counts: Record<string, number>;
+    stats: SectorStats | undefined;
+  }>();
+  let hoveredClusterId: number | undefined;
+  /** Request token of the async cluster stats computation, so stale results are dropped */
+  let clusterStatsRequest = 0;
+  /** Upper bound of leaves resolved for the hover charts: keeps the lookup cheap on huge clusters */
+  const MAX_PREVIEW_LEAVES = 2000;
+
+  function showClusterPreview(map: MapLibreMap, e: MapLayerMouseEvent) {
+    const feature = e.features?.[0];
+    const clusterId = feature?.properties?.cluster_id as number | undefined;
+    if (!feature || clusterId === undefined) return;
+    // Staying on the same cluster keeps the preview anchored where it opened
+    if (clusterId === hoveredClusterId && clusterPreview) return;
+    hoveredClusterId = clusterId;
+    const container = map.getContainer();
+    clusterPreview = {
+      x: Math.max(8, Math.min(e.point.x + 16, container.clientWidth - 296)),
+      y: Math.max(8, Math.min(e.point.y - 8, container.clientHeight - 96)),
+      counts: clusterPieCounts(feature.properties as Record<string, unknown>),
+      stats: undefined,
+    };
+    // The full "usual graphs" of the clustered elements (issue #396), computed from the local database
+    const request = ++clusterStatsRequest;
+    const source = map.getSource<GeoJSONSource>("route-clusters");
+    const pointCount = Number(feature.properties?.point_count ?? 0);
+    if (!source || !localDb.ready || pointCount <= 0) return;
+    void source
+      .getClusterLeaves(clusterId, Math.min(pointCount, MAX_PREVIEW_LEAVES), 0)
+      .then((leaves) => {
+        const slugs = [...new Set(leaves.map((f) => f.properties?.slug as string).filter((s): s is string => !!s))];
+        if (slugs.length === 0) return;
+        return localDb.getElements(slugs).then((elements) => {
+          const features = Object.values(elements).filter(
+            (d): d is OsmFeature => d.type === "node" || d.type === "way" || d.type === "relation",
+          );
+          const stats = computeSectorStats(features);
+          if (request === clusterStatsRequest && clusterPreview) clusterPreview = { ...clusterPreview, stats };
+        });
+      })
+      .catch(() => {});
+  }
+
+  function hideClusterPreview() {
+    hoveredClusterId = undefined;
+    clusterStatsRequest++;
+    clusterPreview = undefined;
+  }
+
   /**
    * Flags cached features excluded by the active filters, so map layers fade them
    * out while keeping colors for matching elements (issue #215). Only the features whose flag
@@ -477,13 +562,15 @@
     }
     if (!map.getSource("route-clusters")) {
       // Cluster point markers for routes, empty areas/sectors, and gyms (issues #196, #319).
-      // Above clusterMaxZoom every marker shows individually.
+      // Above clusterMaxZoom every marker shows individually. clusterProperties aggregates the
+      // climb-type counts of every cluster, feeding the pie chart icons (issue #396).
       map.addSource("route-clusters", {
         type: "geojson",
         data: { type: "FeatureCollection", features: [] },
         cluster: true,
         clusterRadius: 60,
         clusterMaxZoom: 13,
+        clusterProperties: CLUSTER_COUNT_PROPERTIES,
         tolerance: 0.5,
       });
     }
@@ -1062,6 +1149,26 @@
           .catch(() => {});
       });
 
+      // Hovering a cluster shows its composition: the pie legend right away, and the usual
+      // graphs once the clustered elements are resolved (issue #396)
+      map.on("mouseenter", "clusters", (e) => {
+        map.getCanvas().style.cursor = "pointer";
+        showClusterPreview(map, e);
+      });
+      map.on("mousemove", "clusters", (e) => showClusterPreview(map, e));
+      map.on("mouseleave", "clusters", () => {
+        map.getCanvas().style.cursor = "";
+        hideClusterPreview();
+      });
+      // Moving the map shifts the clusters under the cursor: close the preview
+      map.on("movestart", () => hideClusterPreview());
+
+      // Redraw the pie icons whenever the rendered clusters change (issue #396)
+      map.on("sourcedata", (e) => {
+        if (e.sourceId === "route-clusters" && e.isSourceLoaded) refreshClusterPies(map);
+      });
+      map.on("moveend", () => refreshClusterPies(map));
+
       map.on("click", (e) => {
         if (suppressNextClick) {
           suppressNextClick = false;
@@ -1617,6 +1724,15 @@
 
 <div class={`relative ${className}`}>
   <div bind:this={host} class="relative h-full w-full overflow-hidden rounded-md border border-border">
+    {#if clusterPreview}
+      <!-- Hovered cluster preview (issue #396): anchored inside the map host, non-interactive -->
+      <ClusterChartPreview
+        counts={clusterPreview.counts}
+        stats={clusterPreview.stats}
+        x={clusterPreview.x}
+        y={clusterPreview.y}
+      />
+    {/if}
     {#if elementsLoading}
       <!-- Non-blocking: the user must still be able to pan/zoom the map while data loads (issue #141) -->
       <div

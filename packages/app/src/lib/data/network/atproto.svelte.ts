@@ -3,6 +3,7 @@ import { MAX_RATING } from "@bloknote/common";
 import type {
   CommentRecord,
   FeedSubscriptionRecord,
+  ListRecord,
   OsmElementRef,
   RatingRecord,
   SettingsRecord,
@@ -27,6 +28,7 @@ const RETURN_STORAGE_KEY = "bloknote:atproto-return";
 const HANDLES_STORAGE_KEY = "bloknote:atproto-handles";
 const TICKS_STORAGE_KEY = "bloknote:atproto-ticks";
 const STARS_STORAGE_KEY = "bloknote:atproto-stars";
+const LISTS_STORAGE_KEY = "bloknote:atproto-lists";
 const COMMENTS_STORAGE_KEY = "bloknote:atproto-comments";
 const RATINGS_STORAGE_KEY = "bloknote:atproto-ratings";
 /** URIs of ticks edited while offline, replayed to the PDS on the next sync (issue #282) */
@@ -36,6 +38,8 @@ const TICK_DELETES_STORAGE_KEY = "bloknote:atproto-tick-deletes";
 
 const TICK_COLLECTION = "org.bloknote.logbook.tick";
 const STAR_COLLECTION = "org.bloknote.osm.bookmark";
+/** Named, self-contained bookmark lists ("Summer vacation 2027", issue #382) */
+const LIST_COLLECTION = "org.bloknote.osm.list";
 const COMMENT_COLLECTION = "org.bloknote.osm.comment";
 const RATING_COLLECTION = "org.bloknote.osm.rating";
 /** RSS feed subscriptions, synced to the PDS so readers can follow region changes (issue #380) */
@@ -64,7 +68,7 @@ const PRODUCTION_CLIENT_ID = "https://ecstrema.github.io/bloknote/client-metadat
  * permission is needed. Must stay in sync with static/client-metadata.json.
  */
 const OAUTH_SCOPE =
-  "atproto repo:org.bloknote.logbook.tick?action=create&action=update&action=delete repo:org.bloknote.osm.bookmark?action=create&action=delete repo:org.bloknote.osm.comment?action=create&action=delete repo:org.bloknote.osm.rating?action=create&action=delete repo:org.bloknote.actor.settings?action=create&action=update repo:org.bloknote.feed.subscription?action=create&action=delete blob:* repo:app.bsky.actor.profile?action=create&action=update rpc:app.bsky.actor.getPreferences?l=*";
+  "atproto repo:org.bloknote.logbook.tick?action=create&action=update&action=delete repo:org.bloknote.osm.bookmark?action=create&action=delete repo:org.bloknote.osm.list?action=create&action=update&action=delete repo:org.bloknote.osm.comment?action=create&action=delete repo:org.bloknote.osm.rating?action=create&action=delete repo:org.bloknote.actor.settings?action=create&action=update repo:org.bloknote.feed.subscription?action=create&action=delete blob:* repo:app.bsky.actor.profile?action=create&action=update rpc:app.bsky.actor.getPreferences?l=*";
 
 export interface AtProtoSession {
   did: string;
@@ -74,6 +78,10 @@ export interface AtProtoSession {
 export interface LocalStarEntry extends StarRecord {
   uri?: string;
   label?: string;
+}
+
+export interface LocalListEntry extends ListRecord {
+  uri?: string;
 }
 
 export interface LocalTickEntry extends TickRecord {
@@ -152,6 +160,27 @@ function rememberHandle(handle: string | undefined) {
 export function sameElementRef(a: OsmElementRef | undefined, b: OsmElementRef | undefined): boolean {
   if (!a || !b) return false;
   return a.type === b.type && a.id === b.id;
+}
+
+/** Widens the generated lexicon item type (which allows unknown strings) to an OSM element ref */
+function castListItem(item: { type: string; id: number }): OsmElementRef {
+  return { type: item.type as OsmElementRef["type"], id: item.id };
+}
+
+/** Whether the list already embeds the given element (issue #382) */
+function listContains(list: { items: { type: string; id: number }[] }, feature: OsmFeature): boolean {
+  const ref: OsmElementRef = { type: feature.type, id: feature.id };
+  return list.items.some((item) => sameElementRef(castListItem(item), ref));
+}
+
+/** The record stored in the PDS: the local-only fields (uri) are stripped */
+function remoteListRecord(entry: LocalListEntry): ListRecord {
+  return {
+    name: entry.name,
+    ...(entry.description ? { description: entry.description } : {}),
+    items: entry.items.map((item) => ({ type: item.type, id: item.id, ...(item.name ? { name: item.name } : {}) })),
+    ...(entry.createdAt ? { createdAt: entry.createdAt } : {}),
+  };
 }
 
 /** Deterministic local id for a tick: stable across PDS re-syncs without polluting the record */
@@ -273,6 +302,7 @@ class AtProtoClient {
     ensureTickLocalIds(readJson<LocalTickEntry[]>(TICKS_STORAGE_KEY, []).map(normalizeTick)),
   );
   stars = $state<LocalStarEntry[]>(readJson<LocalStarEntry[]>(STARS_STORAGE_KEY, []));
+  lists = $state<LocalListEntry[]>(readJson<LocalListEntry[]>(LISTS_STORAGE_KEY, []));
   comments = $state<LocalCommentEntry[]>(readJson<LocalCommentEntry[]>(COMMENTS_STORAGE_KEY, []));
   ratings = $state<LocalRatingEntry[]>(readJson<LocalRatingEntry[]>(RATINGS_STORAGE_KEY, []));
   /** Appearance and language synced from the ATProto account, applied by the root layout (issue #187) */
@@ -439,9 +469,10 @@ class AtProtoClient {
     const session = this.#oauthSession;
     if (!session) return;
     try {
-      const [remoteTicks, remoteStars, remoteComments, remoteRatings] = await Promise.all([
+      const [remoteTicks, remoteStars, remoteLists, remoteComments, remoteRatings] = await Promise.all([
         this.#listRemote<LocalTickEntry>(TICK_COLLECTION).then((ticks) => ticks.map(normalizeTick)),
         this.#listRemote<LocalStarEntry>(STAR_COLLECTION),
+        this.#listRemote<LocalListEntry>(LIST_COLLECTION),
         this.#listRemote<LocalCommentEntry>(COMMENT_COLLECTION),
         this.#listRemote<LocalRatingEntry>(RATING_COLLECTION),
       ]);
@@ -491,12 +522,14 @@ class AtProtoClient {
       // localId, and a render with pending (undefined) ids between the awaits would crash it
       this.ticks = ensureTickLocalIds(mergedTicks);
       this.stars = merge(this.stars, remoteStars as LocalStarEntry[]);
+      this.lists = merge(this.lists, remoteLists as LocalListEntry[]);
       this.comments = merge(this.comments, remoteComments as LocalCommentEntry[]);
       this.ratings = merge(this.ratings, remoteRatings as LocalRatingEntry[]);
       // Records logged offline were kept without a uri: push them to the PDS now that we are online
       await Promise.all([
         this.#uploadPending(TICK_COLLECTION, this.ticks),
         this.#uploadPending(STAR_COLLECTION, this.stars),
+        this.#uploadPending(LIST_COLLECTION, this.lists),
         this.#uploadPending(COMMENT_COLLECTION, this.comments),
         this.#uploadPending(RATING_COLLECTION, this.ratings),
       ]);
@@ -504,6 +537,7 @@ class AtProtoClient {
       await this.#replayPendingTickWrites();
       this.#persistTicks();
       this.#persistStars();
+      this.#persistLists();
       this.#persistComments();
       this.#persistRatings();
       this.#lastHydrateAt = Date.now();
@@ -519,7 +553,7 @@ class AtProtoClient {
    */
   async #uploadPending(
     collection: string,
-    entries: Array<LocalTickEntry | LocalStarEntry | LocalCommentEntry | LocalRatingEntry>,
+    entries: Array<LocalTickEntry | LocalStarEntry | LocalListEntry | LocalCommentEntry | LocalRatingEntry>,
   ) {
     await Promise.allSettled(
       entries
@@ -707,10 +741,11 @@ class AtProtoClient {
     if (session) await session.signOut().catch(() => {});
   }
 
-  /** Clears the locally cached Atmosphere records (ticks, stars, comments, ratings). Settings are kept. */
+  /** Clears the locally cached Atmosphere records (ticks, stars, lists, comments, ratings). Settings are kept. */
   #clearLocalData() {
     this.ticks = [];
     this.stars = [];
+    this.lists = [];
     this.comments = [];
     this.ratings = [];
     this.#pendingTickEdits.clear();
@@ -718,6 +753,7 @@ class AtProtoClient {
     if (browser) {
       localStorage.removeItem(TICKS_STORAGE_KEY);
       localStorage.removeItem(STARS_STORAGE_KEY);
+      localStorage.removeItem(LISTS_STORAGE_KEY);
       localStorage.removeItem(COMMENTS_STORAGE_KEY);
       localStorage.removeItem(RATINGS_STORAGE_KEY);
       localStorage.removeItem(TICK_EDITS_STORAGE_KEY);
@@ -852,6 +888,10 @@ class AtProtoClient {
 
   #persistStars() {
     if (browser) localStorage.setItem(STARS_STORAGE_KEY, JSON.stringify(this.stars));
+  }
+
+  #persistLists() {
+    if (browser) localStorage.setItem(LISTS_STORAGE_KEY, JSON.stringify(this.lists));
   }
 
   #persistComments() {
@@ -1207,6 +1247,92 @@ class AtProtoClient {
       if (await this.toggleStar(feature)) added++;
     }
     return added;
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // Bookmark lists (org.bloknote.osm.list, issue #382): named, self-contained lists of OSM
+  // elements ("Summer vacation 2027"). The items are embedded in the record, so a single
+  // fetch shows the whole list.
+  // -------------------------------------------------------------------------------------------
+
+  listsContaining(feature: OsmFeature): LocalListEntry[] {
+    return this.lists.filter((list) => listContains(list, feature));
+  }
+
+  async createList(name: string, description?: string): Promise<LocalListEntry> {
+    if (!this.session) throw new Error("ATProto is not configured");
+    const trimmed = name.trim();
+    if (!trimmed) throw new Error("Enter a list name");
+    const record: LocalListEntry = {
+      name: trimmed,
+      items: [],
+      ...(description?.trim() ? { description: description.trim() } : {}),
+      createdAt: new Date().toISOString(),
+    };
+    // Optimistic UI (issue #283): the list shows up right away, #uploadPending pushes it on the
+    // next sync when the upload fails (e.g. while offline)
+    if (this.#oauthSession) {
+      try {
+        record.uri = await this.#createRemoteRecord(LIST_COLLECTION, remoteListRecord(record));
+      } catch (error) {
+        if (!this.#oauthSession) throw error;
+      }
+    }
+    this.lists = [record, ...this.lists];
+    this.#persistLists();
+    return record;
+  }
+
+  /** Edits the list name/description locally and in the PDS when synced */
+  async updateList(
+    list: LocalListEntry,
+    patch: { name?: string; description?: string | null },
+  ): Promise<LocalListEntry> {
+    if (!this.session) throw new Error("ATProto is not configured");
+    if (patch.name !== undefined) {
+      const trimmed = patch.name.trim();
+      if (!trimmed) throw new Error("Enter a list name");
+      list.name = trimmed;
+    }
+    if (patch.description !== undefined) {
+      if (patch.description === null) delete list.description;
+      else list.description = patch.description.trim();
+    }
+    if (list.uri) {
+      try {
+        await this.#putRemoteRecord(LIST_COLLECTION, list.uri, remoteListRecord(list));
+      } catch (error) {
+        if (!this.#oauthSession) throw error;
+      }
+    }
+    this.#persistLists();
+    return list;
+  }
+
+  async deleteList(list: LocalListEntry): Promise<void> {
+    if (!this.session) throw new Error("ATProto is not configured");
+    if (list.uri) await this.#deleteRemoteRecord(LIST_COLLECTION, list.uri);
+    this.lists = this.lists.filter((l) => l !== list);
+    this.#persistLists();
+  }
+
+  /** Adds the element to the list, or removes it when already in. Returns whether it is now in the list */
+  async toggleListItem(list: LocalListEntry, feature: OsmFeature): Promise<boolean> {
+    if (!this.session) throw new Error("ATProto is not configured");
+    const ref: OsmElementRef = { type: feature.type, id: feature.id };
+    const inList = listContains(list, feature);
+    list.items = inList
+      ? list.items.filter((item) => !sameElementRef(castListItem(item), ref))
+      : [...list.items, { type: ref.type, id: ref.id, ...(feature.tags?.name ? { name: feature.tags.name } : {}) }];
+    if (list.uri) {
+      try {
+        await this.#putRemoteRecord(LIST_COLLECTION, list.uri, remoteListRecord(list));
+      } catch (error) {
+        if (!this.#oauthSession) throw error;
+      }
+    }
+    this.#persistLists();
+    return !inList;
   }
 
   async addComment(feature: OsmFeature, text: string, reply?: { uri: string; cid: string }): Promise<LocalCommentEntry> {

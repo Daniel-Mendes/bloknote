@@ -199,6 +199,8 @@ msgstr "Boulder"
 msgid "Ice"
 msgstr "Eis"
 
+#: src/lib/components/cluster-chart-preview.svelte
+#: src/lib/components/cluster-chart-preview.svelte
 #: src/lib/components/map-legend.svelte
 #: src/lib/components/sector-stats.svelte
 #: src/lib/components/sector-stats.svelte
@@ -365,9 +367,9 @@ msgstr "Dieser Tag existiert bereits"
 #: src/routes/grade-comparison/GradeComparisonChart.svelte
 #: src/routes/settings/logbook/logbook-bar-chart.svelte
 #: src/routes/settings/logbook/logbook-calendar.svelte
-#: src/routes/settings/logbook/logbook-progression-chart.svelte
 #: src/routes/settings/logbook/logbook-send-scatter.svelte
 #: src/routes/settings/logbook/logbook-style-bar.svelte
+#: src/routes/settings/logbook/user-stats-panel.svelte
 #: src/routes/world/[...slug]/children-table.svelte
 msgid "Enter"
 msgstr "Enter"
@@ -375,6 +377,7 @@ msgstr "Enter"
 #: src/lib/components/editable/editable-tags.svelte
 #: src/lib/components/shell/sidebar/app-sidebar-node.svelte
 #: src/lib/components/shell/sidebar/within-place-input.svelte
+#: src/routes/settings/logbook/user-stats-panel.svelte
 #: src/routes/world/[...slug]/+page.svelte
 msgid "Escape"
 msgstr "Escape"
@@ -610,6 +613,7 @@ msgstr "Bisher {0} Treffer"
 msgid "Load more results"
 msgstr "Weitere Ergebnisse laden"
 
+#: src/lib/components/cluster-chart-preview.svelte
 #: src/lib/components/map-legend.svelte
 #: src/lib/components/sector-stats.svelte
 #: src/lib/components/shell/sidebar/search-dialog.svelte
@@ -2220,6 +2224,7 @@ msgstr ""
 #~ msgstr ""
 
 #: src/lib/components/climbing-styles.svelte
+#: src/lib/components/cluster-chart-preview.svelte
 #: src/lib/components/sector-stats.svelte
 #: src/routes/explore/+page.svelte
 #: src/routes/grade-comparison/+layout.svelte
@@ -3371,7 +3376,6 @@ msgid "Next image"
 msgstr ""
 
 #: src/lib/components/topo/topo-viewer.svelte
-#: src/routes/settings/logbook/logbook-progression-chart.svelte
 msgid "Reset zoom"
 msgstr ""
 
@@ -3752,10 +3756,12 @@ msgstr ""
 #~ msgid "Failed to filter this chart"
 #~ msgstr ""
 
+#: src/lib/components/cluster-chart-preview.svelte
 #: src/lib/components/sector-stats.svelte
 msgid "Boulders"
 msgstr ""
 
+#: src/lib/components/cluster-chart-preview.svelte
 #: src/lib/components/sector-stats.svelte
 msgid "Ice, mixed & dry tooling"
 msgstr ""
@@ -4068,21 +4074,17 @@ msgstr ""
 msgid "Filter {0}: {1}"
 msgstr ""
 
-#: src/routes/settings/logbook/logbook-progression-chart.svelte
-msgid "Progression interval"
-msgstr ""
+#~ msgid "Progression interval"
+#~ msgstr ""
 
-#: src/routes/settings/logbook/logbook-progression-chart.svelte
-msgid "Monthly"
-msgstr ""
+#~ msgid "Monthly"
+#~ msgstr ""
 
-#: src/routes/settings/logbook/logbook-progression-chart.svelte
-msgid "Yearly"
-msgstr ""
+#~ msgid "Yearly"
+#~ msgstr ""
 
-#: src/routes/settings/logbook/logbook-progression-chart.svelte
-msgid "Maximum grade progression"
-msgstr ""
+#~ msgid "Maximum grade progression"
+#~ msgstr ""
 
 #~ msgid "Filter {0} {1} ticks in {2}"
 #~ msgstr ""
@@ -4449,6 +4451,7 @@ msgstr ""
 msgid "<0/> Join the chat"
 msgstr ""
 
+#: src/lib/components/cluster-chart-preview.svelte
 #: src/lib/components/sector-stats.svelte
 #: src/routes/grade-comparison/+layout.svelte
 msgid "Alpinism"
@@ -4801,10 +4804,8 @@ msgstr ""
 #~ msgid "Darker squares mean more logs."
 #~ msgstr ""
 
-#. 0: point.grade; 1: style; 2: point.period
-#: src/routes/settings/logbook/logbook-progression-chart.svelte
-msgid "Filter {0} {1} logs in {2}"
-msgstr ""
+#~ msgid "Filter {0} {1} logs in {2}"
+#~ msgstr ""
 
 #: src/routes/settings/logbook/tick-import.svelte
 msgid "Import logs from other platforms"
@@ -4965,9 +4966,8 @@ msgstr ""
 msgid "Darker squares mean more logs. Drag to select a date range."
 msgstr ""
 
-#: src/routes/settings/logbook/logbook-progression-chart.svelte
-msgid "Scroll to zoom, drag to pan, double-click to reset"
-msgstr ""
+#~ msgid "Scroll to zoom, drag to pan, double-click to reset"
+#~ msgstr ""
 
 #: src/routes/settings/logbook/user-stats-panel.svelte
 msgid "Other"
@@ -5195,4 +5195,73 @@ msgstr ""
 
 #: src/routes/settings/account/accounts-tab.svelte
 msgid "Connected as <0/> · <1>your page</1>"
+msgstr ""
+
+#: src/lib/components/bookmark-button.svelte
+msgid "Could not update the list"
+msgstr ""
+
+#: src/lib/components/bookmark-button.svelte
+msgid "Could not create the list"
+msgstr ""
+
+#: src/lib/components/bookmark-button.svelte
+#: src/lib/components/bookmark-button.svelte
+msgid "Add to a list"
+msgstr ""
+
+#: src/lib/components/bookmark-button.svelte
+msgid "No lists yet"
+msgstr ""
+
+#: src/lib/components/bookmark-button.svelte
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "Bookmark lists"
+msgstr ""
+
+#: src/lib/components/bookmark-button.svelte
+msgid "<0/> New list..."
+msgstr ""
+
+#: src/lib/components/bookmark-button.svelte
+msgid "New bookmark list"
+msgstr ""
+
+#: src/lib/components/bookmark-button.svelte
+msgid "Group climbs in a named list, like \"Summer vacation 2027\"."
+msgstr ""
+
+#: src/lib/components/bookmark-button.svelte
+msgid "List name"
+msgstr ""
+
+#: src/lib/components/bookmark-button.svelte
+msgid "Create list"
+msgstr ""
+
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "Rename list"
+msgstr ""
+
+#: src/routes/settings/logbook/user-stats-panel.svelte
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "Delete list"
+msgstr ""
+
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "Empty list. Add climbs with the list button next to the bookmark."
+msgstr ""
+
+#: src/lib/components/cluster-chart-preview.svelte
+msgid "Cluster statistics"
+msgstr ""
+
+#. 0: stats.ungraded
+#: src/lib/components/cluster-chart-preview.svelte
+msgid "· {0} ungraded"
+msgstr ""
+
+#. 0: stats.total
+#: src/lib/components/cluster-chart-preview.svelte
+msgid "{0} climbs<0/>"
 msgstr ""

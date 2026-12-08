@@ -5,5 +5,6 @@
 export * as bookmark from "./osm/bookmark.ts";
 export * as comment from "./osm/comment.ts";
 export * as defs from "./osm/defs.ts";
+export * as list from "./osm/list.ts";
 export * as opinion from "./osm/opinion.ts";
 export * as rating from "./osm/rating.ts";
