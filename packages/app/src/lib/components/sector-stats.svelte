@@ -17,6 +17,7 @@
   import { gradingScales } from "#lib/data/grading-scales.svelte.js";
   import { showToast } from "#components/toasts.svelte.js";
   import type { DataTree } from "#lib/types.js";
+  import { errorText } from "#lib/helpers/errors.js";
   import plural from "../../locales/plural.js";
   import { i18n } from "#lib/i18n.svelte.js";
 
@@ -126,7 +127,7 @@
   });
 </script>
 
-<svelte:boundary>
+<svelte:boundary onerror={(error) => console.error("The graphs failed to render:", error)}>
   {#snippet failed(error, reset)}
     <div class="flex flex-col gap-2 rounded-md border border-destructive/40 p-3 text-sm">
       <p class="text-destructive">The graphs failed to render.</p>
@@ -134,9 +135,7 @@
         <summary class="cursor-pointer text-muted-foreground underline underline-offset-2">
           Error details
         </summary>
-        <pre class="mt-2 max-h-48 overflow-auto rounded bg-muted p-2 text-xs whitespace-pre-wrap">{error instanceof Error
-            ? `${error.message}\n${error.stack ?? ""}`
-            : String(error)}</pre>
+        <pre class="mt-2 max-h-48 overflow-auto rounded bg-muted p-2 text-xs whitespace-pre-wrap">{errorText(error)}</pre>
       </details>
       <div>
         <Button size="xs" variant="outline" onclick={() => reset()}>Try again</Button>

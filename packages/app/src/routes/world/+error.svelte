@@ -9,6 +9,7 @@
   import { localDb } from "#lib/data/db/local-db.svelte.js";
   import { getLocalizedName } from "#lib/data/parse/localized-name.js";
   import { getParentSlug } from "#lib/helpers/slug.js";
+  import { errorText } from "#lib/helpers/errors.js";
   import { pageTitle } from "#lib/page-title.js";
   import type { DataJSON } from "@bloknote/common";
 
@@ -86,9 +87,7 @@
       <summary class="cursor-pointer text-sm text-muted-foreground underline underline-offset-2">
         Error details
       </summary>
-      <pre class="mt-2 max-h-48 overflow-auto rounded bg-muted p-2 text-xs whitespace-pre-wrap">{page.error instanceof Error
-          ? `${page.error.message}\n${(page.error as Error & { stack?: string }).stack ?? ""}`
-          : (page.error?.message ?? "Unknown error")}</pre>
+      <pre class="mt-2 max-h-48 overflow-auto rounded bg-muted p-2 text-xs whitespace-pre-wrap">{errorText(page.error)}</pre>
     </details>
   {/if}
   {#if !searching || page.status !== 404}
