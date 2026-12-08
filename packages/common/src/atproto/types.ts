@@ -51,7 +51,6 @@ export type StarRecord = AppRecord<BookmarkLex.Main, "createdAt">;
 
 /** Record corresponding to org.bloknote.osm.list: a named, self-contained list of OSM elements (issue #382) */
 export type ListRecord = AppRecord<ListLex.Main, "createdAt">;
-export type ListItem = ListLex.ListItem;
 
 /** Record corresponding to org.bloknote.feed.subscription: an RSS feed the account follows */
 export type FeedSubscriptionRecord = AppRecord<FeedSubscriptionLex.Main, "createdAt">;

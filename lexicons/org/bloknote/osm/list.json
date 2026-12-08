@@ -28,7 +28,7 @@
             "description": "The OpenStreetMap elements in the list, in order",
             "items": {
               "type": "ref",
-              "ref": "org.bloknote.osm.list#listItem"
+              "ref": "org.bloknote.osm.defs#elementRef"
             }
           },
           "createdAt": {
@@ -36,27 +36,6 @@
             "format": "datetime",
             "description": "ISO 8601 timestamp when the list was created"
           }
-        }
-      }
-    },
-    "listItem": {
-      "type": "object",
-      "required": ["type", "id"],
-      "properties": {
-        "type": {
-          "type": "string",
-          "knownValues": ["node", "way", "relation"],
-          "description": "The OpenStreetMap element type"
-        },
-        "id": {
-          "type": "integer",
-          "description": "The OpenStreetMap element id"
-        },
-        "name": {
-          "type": "string",
-          "maxLength": 640,
-          "maxLengthGrapheme": 256,
-          "description": "The element name when the list was edited, kept so lists display without resolving the element"
         }
       }
     }

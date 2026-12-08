@@ -162,15 +162,10 @@ export function sameElementRef(a: OsmElementRef | undefined, b: OsmElementRef | 
   return a.type === b.type && a.id === b.id;
 }
 
-/** Widens the generated lexicon item type (which allows unknown strings) to an OSM element ref */
-function castListItem(item: { type: string; id: number }): OsmElementRef {
-  return { type: item.type as OsmElementRef["type"], id: item.id };
-}
-
 /** Whether the list already embeds the given element (issue #382) */
-function listContains(list: { items: { type: string; id: number }[] }, feature: OsmFeature): boolean {
+function listContains(list: { items: OsmElementRef[] }, feature: OsmFeature): boolean {
   const ref: OsmElementRef = { type: feature.type, id: feature.id };
-  return list.items.some((item) => sameElementRef(castListItem(item), ref));
+  return list.items.some((item) => sameElementRef(item, ref));
 }
 
 /** The record stored in the PDS: the local-only fields (uri) are stripped */
@@ -178,7 +173,7 @@ function remoteListRecord(entry: LocalListEntry): ListRecord {
   return {
     name: entry.name,
     ...(entry.description ? { description: entry.description } : {}),
-    items: entry.items.map((item) => ({ type: item.type, id: item.id, ...(item.name ? { name: item.name } : {}) })),
+    items: entry.items,
     ...(entry.createdAt ? { createdAt: entry.createdAt } : {}),
   };
 }
@@ -1321,9 +1316,7 @@ class AtProtoClient {
     if (!this.session) throw new Error("ATProto is not configured");
     const ref: OsmElementRef = { type: feature.type, id: feature.id };
     const inList = listContains(list, feature);
-    list.items = inList
-      ? list.items.filter((item) => !sameElementRef(castListItem(item), ref))
-      : [...list.items, { type: ref.type, id: ref.id, ...(feature.tags?.name ? { name: feature.tags.name } : {}) }];
+    list.items = inList ? list.items.filter((item) => !sameElementRef(item, ref)) : [...list.items, ref];
     if (list.uri) {
       try {
         await this.#putRemoteRecord(LIST_COLLECTION, list.uri, remoteListRecord(list));

@@ -15,8 +15,8 @@ comments are portable across apps.
 - `org.bloknote.osm.rating` — Standalone integer rating (`0–120`) for an OSM element.
 - `org.bloknote.osm.bookmark` — Bookmarked OSM elements.
 - `org.bloknote.osm.list` — A named, user-curated list of OSM elements (e.g. "Summer vacation 2027").
-  The list embeds its items (element refs + cached names), so it is self-contained: a single fetch
-  shows the whole list.
+  The list embeds its items (`org.bloknote.osm.defs#elementRef`), so it is self-contained: a single
+  fetch shows the whole list.
 - `org.bloknote.osm.opinion` — An opinion about the value of a specific OSM tag on an element (e.g.
   a grade opinion for `climbing:grade:french`), usable for any field.
 - `org.bloknote.actor.settings` — User preferences such as preferred route and boulder grading scales,

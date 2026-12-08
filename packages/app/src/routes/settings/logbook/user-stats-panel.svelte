@@ -494,7 +494,7 @@
                         href={refHref(item.type, item.id)}
                         class="inline-flex rounded border px-2 py-0.5 text-xs hover:bg-muted"
                       >
-                        {resolvedRefs[`${item.type}-${item.id}`]?.name ?? item.name ?? `${item.type}/${item.id}`}
+                        {resolvedRefs[`${item.type}-${item.id}`]?.name ?? `${item.type}/${item.id}`}
                       </a>
                     </li>
                   {/each}

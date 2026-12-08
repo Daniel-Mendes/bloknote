@@ -3,6 +3,7 @@
  */
 
 import { l } from "@atproto/lex";
+import * as OsmDefs from "./defs.defs.ts";
 
 const $nsid = "org.bloknote.osm.list";
 
@@ -25,7 +26,7 @@ type Main = { $type: "org.bloknote.osm.list";
   /**
    * The OpenStreetMap elements in the list, in order
    */
-  "items":(ListItem)[];
+  "items":(OsmDefs.ElementRef)[];
 
   /**
    * ISO 8601 timestamp when the list was created
@@ -34,7 +35,7 @@ type Main = { $type: "org.bloknote.osm.list";
 
 export type { Main };
 
-const main = /*#__PURE__*/ l.record<"tid", Main>("tid", $nsid, /*#__PURE__*/ l.object({"name":/*#__PURE__*/ l.string({"maxLength":640}),"description":/*#__PURE__*/ l.optional(/*#__PURE__*/ l.string({"maxLength":2560})),"items":/*#__PURE__*/ l.array(/*#__PURE__*/ l.ref<ListItem>((() => listItem) as any), {"maxLength":1000}),"createdAt":/*#__PURE__*/ l.optional(/*#__PURE__*/ l.string({"format":"datetime"}))}));
+const main = /*#__PURE__*/ l.record<"tid", Main>("tid", $nsid, /*#__PURE__*/ l.object({"name":/*#__PURE__*/ l.string({"maxLength":640}),"description":/*#__PURE__*/ l.optional(/*#__PURE__*/ l.string({"maxLength":2560})),"items":/*#__PURE__*/ l.array(/*#__PURE__*/ l.ref<OsmDefs.ElementRef>((() => OsmDefs.elementRef) as any), {"maxLength":1000}),"createdAt":/*#__PURE__*/ l.optional(/*#__PURE__*/ l.string({"format":"datetime"}))}));
 
 export { main };
 
@@ -55,26 +56,3 @@ export const $parse = /*#__PURE__*/ main.parse.bind(main);
 export const $safeParse = /*#__PURE__*/ main.safeParse.bind(main);
 export const $validate = /*#__PURE__*/ main.validate.bind(main);
 export const $safeValidate = /*#__PURE__*/ main.safeValidate.bind(main);
-
-type ListItem = { $type?: "org.bloknote.osm.list#listItem";
-
-  /**
-   * The OpenStreetMap element type
-   */
-  "type":"node" | "way" | "relation" | l.UnknownString;
-
-  /**
-   * The OpenStreetMap element id
-   */
-  "id":number;
-
-  /**
-   * The element name when the list was edited, kept so lists display without resolving the element
-   */
-  "name"?:string };
-
-export type { ListItem };
-
-const listItem = /*#__PURE__*/ l.typedObject<ListItem>($nsid, "listItem", /*#__PURE__*/ l.object({"type":/*#__PURE__*/ l.string<{"knownValues":["node","way","relation"]}>(),"id":/*#__PURE__*/ l.integer(),"name":/*#__PURE__*/ l.optional(/*#__PURE__*/ l.string({"maxLength":640}))}));
-
-export { listItem };
