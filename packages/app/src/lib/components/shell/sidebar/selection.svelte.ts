@@ -35,19 +35,38 @@ export class SidebarSelection {
     this.anchor = slug;
   }
 
+  /**
+   * Selecting a parent brings its children with it (issue #442): the children of a selected slug
+   * are unselected, and a slug whose ancestor is already selected is ignored.
+   */
+  #addWithDescendants(slug: string) {
+    if ([...this.selected].some((s) => slug.startsWith(`${s}/`))) return;
+    for (const d of [...this.selected]) {
+      if (d.startsWith(`${slug}/`)) this.selected.delete(d);
+    }
+    this.selected.add(slug);
+  }
+
   toggle(slug: string) {
     if (this.selected.has(slug)) {
       this.selected.delete(slug);
     } else {
-      this.selected.add(slug);
+      this.#addWithDescendants(slug);
     }
     this.anchor = slug;
   }
 
   selectRange(targetSlug: string) {
     const slugs = computeRangeSelection(this.#getOrderedSlugs(), this.anchor, targetSlug);
-    for (const s of slugs) this.selected.add(s);
+    for (const s of slugs) this.#addWithDescendants(s);
     if (this.anchor === undefined) this.anchor = targetSlug;
+  }
+
+  /** Batch add (the map lasso), applied parent-wins so mixed selections stay consistent (issue #442) */
+  add(slugs: string[]) {
+    // Shallowest first: a parent present in the same batch takes precedence over its children
+    const ordered = [...slugs].sort((a, b) => a.split("/").length - b.split("/").length);
+    for (const slug of ordered) this.#addWithDescendants(slug);
   }
 
   clear() {
