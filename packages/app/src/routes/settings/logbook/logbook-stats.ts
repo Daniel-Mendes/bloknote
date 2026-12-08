@@ -56,30 +56,40 @@ export function weekdayCounts(data: LogbookTickDatum[]): CountDatum[] {
   return counts;
 }
 
-export interface ProgressionPoint {
-  period: string;
-  style: string;
+export interface SendPoint {
+  /** ISO day of the send, the x position of the dot (issue #454) */
+  date: string;
   reference: number;
   grade: string;
+  ascent: string;
+  style: string;
 }
 
-export function gradeProgression(
-  data: LogbookTickDatum[],
-  resolution: "month" | "year",
-): { periods: string[]; points: ProgressionPoint[] } {
-  const maximums = new Map<string, ProgressionPoint>();
+/** Color of an ascent style dot, matching the ascent bar chart (issue #454) */
+export function ascentColor(kind: string): string {
+  return kind === "onsight" || kind === "flash"
+    ? "var(--color-emerald-500)"
+    : kind === "bailed" || kind === "hangdog"
+      ? "var(--color-red-500)"
+      : "var(--color-blue-500)";
+}
+
+/** Scatter data (issue #454): every send placed at its own date, colored by ascent style, not
+ * bucketed into period maximums. Attempts and ticks without a grade cannot be placed. */
+export function sendPoints(data: LogbookTickDatum[]): SendPoint[] {
+  const points: SendPoint[] = [];
   for (const item of data) {
-    if (!item.tick.climbedAt || item.gradeRef === undefined || !item.grade) continue;
-    const period = item.tick.climbedAt.slice(0, resolution === "year" ? 4 : 7);
-    const style = item.routeStyle ?? "unknown";
-    const key = `${period}|${style}`;
-    const current = maximums.get(key);
-    if (!current || item.gradeRef > current.reference) {
-      maximums.set(key, { period, style, reference: item.gradeRef, grade: item.grade.v });
-    }
+    if (!item.tick.climbedAt || item.tick.outcome === "attempt") continue;
+    if (item.gradeRef === undefined || !item.grade) continue;
+    points.push({
+      date: item.tick.climbedAt.slice(0, 10),
+      reference: item.gradeRef,
+      grade: item.grade.v,
+      ascent: tickStyle(item.tick),
+      style: item.routeStyle ?? "unknown",
+    });
   }
-  const points = [...maximums.values()].sort((a, b) => a.period.localeCompare(b.period));
-  return { periods: [...new Set(points.map((point) => point.period))], points };
+  return points.sort((a, b) => a.date.localeCompare(b.date));
 }
 
 export function calendarDays(data: LogbookTickDatum[], now = new Date(), yearOffset = 0) {

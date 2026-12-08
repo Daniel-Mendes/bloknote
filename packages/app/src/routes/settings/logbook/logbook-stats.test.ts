@@ -3,8 +3,8 @@ import type { LogbookTickDatum } from "./logbook-stats.js";
 import {
   calendarDays,
   distanceStats,
-  gradeProgression,
   longestStreak,
+  sendPoints,
   weekdayCounts,
 } from "./logbook-stats.js";
 import { matchesLogbookFilter, parseLogbookFilter, serializeLogbookFilter } from "./logbook-filter.js";
@@ -40,13 +40,17 @@ describe("logbook stats", () => {
     expect(longestStreak([datum(1, "2026-01-01"), datum(2, "2026-01-02"), datum(3, "2026-01-04")])).toBe(2);
   });
 
-  it("keeps the maximum grade per period and style", () => {
+  it("places every send at its own date, not bucketed per period (issue #454)", () => {
     const data = [
       datum(1, "2026-01-01", { grade: { scale: "French", v: "6a" }, gradeRef: 300, routeStyle: "sport" }),
       datum(2, "2026-01-20", { grade: { scale: "French", v: "6b" }, gradeRef: 320, routeStyle: "sport" }),
+      // Attempts and ticks without a grade cannot be placed on the graph
+      datum(3, "2026-01-25", { grade: { scale: "French", v: "7a" }, gradeRef: 380, routeStyle: "sport" }),
     ];
-    expect(gradeProgression(data, "month").points).toEqual([
-      { period: "2026-01", style: "sport", reference: 320, grade: "6b" },
+    data[2]!.tick.outcome = "attempt";
+    expect(sendPoints(data)).toEqual([
+      { date: "2026-01-01", reference: 300, grade: "6a", ascent: "redpoint", style: "sport" },
+      { date: "2026-01-20", reference: 320, grade: "6b", ascent: "redpoint", style: "sport" },
     ]);
   });
 });

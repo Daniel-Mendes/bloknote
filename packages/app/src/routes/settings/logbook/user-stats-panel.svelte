@@ -30,19 +30,21 @@
   import { showToast } from "#components/toasts.svelte.js";
   import LogbookChartCard from "./logbook-chart-card.svelte";
   import LogbookBarChart from "./logbook-bar-chart.svelte";
-  import LogbookProgressionChart from "./logbook-progression-chart.svelte";
+  import LogbookSendScatter from "./logbook-send-scatter.svelte";
   import LogbookCalendar from "./logbook-calendar.svelte";
   import LogbookStyleBar from "./logbook-style-bar.svelte";
   import GradeHistogram from "#components/charts/grade-histogram.svelte";
   import {
+    ascentColor,
     ascentCounts,
     distanceStats,
-    gradeHistogram,
     heatPoints,
     longestStreak,
+    sendPoints,
     styleCounts,
     weekdayCounts,
     type LogbookTickDatum,
+    type SendPoint,
   } from "./logbook-stats.js";
   import {
     logbookFilterLabel,
@@ -168,13 +170,23 @@
         )
       : tickData,
   );
-  const grades = $derived(gradeHistogram(filteredData));
   const ascents = $derived(ascentCounts(filteredData));
   const weekdays = $derived(weekdayCounts(filteredData));
   const styles = $derived(styleCounts(filteredData));
   const distance = $derived(distanceStats(filteredData));
   const streak = $derived(longestStreak(filteredData));
   const mappedTicks = $derived(heatPoints(filteredData).length);
+
+  /** One sends-over-time scatter per climbing style, dots colored by ascent type (issue #454) */
+  const sendGroups = $derived.by(() => {
+    const groups = new Map<string, SendPoint[]>();
+    for (const point of sendPoints(filteredData)) {
+      const list = groups.get(point.style);
+      if (list) list.push(point);
+      else groups.set(point.style, [point]);
+    }
+    return [...groups.entries()];
+  });
 
   /**
    * All mapped routes of the local dataset (issue #407): at high zoom the heatmap shows their
@@ -258,13 +270,6 @@
   function pick(next: LogbookFilter) {
     onfilter(next);
   }
-
-  const ascentColor = (kind: string) =>
-    kind === "onsight" || kind === "flash"
-      ? "var(--color-emerald-500)"
-      : kind === "bailed" || kind === "hangdog"
-        ? "var(--color-red-500)"
-        : "var(--color-blue-500)";
 </script>
 
 {#if atproto.configured || atproto.ticks.length > 0 || atproto.stars.length > 0 || atproto.comments.length > 0 || atproto.ratings.length > 0}
@@ -331,12 +336,11 @@
           />
         </LogbookChartCard>
       {/each}
-      {#if grades.length > 0}
-        <LogbookChartCard title="Maximum grade over time">
-          <LogbookProgressionChart data={filteredData} {filter} onclick={(point) =>
-            pick({ kind: "period", value: point.period, style: point.style })} />
+      {#each sendGroups as [style, points] (style)}
+        <LogbookChartCard title="{styleLabel(style)} sends over time">
+          <LogbookSendScatter {points} onclick={(point) => pick({ kind: "day", value: point.date })} />
         </LogbookChartCard>
-      {/if}
+      {/each}
 
       <LogbookChartCard title="Sends by weekday">
         <LogbookBarChart

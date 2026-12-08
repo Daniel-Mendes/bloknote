@@ -20,8 +20,20 @@
   let atError = $state<string>();
   /** Avatar of the OSM account, used when the Bluesky profile has none (issue #273) */
   let osmAvatar = $state<string>();
+  /** Display name of the OSM account, for the "connected as" links (issue #453) */
+  let osmUsername = $state<string>();
   let avatarError = $state<string>();
   let copyingAvatar = $state(false);
+
+  const osmUserUrl = $derived(
+    osmUsername ? `https://www.openstreetmap.org/user/${encodeURIComponent(osmUsername)}` : undefined,
+  );
+  const osmChangesetsUrl = $derived(osmUserUrl ? `${osmUserUrl}/history` : undefined);
+  const commonsUserUrl = $derived(
+    commonsUsername
+      ? `https://commons.wikimedia.org/wiki/Special:Redirect/user/${encodeURIComponent(commonsUsername)}`
+      : undefined,
+  );
 
   /** Bluesky preferred languages the app does not offer yet (issue #284) */
   const missingBskyLanguages = $derived(
@@ -47,6 +59,7 @@
       getUser("me")
         .then((user) => {
           osmAvatar = user.img?.href;
+          osmUsername = user.display_name;
         })
         .catch(() => {});
     }
@@ -74,6 +87,7 @@
       logoutOsm();
       osmLoggedIn = isLoggedIn();
       osmAvatar = undefined;
+      osmUsername = undefined;
     } else {
       loginOsm(() => {
         osmLoggedIn = isLoggedIn();
@@ -81,6 +95,7 @@
           getUser("me")
             .then((user) => {
               osmAvatar = user.img?.href;
+              osmUsername = user.display_name;
             })
             .catch(() => {});
         }
@@ -134,13 +149,30 @@
   );
 </script>
 
-<section class="grid gap-4 border-t py-6 sm:grid-cols-[minmax(0,1fr)_minmax(16rem,20rem)] sm:items-center">
+<section class="grid gap-4 border-t py-6 sm:grid-cols-[minmax(0,1fr)_minmax(16rem,20rem)] sm:items-start">
   <div>
     <h2 class="font-medium">OpenStreetMap</h2>
     <p class="mt-1 text-sm text-muted-foreground">
       Stores the shared climbing directory—routes, sectors, crags, gyms, grades, and tags. Sign in to add, edit,
       reorganize, or fix climbing data and publish your changesets.
     </p>
+    {#if osmUserUrl}
+      <p class="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
+        {#if osmAvatar}
+          <img src={osmAvatar} alt="" class="size-5 rounded-full object-cover" referrerpolicy="no-referrer" />
+        {/if}
+        <span>
+          Connected as <span class="font-medium text-foreground">{osmUsername}</span> ·
+          <a class="text-primary hover:underline" href={osmUserUrl} target="_blank" rel="noopener noreferrer">
+            your page</a
+          >
+          ·
+          <a class="text-primary hover:underline" href={osmChangesetsUrl} target="_blank" rel="noopener noreferrer">
+            latest changesets</a
+          >
+        </span>
+      </p>
+    {/if}
   </div>
   <Button onclick={toggleOsmLogin} disabled={osmLoggedIn === undefined} variant="outline">
     {#if osmLoggedIn === undefined}
@@ -218,7 +250,10 @@
     </p>
     {#if commonsLoggedIn && commonsUsername}
       <p class="mt-2 text-xs text-muted-foreground">
-        Signed in as <span class="font-medium text-foreground">{commonsUsername}</span>
+        Connected as <span class="font-medium text-foreground">{commonsUsername}</span> ·
+        <a class="text-primary hover:underline" href={commonsUserUrl} target="_blank" rel="noopener noreferrer">
+          your page</a
+        >
       </p>
     {/if}
     {#if commonsError}
