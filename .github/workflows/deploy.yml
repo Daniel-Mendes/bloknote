@@ -22,6 +22,7 @@ jobs:
     # (`overpassCh: false`, too long for the free plan) and keeps using the official instance.
     env:
       VITE_OVERPASS_CH_API_KEY: ${{ secrets.VITE_OVERPASS_CH_API_KEY }}
+      OVERPASS_CH_API_KEY: ${{ secrets.OVERPASS_CH_API_KEY }}
     outputs:
       should_deploy: ${{ steps.check_data.outputs.should_deploy }}
     steps:
