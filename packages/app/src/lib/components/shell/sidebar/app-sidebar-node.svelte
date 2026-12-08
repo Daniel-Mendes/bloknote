@@ -400,6 +400,7 @@
       bind:ref={ref as HTMLButtonElement}
       isActive={isCurrentPage}
       data-sidebar-slug={slug}
+      data-tree-slug={slug}
       data-tree-depth={treeDepth}
       data-selected={isSelected || undefined}
       href={link}
@@ -472,6 +473,7 @@
             <Sidebar.MenuButton
               bind:ref={ref as HTMLButtonElement}
               data-sidebar-slug={itemType !== "geographic" ? slug : undefined}
+              data-tree-slug={slug}
               data-tree-depth={treeDepth}
               data-tree-open={open}
               data-selected={isSelected || undefined}

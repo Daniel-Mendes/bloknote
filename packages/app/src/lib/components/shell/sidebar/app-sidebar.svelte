@@ -219,13 +219,15 @@
         const depth = Number(el.dataset.treeDepth);
         if (Number.isFinite(depth) && depth < minDepth) {
           minDepth = depth;
-          minSlug = el.dataset.sidebarSlug;
+          // data-tree-slug covers every row, including the geographic ones which have no
+          // data-sidebar-slug because they cannot be bulk-selected
+          minSlug = el.dataset.treeSlug;
         }
       }
     }
     unindentPx = Number.isFinite(minDepth) && minDepth > 0 ? minDepth * INDENT_STEP_PX : 0;
-    // While the tree is unindented, the label above the list shows where in the tree we are:
-    // world › continent › sub › sub of the topmost visible row (issue #436)
+    // While the tree is unindented, the static label above the list shows where in the tree we
+    // are: world › continent › sub › sub of the topmost visible row (issue #436)
     pathLabel = unindentPx > 0 && minSlug
       ? getParentSlugs(minSlug)
           .concat(minSlug)
@@ -388,6 +390,15 @@
       {/if}
     </div>
   </Sidebar.Header>
+  {#if unindentPx > 0 && pathLabel}
+    <!-- Static path of the topmost visible tree row: it never scrolls away (issue #436) -->
+    <div
+      class="flex flex-wrap items-center gap-x-1 border-b px-3 py-1.5 text-xs leading-4 text-muted-foreground"
+      title={pathLabel}
+    >
+      {pathLabel}
+    </div>
+  {/if}
   <Sidebar.Content bind:ref={contentRef} onscroll={scheduleUnindent} class="overflow-x-hidden">
     {#if searchState.active}
       <div class="flex flex-col gap-2 border-b px-3 py-2">
@@ -432,14 +443,7 @@
     {#if !(searchState.result?.status === "done" && searchState.result.matches.size === 0)}
       <Sidebar.Group>
         <Sidebar.GroupLabel class="gap-2">
-          {#if unindentPx > 0 && pathLabel}
-            <!-- While scrolled deep into the unindented tree, show where we are (issue #436) -->
-            <span class="min-w-0 flex flex-wrap items-center text-xs leading-4 text-muted-foreground">
-              {pathLabel}
-            </span>
-          {:else}
-            <a href={resolve("world")}>{getLocalizedName(appState.tree.root.feature)}</a>
-          {/if}
+          <a href={resolve("world")}>{getLocalizedName(appState.tree.root.feature)}</a>
           <Button
             class="ms-auto"
             variant="ghost"
