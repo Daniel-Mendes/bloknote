@@ -57,7 +57,7 @@
     "dev": "cd packages/app && bun run dev",
     "preview": "cd packages/app && bun run preview",
     "build": "cd packages/app && bun run build",
-    "build:reverse-geocoding-data": "cd packages/reverse-geocoding-data && bun run build",
+    "build:reverse-geocoding-data": "cd packages/reverse-geocoding-data && bun run build && bun run region-names && cd ../app && bun run scripts/region-names.ts",
     "build:climbing-data": "cargo run --release --manifest-path crates/data-gen/Cargo.toml",
     "fmt": "bun fmt",
     "fmt:check": "bun fmt --check",
