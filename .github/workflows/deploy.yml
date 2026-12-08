@@ -8,6 +8,11 @@ on:
     # only increases the chance of publishing older data (issue #149).
     - cron: "0 3 * * *"
   workflow_dispatch:
+    inputs:
+      redownload:
+        description: "Force a full Overpass bootstrap of the raw caches (--redownload), e.g. when the caches are beyond the 31-day replication window"
+        type: boolean
+        default: false
 
 concurrency:
   group: "pages"
@@ -77,7 +82,11 @@ jobs:
           restore-keys: ${{ runner.os }}-raw-osm-v3-
 
       - run: bun run build:reverse-geocoding-data
-      - run: bun run build:climbing-data
+      # bun run strips `--`, so the flag is passed by calling cargo directly (the script would
+      # otherwise hand `--redownload` to cargo itself)
+      - run: >-
+          cargo run --release --manifest-path crates/data-gen/Cargo.toml --
+          ${{ inputs.redownload && '--redownload' || '' }}
 
       - name: Check if data changed
         id: check_data
