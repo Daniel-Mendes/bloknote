@@ -1,4 +1,4 @@
-import type { DataJSON } from "@bloknote/climbing-data-gen";
+import type { DataJSON } from "@bloknote/common";
 import type { OsmFeature, Tags } from "osm-api";
 
 /** Values of the `climbing` tag, which can hold several `;`-separated values */

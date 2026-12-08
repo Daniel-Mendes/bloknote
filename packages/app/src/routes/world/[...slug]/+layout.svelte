@@ -39,21 +39,32 @@
         <AppTopNavigation />
         <div class="grow"></div>
         {#if searchState.active}
-          <!-- Very visible indicator that a search is filtering the sidebar, with a single click to remove it (issue #166) -->
-          <Button
-            variant="secondary"
-            size="sm"
-            class="shrink-0 gap-1.5"
-            title="A search is filtering the sidebar. Click to clear it."
-            onclick={() => searchState.clear()}
-          >
-            <span class="icon-[lucide--search] shrink-0 size-4 text-amber-500"></span>
-            <span class="max-w-48 truncate">
-              {searchState.filters.text.trim() || `${searchState.result?.matches.size ?? 0} results`}</span
+          <!-- The single search indicator (issue #431): clicking opens the search settings, the
+               small x on hover clears the search -->
+          <div class="group/indicator flex shrink-0 items-center">
+            <Button
+              variant="secondary"
+              size="sm"
+              class="gap-1.5 rounded-e-none"
+              title="Open the search settings"
+              onclick={() => (searchState.optionsOpen = true)}
             >
-            <span class="icon-[lucide--x] shrink-0 size-4"></span>
-            <span class="sr-only">Clear the active search</span>
-          </Button>
+              <span class="icon-[lucide--search] shrink-0 size-4 text-amber-500"></span>
+              <span class="max-w-48 truncate">
+                {searchState.filters.text.trim() || `${searchState.result?.matches.size ?? 0} results`}</span
+              >
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              class="rounded-s-none border-s border-input px-1 opacity-0 transition-opacity group-hover/indicator:opacity-100"
+              title="Clear the active search"
+              aria-label="Clear the active search"
+              onclick={() => searchState.clear()}
+            >
+              <span class="icon-[lucide--x] shrink-0 size-4"></span>
+            </Button>
+          </div>
         {/if}
         <UndoControls />
         <ProfileButton />
@@ -65,6 +76,5 @@
     </Sidebar.Inset>
   </Sidebar.Provider>
   <OsmChanges />
-  <!-- Edit entry point shown when not connected: asks the user to log in with OSM (needs the app state context) -->
   <EditButton />
 </AppProvider>

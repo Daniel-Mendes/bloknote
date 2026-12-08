@@ -18,11 +18,14 @@ export { cleanAid } from "./other/clean-aid";
 export { husler } from "./via-ferrata/husler";
 export { schall } from "./via-ferrata/schall";
 export { sac } from "./via-ferrata/sac";
+export { frenchAlpinism } from "./alpinism/french";
 
 import type {
   AidScaleId,
+  AlpinismScaleId,
   BoulderScaleId,
   DangerScaleId,
+  GradeType,
   IceScaleId,
   RouteScaleId,
   Scale,
@@ -50,6 +53,7 @@ import { cleanAid } from "./other/clean-aid";
 import { husler } from "./via-ferrata/husler";
 import { schall } from "./via-ferrata/schall";
 import { sac } from "./via-ferrata/sac";
+import { frenchAlpinism } from "./alpinism/french";
 
 export const allScales: Scale[] = [
   french,
@@ -72,12 +76,20 @@ export const allScales: Scale[] = [
   husler,
   schall,
   sac,
+  frenchAlpinism,
 ];
 
 export const scalesById: Map<ScaleId, Scale> = new Map(allScales.map((s) => [s.id, s]));
 
-export const { allAidScales, allBoulderScales, allDangerScales, allIceScales, allRouteScales, allViaFerrataScales } =
-  getScalesByType(allScales);
+export const {
+  allAidScales,
+  allAlpinismScales,
+  allBoulderScales,
+  allDangerScales,
+  allIceScales,
+  allRouteScales,
+  allViaFerrataScales,
+} = getScalesByType(allScales);
 
 function getScalesByType(scales: Scale[]) {
   const allRouteScales: Scale<RouteScaleId>[] = [];
@@ -86,30 +98,47 @@ function getScalesByType(scales: Scale[]) {
   const allAidScales: Scale<AidScaleId>[] = [];
   const allDangerScales: Scale<DangerScaleId>[] = [];
   const allViaFerrataScales: Scale<ViaFerrataScaleId>[] = [];
+  const allAlpinismScales: Scale<AlpinismScaleId>[] = [];
 
   for (const scale of scales) {
-    switch (scale.gradeType) {
-      case "route":
-        allRouteScales.push(scale as Scale<RouteScaleId>);
-        break;
-      case "boulder":
-        allBoulderScales.push(scale as Scale<BoulderScaleId>);
-        break;
-      case "ice":
-        allIceScales.push(scale as Scale<IceScaleId>);
-        break;
-      case "aid":
-        allAidScales.push(scale as Scale<AidScaleId>);
-        break;
-      case "danger":
-        allDangerScales.push(scale as Scale<DangerScaleId>);
-        break;
-      case "viaFerrata":
-        allViaFerrataScales.push(scale as Scale<ViaFerrataScaleId>);
-        break;
+    // A scale primarily belongs to its gradeType, and can also serve additional types
+    // (e.g. the French alpinism scale also grades via ferratas).
+    const types = new Set<GradeType>([scale.gradeType, ...(scale.alsoFor ?? [])]);
+    for (const type of types) {
+      switch (type) {
+        case "route":
+          allRouteScales.push(scale as Scale<RouteScaleId>);
+          break;
+        case "boulder":
+          allBoulderScales.push(scale as Scale<BoulderScaleId>);
+          break;
+        case "ice":
+          allIceScales.push(scale as Scale<IceScaleId>);
+          break;
+        case "aid":
+          allAidScales.push(scale as Scale<AidScaleId>);
+          break;
+        case "danger":
+          allDangerScales.push(scale as Scale<DangerScaleId>);
+          break;
+        case "viaFerrata":
+          allViaFerrataScales.push(scale as Scale<ViaFerrataScaleId>);
+          break;
+        case "alpinism":
+          allAlpinismScales.push(scale as Scale<AlpinismScaleId>);
+          break;
+      }
     }
   }
-  return { allRouteScales, allBoulderScales, allIceScales, allAidScales, allDangerScales, allViaFerrataScales };
+  return {
+    allRouteScales,
+    allBoulderScales,
+    allIceScales,
+    allAidScales,
+    allDangerScales,
+    allViaFerrataScales,
+    allAlpinismScales,
+  };
 }
 
 export function getScale(id: ScaleId): Scale | undefined {

@@ -1,3 +1,4 @@
+import { haversineMeters } from "@bloknote/common";
 import type { OsmFeature } from "osm-api";
 
 export interface PulseStats {
@@ -81,14 +82,6 @@ export interface ItemVersion {
   tagChanges: ItemTagChange[];
   /** Human-readable geometry change relative to the previous version (issue #218) */
   geometryChange: string | undefined;
-}
-
-export function haversineMeters(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number {
-  const toRad = (deg: number) => (deg * Math.PI) / 180;
-  const dLat = toRad(b.lat - a.lat);
-  const dLon = toRad(b.lon - a.lon);
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLon / 2) ** 2;
-  return 2 * 6_371_000 * Math.asin(Math.sqrt(h));
 }
 
 export function formatDistance(meters: number): string {

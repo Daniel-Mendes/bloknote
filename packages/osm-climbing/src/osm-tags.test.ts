@@ -6,6 +6,7 @@ import {
   getClimbingStyles,
   getEmail,
   getGrade,
+  getGradeReference,
   getLength,
   getPhone,
   getRelatedGradeScales,
@@ -98,6 +99,61 @@ describe("climbing grades", () => {
     ["SAC", "sac_scale"],
   ] as const)("maps scale %s to %s", (scale, key) => {
     expect(scaleIdToTag(scale)).toBe(key);
+  });
+
+  it("reads OSM's +/- via_ferrata_scale suffixes (issue #395)", () => {
+    // The raw value is kept, like the plain numeric forms, but it now resolves to a Hüsler rank
+    expect(getGrade({ via_ferrata_scale: "3+" })).toMatchObject({ v: { scale: "Huesler", v: "3+" } });
+    expect(getGrade({ via_ferrata_scale: "2-" })).toMatchObject({ v: { scale: "Huesler", v: "2-" } });
+    expect(getGradeReference({ via_ferrata_scale: "3+" })).toBe(34);
+    expect(getGradeReference({ via_ferrata_scale: "2-" })).toBe(18);
+  });
+});
+
+describe("partly aided routes (issue #387)", () => {
+  const partlyAided = {
+    climbing: "route",
+    "climbing:grade:french:min": "7b",
+    "climbing:grade:aid": "A0",
+  };
+
+  it("uses the grade-when-aided min grade as the route's grade, not the aid level", () => {
+    expect(getGrade(partlyAided)).toEqual({
+      v: { v: "7b", scale: "French" },
+      source: "climbing:grade:french:min",
+    });
+  });
+
+  it("keeps the free grade ahead of the min grade when both exist", () => {
+    expect(getGrade({ ...partlyAided, "climbing:grade:french": "8a" })).toEqual({
+      v: { v: "8a", scale: "French" },
+      source: "climbing:grade:french",
+    });
+  });
+
+  it("falls back to the min grade when the route only has climbing:aid=yes", () => {
+    expect(getGrade({ climbing: "route_bottom", "climbing:aid": "yes", "climbing:grade:french:min": "6c" })).toEqual({
+      v: { v: "6c", scale: "French" },
+      source: "climbing:grade:french:min",
+    });
+  });
+
+  it("returns the aid level when no min grade exists", () => {
+    expect(getGrade({ climbing: "route", "climbing:grade:aid": "A2" })).toEqual({
+      v: { v: "A2", scale: "Aid" },
+      source: "climbing:grade:aid",
+    });
+  });
+
+  it("does not read range min tags on areas as aided grades", () => {
+    expect(
+      getGrade({
+        climbing: "area",
+        "climbing:aid": "yes",
+        "climbing:grade:french:min": "6a",
+        "climbing:grade:french:max": "8a",
+      }),
+    ).toBeUndefined();
   });
 });
 

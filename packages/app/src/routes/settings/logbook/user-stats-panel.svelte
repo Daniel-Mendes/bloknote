@@ -8,17 +8,30 @@
     extractRouteStyle,
     getCoordinates,
     getGrade,
+    getGradeBins,
     getGradeReference,
     getLength,
+    disciplineForStyle,
+    styleFromGradeScale,
+    STAT_STYLE_COLORS,
+    STAT_STYLE_LABELS,
+    type GradeBin,
+    type StatDisciplineSummary,
+    type StatGradeType,
+    type StatStyleKey,
   } from "@bloknote/osm-climbing";
   import type { Grade } from "#lib/types.js";
   import type { OsmFeature, Tags } from "osm-api";
+  import type { ScaleId } from "@bloknote/holy-grade";
+  import { gradingScales } from "#lib/data/grading-scales.svelte.js";
   import { Button } from "#components/ui/button/index.js";
+  import { showToast } from "#components/toasts.svelte.js";
   import LogbookChartCard from "./logbook-chart-card.svelte";
   import LogbookBarChart from "./logbook-bar-chart.svelte";
   import LogbookProgressionChart from "./logbook-progression-chart.svelte";
   import LogbookCalendar from "./logbook-calendar.svelte";
   import LogbookStyleBar from "./logbook-style-bar.svelte";
+  import GradeHistogram from "#components/charts/grade-histogram.svelte";
   import {
     ascentCounts,
     distanceStats,
@@ -31,6 +44,7 @@
   } from "./logbook-stats.js";
   import {
     logbookFilterLabel,
+    matchesLogbookFilter,
     type LogbookFilter,
   } from "./logbook-filter.js";
   import { displayLogbookGrade } from "./logbook-grade.js";
@@ -38,9 +52,12 @@
   let {
     filter,
     onfilter,
+    onlength,
   }: {
     filter?: LogbookFilter;
     onfilter: (filter: LogbookFilter) => void;
+    /** Clicking the climbed distance opens the ticks ordered and editable by length (issue #398) */
+    onlength: () => void;
   } = $props();
 
   type ResolvedRef = {
@@ -126,19 +143,95 @@
         tick,
         grade,
         gradeRef: resolved?.gradeRef ?? (grade ? getGradeReference({ "climbing:grade": tick.grade } as Tags) : undefined),
-        routeStyle: resolved?.style,
+        // Ticks whose route is not resolved (or has no style tags) still land in the difficulty
+        // graph their parsed grade implies, like the area charts do (issue #413)
+        routeStyle: resolved?.style ?? (parsedGrade ? styleFromGradeScale(parsedGrade.scale) : undefined),
         length: resolved?.length,
         coordinates: resolved?.coordinates,
       } satisfies LogbookTickDatum;
     }),
   );
-  const grades = $derived(gradeHistogram(tickData));
-  const ascents = $derived(ascentCounts(tickData));
-  const weekdays = $derived(weekdayCounts(tickData));
-  const styles = $derived(styleCounts(tickData));
-  const distance = $derived(distanceStats(tickData));
-  const streak = $derived(longestStreak(tickData));
-  const mappedTicks = $derived(heatPoints(tickData).length);
+  /**
+   * The active filter applies to the whole visualization (issue #406): the charts, the metrics
+   * and the heatmap all show only the filtered logs, not just the list below.
+   */
+  const filteredData = $derived(
+    filter
+      ? tickData.filter((datum) =>
+          matchesLogbookFilter(
+            datum.tick,
+            { grade: datum.grade, style: datum.routeStyle, coordinates: datum.coordinates },
+            filter,
+          ),
+        )
+      : tickData,
+  );
+  const grades = $derived(gradeHistogram(filteredData));
+  const ascents = $derived(ascentCounts(filteredData));
+  const weekdays = $derived(weekdayCounts(filteredData));
+  const styles = $derived(styleCounts(filteredData));
+  const distance = $derived(distanceStats(filteredData));
+  const streak = $derived(longestStreak(filteredData));
+  const mappedTicks = $derived(heatPoints(filteredData).length);
+
+  function styleLabel(style: string): string {
+    if (style === "unknown") return "Other";
+    return STAT_STYLE_LABELS[style as keyof typeof STAT_STYLE_LABELS] ?? style;
+  }
+
+  function showNotice(label: string) {
+    showToast(`No ${label} logs to show.`);
+  }
+
+  /** The display scale of a difficulty group, matching how the tick grades are converted */
+  function displayScale(type: StatGradeType): ScaleId {
+    if (type === "route") return gradingScales.effective("route") as ScaleId;
+    if (type === "boulder") return gradingScales.effective("boulder") as ScaleId;
+    if (type === "ice") return "WI";
+    if (type === "aid") return "Aid";
+    return gradingScales.effective("viaFerrata") as ScaleId;
+  }
+
+  /**
+   * One difficulty histogram per climbing style, reusing the area charts' component (issue #413):
+   * ticks whose style is unknown are grouped by the style their parsed grade implies, and only
+   * ticks with a known grade reference take part (the area charts' "ungraded" bucket does not
+   * apply to the logbook).
+   */
+  const difficultyGroups = $derived.by(() => {
+    const groups = new Map<StatStyleKey, StatDisciplineSummary>();
+    for (const datum of filteredData) {
+      if (!datum.grade || datum.gradeRef === undefined) continue;
+      const style = (datum.routeStyle ?? "unknown") as StatStyleKey;
+      const group = groups.get(style) ?? {
+        type: disciplineForStyle(style),
+        total: 0,
+        ungraded: 0,
+        styles: [{ style, total: 0, ungraded: 0, grades: {} }],
+      };
+      group.total++;
+      group.styles[0]!.total++;
+      group.styles[0]!.grades[datum.gradeRef] = (group.styles[0]!.grades[datum.gradeRef] ?? 0) + 1;
+      groups.set(style, group);
+    }
+    // Stable order: known styles in their label order first, unknown last (the "unknown" key of
+    // STAT_STYLE_LABELS is skipped here so it is not pushed twice — issue #408 followup)
+    const keys = Object.keys(STAT_STYLE_LABELS).filter((key) => key !== "unknown" && groups.has(key as StatStyleKey));
+    if (groups.has("unknown")) keys.push("unknown");
+    for (const key of groups.keys()) if (!keys.includes(key)) keys.push(key);
+    return keys.map((key) => ({ style: key as StatStyleKey, stats: groups.get(key as StatStyleKey)! }));
+  });
+
+  /** The grade bin matching an active "bin" filter of this group, for the chart highlight */
+  function selectedBinFor(style: StatStyleKey, scale: ScaleId): string | undefined {
+    if (filter?.kind !== "bin" || (filter.style ?? "unknown") !== style) return undefined;
+    const [min = 0, max = 0] = filter.value.split("-").map(Number);
+    return getGradeBins(scale).find((bin) => bin.min === min && bin.max === max)?.id;
+  }
+
+  function selectBin(style: StatStyleKey, bin: GradeBin) {
+    pick({ kind: "bin", value: `${bin.min}-${bin.max}`, style, label: bin.label });
+  }
 
   function pick(next: LogbookFilter) {
     onfilter(next);
@@ -158,7 +251,7 @@
       <div>
         <h2 class="font-medium">Your climbing stats</h2>
         <p class="mt-1 text-sm text-muted-foreground">
-          {stats.totalTicks} ticks ({stats.totalSends} sends, {stats.totalAttempts} attempts) · {routeCount} routes ·
+          {stats.totalTicks} logs ({stats.totalSends} sends, {stats.totalAttempts} attempts) · {routeCount} routes ·
           {sessionCount} sessions · {atproto.stars.length} bookmarked · {atproto.comments.length} comments ·
           {atproto.ratings.length} ratings
         </p>
@@ -171,32 +264,54 @@
       {/if}
     </div>
 
-    {#snippet metric(label: string, value: string, detail: string)}
+    {#snippet metric(label: string, value: string, detail: string, onclick?: () => void)}
       <div class="rounded-md border p-3">
         <p class="text-xs text-muted-foreground">{label}</p>
-        <p class="mt-1 text-xl font-semibold">{value}</p>
+        {#if onclick}
+          <button
+            type="button"
+            class="mt-1 text-xl font-semibold underline-offset-2 hover:underline"
+            title="Show the climbs by length"
+            {onclick}
+          >
+            {value}
+          </button>
+        {:else}
+          <p class="mt-1 text-xl font-semibold">{value}</p>
+        {/if}
         <p class="text-[11px] text-muted-foreground">{detail}</p>
       </div>
     {/snippet}
 
     <div class="grid gap-3 sm:grid-cols-3">
-      {@render metric("Distance climbed", `${(distance.meters / 1000).toFixed(distance.meters >= 10_000 ? 0 : 1)} km`, `${distance.missingRoutes} routes without a length`)}
+      {@render metric("Distance climbed", `${(distance.meters / 1000).toFixed(distance.meters >= 10_000 ? 0 : 1)} km`, `${distance.missingRoutes} routes without a length`, onlength)}
       {@render metric("Longest streak", `${streak} days`, "Consecutive climbing days")}
       {@render metric("Mapped sends", String(mappedTicks), "Unique climbed locations")}
     </div>
 
     <div class="grid min-w-0 gap-3 lg:grid-cols-2">
-      {#if grades.length > 0}
-        <LogbookChartCard title="Climbs by difficulty">
-          <LogbookBarChart
-            data={grades}
-            label="Tick count by grade"
-            selected={filter?.kind === "grade" ? filter.value : undefined}
-            onclick={(datum) => pick({ kind: "grade", value: datum.key })}
+      {#each difficultyGroups as group (group.style)}
+        {@const scale = displayScale(disciplineForStyle(group.style))}
+        <LogbookChartCard title="{styleLabel(group.style)} difficulty">
+          <GradeHistogram
+            stats={group.stats}
+            {scale}
+            label={styleLabel(group.style)}
+            selectedBin={selectedBinFor(group.style, scale)}
+            selectedStyle={filter?.kind === "bin" && (filter.style ?? "unknown") === group.style
+              ? group.style
+              : undefined}
+            onselectall={() => pick({ kind: "style", value: group.style })}
+            onselectstyle={() => pick({ kind: "style", value: group.style })}
+            onselectungraded={() => {}}
+            onselect={(bin: GradeBin) => selectBin(group.style, bin)}
+            onempty={showNotice}
           />
         </LogbookChartCard>
+      {/each}
+      {#if grades.length > 0}
         <LogbookChartCard title="Maximum grade over time">
-          <LogbookProgressionChart data={tickData} {filter} onclick={(point) =>
+          <LogbookProgressionChart data={filteredData} {filter} onclick={(point) =>
             pick({ kind: "period", value: point.period, style: point.style })} />
         </LogbookChartCard>
       {/if}
@@ -204,15 +319,15 @@
       <LogbookChartCard title="Sends by weekday">
         <LogbookBarChart
           data={weekdays}
-          label="Ticks by weekday"
+          label="Logs by weekday"
           selected={filter?.kind === "weekday" ? filter.value : undefined}
           onclick={(datum) => pick({ kind: "weekday", value: datum.key })}
         />
       </LogbookChartCard>
-      <LogbookChartCard title="Tick types">
+      <LogbookChartCard title="Log types">
         <LogbookBarChart
           data={ascents}
-          label="Ticks by ascent style"
+          label="Logs by ascent style"
           selected={filter?.kind === "ascent" ? filter.value : undefined}
           color={(datum) => ascentColor(datum.key)}
           onclick={(datum) => pick({ kind: "ascent", value: datum.key })}
@@ -222,9 +337,11 @@
       <div class="lg:col-span-2">
         <LogbookChartCard title="Activity">
           <LogbookCalendar
-            data={tickData}
+            data={filteredData}
             selected={filter?.kind === "day" ? filter.value : undefined}
+            selectedRange={filter?.kind === "range" ? filter.value : undefined}
             onclick={(day) => pick({ kind: "day", value: day })}
+            onrange={(start, end) => pick({ kind: "range", value: `${start}/${end}` })}
           />
         </LogbookChartCard>
       </div>
@@ -246,8 +363,15 @@
               <div class="h-72 rounded-md bg-muted/40"></div>
             {:then { default: GeoHeatmap }}
               <GeoHeatmap
-                points={heatPoints(tickData)}
-                label="Map heatmap of climbing ticks"
+                points={heatPoints(filteredData)}
+                area={filter?.kind === "area" ? filter.value : undefined}
+                label="Map heatmap of climbing logs"
+                onselect={(bbox) => {
+                  // Shift+drag lasso (issue #406): select the logs inside the rectangle;
+                  // a shift+click clears the selection
+                  if (bbox) pick({ kind: "area", value: `${bbox.minLon},${bbox.minLat},${bbox.maxLon},${bbox.maxLat}` });
+                  else if (filter?.kind === "area") pick(filter);
+                }}
               />
             {/await}
           </LogbookChartCard>

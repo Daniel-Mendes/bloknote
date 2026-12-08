@@ -22,10 +22,11 @@ import { getParentSlug } from "#lib/helpers/slug.js";
 import { convertGrade, getScale, type ScaleId } from "@bloknote/holy-grade";
 import { getGrade, scaleIdToTag } from "@bloknote/osm-climbing";
 import { OsmUser } from "./network/osm.svelte";
-import type { Coordinates, DataJSON } from "@bloknote/climbing-data-gen";
+import type { Coordinates, DataJSON } from "@bloknote/common";
 import type { Key, OsmFeature, OsmRelation } from "osm-api";
 import { getStaticIdentifier, type BasicOsmType } from "@bloknote/common";
 import { featureToType } from "./parse/data.js";
+import type { RelationMemberRef } from "./parse/diagnostics.js";
 
 export interface Breadcrumbs {
   slugs: string[];
@@ -184,6 +185,21 @@ export class AppState {
         feature.members.filter((m) => !(m.type === member.type && m.ref === member.id)),
       ),
     );
+  }
+
+  /**
+   * Replaces a member of the relation at `parentSlug` with another one, keeping its role (issue
+   * #392): used by the diagnostics fixes that swap a route node member for the whole route way
+   * containing it.
+   */
+  replaceRelationMember(parentSlug: string, from: RelationMemberRef, to: RelationMemberRef) {
+    const node = this.tree.getReactiveNode(parentSlug);
+    const feature = node?.feature;
+    if (!feature || feature.type !== "relation") return;
+    const members = feature.members.map((m) =>
+      m.type === from.type && m.ref === from.id ? { type: to.type, ref: to.id, role: m.role } : m,
+    );
+    this.undoStack.do(new UndoableRelationMembersSet(this.osmUser, node as DataTree<OsmRelation>, parentSlug, members));
   }
 
   /**

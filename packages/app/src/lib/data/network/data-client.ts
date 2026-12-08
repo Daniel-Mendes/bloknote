@@ -1,6 +1,6 @@
 import { browser } from "$app/env";
 import { apiUrl, type ApiFile } from "./api-url";
-import type { DataJSON } from "@bloknote/climbing-data-gen";
+import type { DataJSON } from "@bloknote/common";
 import type { DataJSONRecord } from "#lib/types.js";
 import { localDb } from "../db/local-db.svelte";
 import type { MapElementFeatureCollection, TopLevelPoint } from "../db/types";
@@ -60,6 +60,11 @@ class DataClient {
   /** The locally created element with this slug (e.g. to resolve its name before it reaches the database) */
   getLocalNodeBySlug(slug: string): DataTree | undefined {
     return this.#localNodes.get(slug);
+  }
+
+  /** All locally created nodes with their slugs, to sync them into a freshly mounted map (issue #389) */
+  getLocalNodes(): [string, DataTree][] {
+    return [...this.#localNodes];
   }
 
   private async localReady(): Promise<boolean> {

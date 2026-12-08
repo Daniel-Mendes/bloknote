@@ -1,5 +1,6 @@
 // @ts-check
 import { adapter as svelte } from "@wuchale/svelte";
+import { getFuncNameNested } from "wuchale/adapter-utils";
 import { defineConfig } from "wuchale";
 
 export default defineConfig({
@@ -19,6 +20,18 @@ export default defineConfig({
           "src/routes/edit-map/**",
           "src/routes/commons-oauth/**",
         ],
+      },
+      runtime: {
+        // wuchale's getFuncNameNested ignores class methods and getters, so it treats them as top
+        // level and wraps their runtime in $derived, which makes the Svelte compiler emit a
+        // spurious state_referenced_locally warning for every translated string read in the
+        // method. Use a plain runtime there instead: each invocation fetches the current runtime,
+        // which is just as reactive (the loader reads the $state runtimes array on every call).
+        initReactive: (path, file, { module }) => {
+          if (path.some((scope) => scope.type === "method")) return false;
+          const inTopLevel = getFuncNameNested(path)[0] == null;
+          return file.endsWith(".svelte.js") || module ? inTopLevel : inTopLevel ? true : null;
+        },
       },
     }),
   },

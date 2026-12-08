@@ -128,6 +128,30 @@ function styleForDiscipline(type: StatGradeType, style: StatStyleKey): StatStyle
   return "viaferrata";
 }
 
+/** The discipline a climbing style belongs to, as used by the sector and logbook charts (issue #413) */
+export function disciplineForStyle(style: StatStyleKey): StatGradeType {
+  if (style === "boulder") return "boulder";
+  if (style === "ice" || style === "mixed" || style === "dry") return "ice";
+  if (style === "aid") return "aid";
+  if (style === "viaferrata") return "viaFerrata";
+  return "route";
+}
+
+/**
+ * The climbing style a grade scale determines by itself, when it does (issue #413): route-family
+ * scales (French, YDS, ...) do not tell sport from trad, so they return undefined.
+ */
+export function styleFromGradeScale(scale: ScaleId | "unknown" | undefined): StatStyleKey | undefined {
+  if (scale === "Mixed") return "mixed";
+  if (scale === "DryTooling") return "dry";
+  const gradeType = scale && scale !== "unknown" ? getScale(scale)?.gradeType : undefined;
+  if (gradeType === "boulder") return "boulder";
+  if (gradeType === "ice") return "ice";
+  if (gradeType === "aid") return "aid";
+  if (gradeType === "viaFerrata") return "viaferrata";
+  return undefined;
+}
+
 export function emptySectorStats(): SectorStats {
   return { total: 0, gyms: 0, ungraded: 0, disciplines: [] };
 }
@@ -296,6 +320,7 @@ const BIN_ANCHORS: Record<ScaleId, [label: string, upperGrade: string | undefine
   CleanAid: [["C0", "C0"], ["C1", "C1"], ["C2", "C2"], ["≥C3", undefined]],
   Huesler: [["K1", "K1"], ["K2", "K2"], ["K3", "K3"], ["K4", "K4"], ["K5", "K5"], ["≥K6", undefined]],
   Schall: [["F", "F"], ["PD", "PD"], ["AD", "AD"], ["D", "D"], ["TD", "TD"], ["≥ED", undefined]],
+  FrenchAlpinism: [["F", "F"], ["PD", "PD"], ["AD", "AD"], ["D", "D"], ["TD", "TD"], ["≥ED", undefined]],
   SAC: [["T1", "T1"], ["T2", "T2"], ["T3", "T3"], ["T4", "T4"], ["T5", "T5"], ["≥T6", undefined]],
   UKAdj: [],
   YDSDanger: [],

@@ -1,4 +1,4 @@
-import type { RegionCliffs } from "@bloknote/climbing-data-gen";
+import type { RegionCliffs } from "@bloknote/common";
 import { getFeature, type OsmNode } from "osm-api";
 import type { OsmUser } from "./network/osm.svelte.js";
 import { apiUrl } from "./network/api-url.js";

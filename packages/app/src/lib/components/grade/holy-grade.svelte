@@ -1,7 +1,7 @@
 <script lang="ts">
   import { mode } from "#lib/data/mode.svelte.js";
   import { gradingScales, type PreferredScaleId } from "#lib/data/grading-scales.svelte.js";
-  import { getScale, convertGrade } from "@bloknote/holy-grade";
+  import { getScale, convertGrade, type ScaleId } from "@bloknote/holy-grade";
   import type { Grade } from "#lib/types.js";
   import { getColorFromGrade } from "#lib/data/network/grade.js";
 
@@ -48,14 +48,19 @@
 
     return convertGrade(grade.v, scale, targetScale);
   });
+
+  /** Via ferrata grades are stored as bare numbers on OSM; the K prefix is display-only (issue #397) */
+  function display(value: string, scaleId: ScaleId | "unknown" | undefined): string {
+    return scaleId === "Huesler" && !/^[a-z]/i.test(value) ? `K${value}` : value;
+  }
 </script>
 
 {#if grade}
   <span class={className} style={`color: ${color || "currentColor"};`}>
     {#if convertedGrade}
-      {convertedGrade}
+      {display(convertedGrade, targetScaleId)}
     {:else}
-      {grade.v}
+      {display(grade.v, grade.scale)}
     {/if}
   </span>
 {/if}

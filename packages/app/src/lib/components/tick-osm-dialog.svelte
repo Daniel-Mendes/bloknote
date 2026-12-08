@@ -1,6 +1,5 @@
 <script lang="ts">
   import { SvelteSet } from "svelte/reactivity";
-  import { parseGrade } from "@bloknote/holy-grade";
   import { Button } from "#components/ui/button/index.js";
   import * as Dialog from "#components/ui/dialog/index.js";
   import { Input } from "#components/ui/input/index.js";
@@ -8,13 +7,14 @@
   import { getAppState } from "#lib/data/app-state.js";
   import { dataClient } from "#lib/data/network/data-client.js";
   import { localDb } from "#lib/data/db/local-db.svelte.js";
-  import { getCoordinates, scaleIdToTag } from "@bloknote/osm-climbing";
+  import { getCoordinates } from "@bloknote/osm-climbing";
+  import { tickGradeTags } from "#lib/data/parse/tick-grade.js";
   import { atproto, type LocalTickEntry } from "#lib/data/network/atproto.svelte.js";
   import { getLocalizedName } from "#lib/data/parse/localized-name.js";
   import { setFallbackCoordinates } from "#lib/data/route-location.js";
-  import type { DataJSON } from "@bloknote/climbing-data-gen";
-  import type { DataTree } from "#lib/types.js";
-  import type { Key, OsmFeature } from "osm-api";
+  import { ensureNodeInTree } from "#lib/data/tree.js";
+  import type { DataJSON } from "@bloknote/common";
+  import type { OsmFeature } from "osm-api";
 
   /**
    * "Add to OSM" flow for a logbook tick (issues #154 and #201), rendered over the ticks list, so
@@ -43,7 +43,7 @@
   }
 
   let open = $state(true);
-  let step = $state<1 | 2>(1);
+  let step = $state<0 | 1 | 2>(appState.osmUser.loggedIn ? 1 : 0);
   let loading = $state(false);
   let saving = $state(false);
   let error = $state<string>();
@@ -90,26 +90,23 @@
   const createNames = $derived(checkedIndices.map((i) => segments[i]!));
   const trimmedName = $derived(routeName.trim());
   /**
-   * Grade tag(s) imported from the tick: the specific OSM grade tag(s) when the scale is
-   * recognized (including danger ratings like "5.10a R" or "E1 5b"), the generic
-   * `climbing:grade` tag with the raw value otherwise.
+   * Grade tag(s) imported from the tick (see tickGradeTags), empty when the tick states no grade
    */
-  const tickGradeTags = $derived.by(() => {
-    const grade = tick.grade?.trim();
-    if (!grade) return [] as { key: Key; value: string }[];
-    const parsed = parseGrade(grade);
-    const tags = [parsed?.primary, parsed?.danger].flatMap((part) =>
-      part ? [{ key: scaleIdToTag(part.scale) ?? ("climbing:grade" as Key), value: part.grade }] : [],
-    );
-    return tags.length > 0 ? tags : [{ key: "climbing:grade" as Key, value: grade }];
-  });
+  const tickGradeTagsList = $derived(tickGradeTags(tick.grade));
   const mapCoordinates = $derived(
     base && base.data.type !== "geographic" ? getCoordinates(base.data as OsmFeature) : undefined,
   );
   const mapBounds = $derived(base?.data.type === "geographic" ? base.data.bbox : undefined);
 
   $effect(() => {
+    // The dialog opens on the login page when the OSM session is missing (issue #398); once the
+    // popup login completes, continue straight into the location matching
+    if (appState.osmUser.loggedIn && step === 0) step = 1;
+  });
+
+  $effect(() => {
     let cancelled = false;
+    if (!appState.osmUser.loggedIn) return;
     loading = true;
     error = undefined;
     segments = [];
@@ -158,24 +155,6 @@
     else checkedCreate.add(i);
   }
 
-  /** Integrates the whole ancestor chain of `slug` into the app tree, reading the local dataset */
-  async function ensureNodeInTree(slug: string): Promise<DataTree | undefined> {
-    const parts = slug.split("/");
-    for (let i = 0; i < parts.length; i++) {
-      const ancestorSlug = parts.slice(0, i + 1).join("/");
-      if (appState.tree.getReactiveNode(ancestorSlug)) continue;
-      const data = await dataClient.getNode(ancestorSlug);
-      if (!data) return undefined;
-      appState.tree.integrateNodeIntoTree(
-        { feature: data, children: {} },
-        ancestorSlug,
-        i === 0 ? "" : parts.slice(0, i).join("/"),
-      );
-      if (!appState.tree.getReactiveNode(ancestorSlug)) return undefined;
-    }
-    return appState.tree.getReactiveNode(slug);
-  }
-
   async function save() {
     if (!pickedCoordinates || baseIndex < 0 || parentIndex < 0 || saving) return;
     saving = true;
@@ -211,7 +190,7 @@
           trimmedName || undefined,
         );
         // The grade from the tick lands on the new route as part of the same undo step
-        for (const { key, value } of tickGradeTags) {
+        for (const { key, value } of tickGradeTagsList) {
           appState.setTag(routeSlug, key, value);
         }
         const routeFeature = routeParent.children?.[routeSlug]?.feature;
@@ -220,7 +199,7 @@
         // The subject points at the temporary id until the changeset is pushed (see remapTickSubjects)
         void atproto
           .linkTick(tick, { type: routeFeature.type, id: routeFeature.id }, trimmedName || tick.name)
-          .catch((err) => console.error("Could not link the tick to the new route", err));
+          .catch((err) => console.error("Could not link the log to the new route", err));
 
         // Stay on the ticks page: the tick row shows its route right away (resolved from memory),
         // and the pending changes are kept in the shared app state, ready to be pushed (issue #203)
@@ -257,18 +236,44 @@
         Add "{tick.name}" to OpenStreetMap
       </Dialog.Title>
       <Dialog.Description>
-        {step === 1
-          ? "The location from the logbook is matched against the map data, level by level. Click an existing level to pick it as the parent, or click missing levels to create them — the lowest down selection becomes the parent of the route."
-          : `Pick the location of the route on the map of ${baseName}, then save. The route is created as a pending change you can undo and push to OpenStreetMap.`}
+        {step === 0
+          ? `Log in with your OpenStreetMap account to create the route for "${tick.name}" as a pending change you can undo and push.`
+          : step === 1
+            ? "The location from the logbook is matched against the map data, level by level. Click an existing level to pick it as the parent, or click missing levels to create them — the lowest down selection becomes the parent of the route."
+            : `Pick the location of the route on the map of ${baseName}, then save. The route is created as a pending change you can undo and push to OpenStreetMap.`}
       </Dialog.Description>
-      <ol class="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <li class={step === 1 ? "font-medium text-foreground" : ""}>1 · Parent</li>
-        <li aria-hidden="true">›</li>
-        <li class={step === 2 ? "font-medium text-foreground" : ""}>2 · Location</li>
-      </ol>
+      {#if step > 0}
+        <ol class="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <li class={step === 1 ? "font-medium text-foreground" : ""}>1 · Parent</li>
+          <li aria-hidden="true">›</li>
+          <li class={step === 2 ? "font-medium text-foreground" : ""}>2 · Location</li>
+        </ol>
+      {/if}
     </Dialog.Header>
 
-    {#if step === 1}
+    {#if step === 0}
+      <div class="flex flex-col items-start gap-3 py-2 text-sm">
+        <p class="text-muted-foreground">
+          Adding a route to OpenStreetMap requires an OSM account: the change is pushed as a regular OSM edit, credited
+          to your account.
+        </p>
+        <Button onclick={() => appState.osmUser.login()}>
+          <span aria-hidden="true" class="icon-[lucide--log-in] size-4"></span>
+          Log in with OpenStreetMap
+        </Button>
+        {#if error}
+          <p class="text-sm text-destructive">{error}</p>
+        {/if}
+      </div>
+
+      <Dialog.Footer>
+        <Dialog.Close>
+          {#snippet child({ props })}
+            <Button {...props} type="button" variant="outline">Cancel</Button>
+          {/snippet}
+        </Dialog.Close>
+      </Dialog.Footer>
+    {:else if step === 1}
       {#if loading}
         <p class="flex items-center gap-2 text-sm text-muted-foreground">
           <span aria-hidden="true" class="icon-[lucide--loader-circle] size-4 animate-spin"></span>
@@ -347,18 +352,6 @@
       </Dialog.Footer>
     {:else}
       <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
-        {#if !appState.osmUser.loggedIn}
-          <div
-            class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs"
-          >
-            <span>Log in with OpenStreetMap to add "{tick.name}".</span>
-            <Button size="xs" variant="outline" onclick={() => appState.osmUser.login()}>
-              <span aria-hidden="true" class="icon-[lucide--log-in] size-3.5"></span>
-              Log in
-            </Button>
-          </div>
-        {/if}
-
         {#await import("#lib/components/location-map.svelte")}
           <Loader class="h-96 shrink-0" />
         {:then { default: LocationMap }}
@@ -380,16 +373,16 @@
 
         <p class="text-xs text-muted-foreground">
           {#if pickedCoordinates}
-            Location: {pickedCoordinates.lat.toFixed(5)}, {pickedCoordinates.lon.toFixed(5)} — click again to adjust.
+            Location picked — click again to move the pin, or drag it to adjust.
           {:else}
-            Click on the map to pick the location.
+            Click on the map to drop the location pin.
           {/if}
           {#if createNames.length > 0}
             {createNames.join(" › ")} will be created under {baseName}.
           {/if}
           The route will be added to {parentName}.
-          {#if tickGradeTags.length > 0}
-            The grade {tick.grade} is imported from the tick.
+          {#if tickGradeTagsList.length > 0}
+            The grade {tick.grade} is imported from the log.
           {/if}
         </p>
 

@@ -6,6 +6,7 @@
   import { resolve } from "$app/paths";
   import { localDb } from "#lib/data/db/local-db.svelte.js";
   import { apiUrl } from "#lib/data/network/api-url.js";
+  import ColibriIcon from "#components/colibri-icon.svelte";
 
   const REPOSITORY = "https://github.com/ecstrema/bloknote";
 
@@ -172,19 +173,32 @@
     </p>
 
     <Dialog.Footer class="flex-row items-center justify-between sm:justify-between">
-      <div class="flex gap-4 text-sm">
-        <a class="text-primary hover:underline" href={REPOSITORY} target="_blank" rel="noopener noreferrer">
+      <div class="flex flex-wrap gap-4 text-sm">
+        <a
+          class="flex items-center gap-1.5 text-primary hover:underline"
+          href={REPOSITORY}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <span class="icon-[lucide--github] size-4 shrink-0" aria-hidden="true"></span>
           Star on GitHub
         </a>
-        <a class="text-primary hover:underline" href={`${REPOSITORY}/issues`} target="_blank" rel="noopener noreferrer">
+        <a
+          class="flex items-center gap-1.5 text-primary hover:underline"
+          href={`${REPOSITORY}/issues`}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <span class="icon-[lucide--bug] size-4 shrink-0" aria-hidden="true"></span>
           Report an issue
         </a>
         <a
-          class="text-primary hover:underline"
+          class="flex items-center gap-1.5 text-primary hover:underline"
           href="https://colibri.social/invite/did:plc:gieqphtc3brfdecvpzur7leb/zNKqSs7D9C"
           target="_blank"
           rel="noopener noreferrer"
         >
+          <ColibriIcon />
           Join the chat
         </a>
       </div>

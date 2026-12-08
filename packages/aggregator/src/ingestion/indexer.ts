@@ -8,8 +8,11 @@ import * as bookmarksRepository from "../repositories/osm/bookmarks";
 import * as ticksRepository from "../repositories/osm/ticks";
 
 export async function startIndexer() {
+  const jetstreamUrl = process.env.JETSTREAM_URL;
+  if (!jetstreamUrl) throw new Error("JETSTREAM_URL is not set");
+
   const js = new Jetstream({
-    service: process.env.JETSTREAM_URL,
+    service: jetstreamUrl,
     apiKey: process.env.JETSTREAM_API_KEY,
   });
 

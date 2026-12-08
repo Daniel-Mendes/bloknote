@@ -1,13 +1,6 @@
 import { allScales, getScale, ukAdj, ukTech, yds, ydsDanger } from "./scales";
 import type { DangerScaleId, GradeType, ParsedGrade, Scale, ScaleId } from "./scales/types";
 
-/** Whether `grade` (after normalization) is a valid grade for the given scale. */
-export function isValidGrade(scale: Scale | ScaleId, grade: string): boolean {
-  return typeof scale === "string"
-    ? getScale(scale)?.normalize(grade) !== undefined
-    : scale.normalize(grade) !== undefined;
-}
-
 /**
  * Finds the grade in `scale` whose rank is closest to `reference`, via the reverse table —
  * used to translate a cursor/pointer position on the comparison chart's shared axis (which
@@ -97,7 +90,9 @@ export const DIFFICULTY_RANGE: Record<GradeType, DifficultyRange> = {
   ice: { beginner: 5, intermediate: 11, advanced: 20, pro: 29, max: 42 },
   aid: { beginner: 0, intermediate: 2, advanced: 6, pro: 9, max: 13 },
   danger: { beginner: 3, intermediate: 12, advanced: 21, pro: 30, max: 37 },
-  viaFerrata: { beginner: 1, intermediate: 2, advanced: 4, pro: 5, max: 6 },
+  viaFerrata: { beginner: 10, intermediate: 20, advanced: 30, pro: 40, max: 60 },
+  // Anchored on the French alpinism scale's grades: F, PD/AD, D, TD/ED — plus headroom above ABO
+  alpinism: { beginner: 10, intermediate: 26, advanced: 40, pro: 56, max: 75 },
 };
 
 function checkDangerToken(token: string): { grade: string; scale: DangerScaleId } | undefined {
@@ -305,5 +300,3 @@ export function parseGrade(gradeString: string, scaleHint?: ScaleId): ParsedGrad
 
   return undefined;
 }
-
-export const parseGradeWithDanger = parseGrade;

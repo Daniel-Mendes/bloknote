@@ -3,44 +3,125 @@
   import { scaleBand } from "d3-scale";
   import type { LogbookTickDatum } from "./logbook-stats.js";
   import { calendarDays } from "./logbook-stats.js";
+  import { Button } from "#components/ui/button/index.js";
 
-  let { data, selected, onclick }: { data: LogbookTickDatum[]; selected?: string; onclick: (day: string) => void } =
-    $props();
-  const days = $derived(calendarDays(data));
+  let {
+    data,
+    selected,
+    selectedRange,
+    onclick,
+    onrange,
+  }: {
+    data: LogbookTickDatum[];
+    selected?: string;
+    /** "YYYY-MM-DD/YYYY-MM-DD" range to highlight (issue #406) */
+    selectedRange?: string;
+    onclick: (day: string) => void;
+    /** Committed when the drag spans more than one day (issue #406) */
+    onrange: (start: string, end: string) => void;
+  } = $props();
+
+  /** How many whole years back the shown window ends (issue #406) */
+  let yearOffset = $state(0);
+  const days = $derived(calendarDays(data, new Date(), yearOffset));
   const max = $derived(Math.max(1, ...days.map((day) => day.count)));
   const weeks = $derived([...new Set(days.map((day) => day.week))]);
+  let width = $state(0);
+
+  const [rangeStart, rangeEnd] = $derived((selectedRange ?? "").split("/") as string[]);
+
+  function covers(key: string): boolean {
+    if (!rangeStart || !rangeEnd) return false;
+    return key >= rangeStart && key <= rangeEnd;
+  }
+
+  // Drag range selection (issue #406): pointerdown starts the range, moving over other days
+  // extends it, releasing commits it. A drag that stays on one day is a plain day click.
+  let dragAnchor = $state<string>();
+  let dragEdge = $state<string>();
+
+  function pointerDown(day: (typeof days)[number], event: PointerEvent) {
+    if (event.button !== 0) return;
+    dragAnchor = day.key;
+    dragEdge = day.key;
+  }
+
+  function pointerEnter(day: (typeof days)[number]) {
+    if (!dragAnchor) return;
+    dragEdge = day.key;
+  }
+
+  const dragStart = $derived(
+    dragAnchor && dragEdge ? (dragAnchor < dragEdge ? dragAnchor : dragEdge) : undefined,
+  );
+  const dragEnd = $derived(
+    dragAnchor && dragEdge ? (dragAnchor < dragEdge ? dragEdge : dragAnchor) : undefined,
+  );
+
+  function commitDrag() {
+    if (!dragAnchor || !dragEdge) return;
+    const [start, end] = dragAnchor < dragEdge ? [dragAnchor, dragEdge] : [dragEdge, dragAnchor];
+    if (start === end) {
+      const day = days.find((d) => d.key === start);
+      if (day && day.count > 0) onclick(day.key);
+    } else {
+      onrange(start, end);
+    }
+    dragAnchor = undefined;
+    dragEdge = undefined;
+  }
 
   function opacity(count: number): number {
     return count ? 0.3 + (count / max) * 0.7 : 0.08;
   }
 </script>
 
-<div class="overflow-x-auto pb-1">
-  <Chart
-    data={days}
-    x="week"
-    y="weekday"
-    xDomain={weeks}
-    yDomain={[0, 1, 2, 3, 4, 5, 6]}
-    xScale={scaleBand().paddingInner(0.18)}
-    yScale={scaleBand().paddingInner(0.18)}
-    width={weeks.length * 13 + 30}
-    height={118}
-    padding={{ top: 8, right: 6, bottom: 8, left: 0 }}
-  >
+<div class="flex items-center justify-between gap-2">
+  <p class="text-[11px] text-muted-foreground">Darker squares mean more logs. Drag to select a date range.</p>
+  <div class="flex items-center gap-1">
+    <span class="text-[11px] tabular-nums text-muted-foreground">
+      {days[0]!.key.slice(0, 4)} – {days.at(-1)!.key.slice(0, 4)}
+    </span>
+    <Button size="xs" variant="ghost" aria-label="One year back" onclick={() => yearOffset++}>
+      <span class="icon-[lucide--chevron-left] size-3.5"></span>
+    </Button>
+    <Button size="xs" variant="ghost" aria-label="One year forward" disabled={yearOffset === 0} onclick={() => yearOffset--}>
+      <span class="icon-[lucide--chevron-right] size-3.5"></span>
+    </Button>
+  </div>
+</div>
+<div class="w-full pb-1" bind:clientWidth={width}>
+  {#if width > 0}
+    <Chart
+      data={days}
+      x="week"
+      y="weekday"
+      xDomain={weeks}
+      yDomain={[0, 1, 2, 3, 4, 5, 6]}
+      xScale={scaleBand().paddingInner(0.18)}
+      yScale={scaleBand().paddingInner(0.18)}
+      {width}
+      height={118}
+      padding={{ top: 8, right: 6, bottom: 8, left: 0 }}
+    >
     {#snippet children({ context })}
       <Layer role="img" aria-label="Climbing activity over the last year">
         {#each days as day (day.key)}
+          {@const active = selected === day.key}
+          {@const dragged =
+            dragStart !== undefined && dragEnd !== undefined && day.key >= dragStart && day.key <= dragEnd}
+          {@const inSelection = dragged || covers(day.key)}
           <g
             role="button"
             tabindex={day.count > 0 ? 0 : -1}
-            aria-label="Filter {day.key}: {day.count} ticks"
-            aria-pressed={selected === day.key}
-            onclick={() => day.count > 0 && onclick(day.key)}
+            aria-label="Filter {day.key}: {day.count} logs"
+            aria-pressed={active || inSelection}
+            onpointerdown={(event) => pointerDown(day, event)}
+            onpointerenter={() => pointerEnter(day)}
             onkeydown={(event) => {
               if (day.count > 0 && (event.key === "Enter" || event.key === " ")) onclick(day.key);
             }}
-            class={day.count > 0 ? "cursor-pointer outline-none" : ""}
+            class={day.count > 0 ? "cursor-pointer outline-none" : "outline-none"}
           >
             <title>{day.key}: {day.count}</title>
             <Rect
@@ -50,14 +131,15 @@
               height={context.yScale.bandwidth?.()}
               rx={2}
               fill="var(--primary)"
-              opacity={selected === day.key ? 1 : opacity(day.count)}
-              stroke={selected === day.key ? "var(--foreground)" : undefined}
+              opacity={active || inSelection ? 1 : opacity(day.count)}
+              stroke={active || inSelection ? "var(--foreground)" : undefined}
               stroke-width={1}
             />
           </g>
         {/each}
       </Layer>
     {/snippet}
-  </Chart>
+    </Chart>
+  {/if}
 </div>
-<p class="text-[11px] text-muted-foreground">Scroll to browse the last year. Darker squares mean more ticks.</p>
+<svelte:window onpointerup={commitDrag} onpointercancel={() => (dragAnchor = undefined)} />

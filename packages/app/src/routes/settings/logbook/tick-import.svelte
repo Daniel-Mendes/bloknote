@@ -236,7 +236,7 @@
   }
 </script>
 
-<Collapsible.Root class="flex flex-col gap-3 rounded-md border p-3.5" aria-label="Import ticks from other platforms">
+<Collapsible.Root class="flex flex-col gap-3 rounded-md border p-3.5" aria-label="Import logs from other platforms">
   <Collapsible.Trigger
     class="flex w-fit items-center gap-1.5 rounded text-sm font-semibold hover:text-foreground"
     aria-expanded={open}
@@ -246,7 +246,7 @@
       class="icon-[lucide--chevron-right] size-4 shrink-0 transition-transform"
       class:rotate-90={open}
     ></span>
-    Import ticks
+    Import logs
   </Collapsible.Trigger>
 
   <Collapsible.Content class="flex flex-col gap-3">
@@ -279,14 +279,14 @@
       <a class="underline underline-offset-2" href="https://openclimbing.org" target="_blank" rel="noreferrer"
         >OpenClimbing</a
       >, then import it here. Routes are searched inside the crag given by the export; routes that are not on
-      OpenStreetMap yet are imported anyway and can be added to OSM later from your ticks list.
+      OpenStreetMap yet are imported anyway and can be added to OSM later from your logs list.
     </p>
 
     {#if !atproto.configured}
       <p class="text-xs text-muted-foreground">
         Connect your Atmosphere account in the
         <a href={resolve("/settings/account")} class="text-primary underline underline-offset-2">Account</a>
-        tab to import ticks.
+        tab to import logs.
       </p>
     {/if}
 
@@ -296,7 +296,7 @@
 
     {#if result}
       <p class="text-xs text-emerald-600 dark:text-emerald-400">
-        Imported {result.imported} tick{result.imported === 1 ? "" : "s"} ({result.alreadyLogged}
+        Imported {result.imported} log{result.imported === 1 ? "" : "s"} ({result.alreadyLogged}
         already logged,
         {result.unmatched} without an OSM route).
       </p>
@@ -321,18 +321,18 @@
     {:else if phase === "importing"}
       <p class="flex items-center gap-2 text-xs text-muted-foreground">
         <span aria-hidden="true" class="icon-[lucide--loader-circle] size-4 animate-spin"></span>
-        Importing {progress}/{counts.matched + counts.unmatched} ticks...
+        Importing {progress}/{counts.matched + counts.unmatched} logs...
       </p>
     {:else if phase === "review" && rows.length > 0}
       <div class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <span>
-          {rows.length} tick{rows.length === 1 ? "" : "s"} from {formatters[format]}
+          {rows.length} log{rows.length === 1 ? "" : "s"} from {formatters[format]}
           {#if truncated}(truncated to {MAX_ROWS}){/if}: {counts.matched} matched,
           {counts.alreadyLogged} already logged.
         </span>
         <Button size="xs" onclick={importTicks} disabled={rows.length === counts.alreadyLogged}>
           <span class="icon-[lucide--download] shrink-0 size-4"></span>
-          Import {rows.length - counts.alreadyLogged} tick{rows.length - counts.alreadyLogged === 1 ? "" : "s"}
+          Import {rows.length - counts.alreadyLogged} log{rows.length - counts.alreadyLogged === 1 ? "" : "s"}
         </Button>
       </div>
 
@@ -413,7 +413,7 @@
           <li class="flex flex-wrap items-center gap-2 pt-1 text-sm">
             <span aria-hidden="true" class="icon-[lucide--map-pin-x] size-4 shrink-0 text-muted-foreground"></span>
             and {counts.unmatched} route{counts.unmatched === 1 ? "" : "s"} not found on OSM. You can add them still, and
-            link them with OSM later from your ticks list.
+            link them with OSM later from your logs list.
           </li>
         {/if}
       </ul>

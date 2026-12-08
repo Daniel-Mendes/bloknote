@@ -20,8 +20,8 @@ Bloknote is a Bun workspace monorepo powering a static climbing directory organi
          v                                               v
 +-------------------------------+             +---------------------------+
 | packages/                     |             | packages/                 |
-| reverse-geocoding-data        |             | climbing-data-gen         |
-| Worldwide boundary GeoJSON    |             | Downloads climbing data,  |
+| reverse-geocoding-data        |             | crates/data-gen (Rust)    |
+| Worldwide boundary GeoJSON    |             | Applies OSM diffs,        |
 | and hierarchy index           |             | geo-locates into regions, |
 +---------------+---------------+             | outputs static JSON API   |
                 |                             +-------------+-------------+
@@ -50,7 +50,7 @@ Bloknote is a Bun workspace monorepo powering a static climbing directory organi
 
 - **`packages/app`**: SvelteKit static PWA. Built with Svelte 5 runes, Tailwind CSS v4, MapLibre GL, SQLite WASM client cache, OSM API integration, boundary editor.
 - **`packages/reverse-geocoding-data`**: Leaf GeoJSON region boundaries (`data/world/...`), simplification tools, validation, and Overpass importer.
-- **`packages/climbing-data-gen`**: Downloads global OSM climbing data (`sport=climbing`), geolocates points against boundaries, generates static API and SHA-256 node hashes.
+- **`crates/data-gen`**: Rust pipeline that downloads global OSM climbing data (`sport=climbing`), keeps the raw caches current with the OSM replication diffs, geolocates points against boundaries, and generates the static API. Its caches and output live in `packages/climbing-data`.
 - **`packages/holy-grade`**: Universal climbing grade conversion library (Route, Boulder, Ice, Aid, Danger scales) using numeric reference rankings.
 - **`packages/common`**: Shared TypeScript types, OSM identifier parsers (`getStaticIdentifier`), and index sharding helpers (`OSM_INDEX_BUCKETS`).
 
@@ -91,7 +91,7 @@ Detailed architecture and development guidelines for individual packages are loc
 
 - [`packages/app/agents.md`](packages/app/agents.md) — SvelteKit site, client state (`AppState`, `LocalDb`, `Settings`), UI components, routes, i18n, and styling.
 - [`packages/reverse-geocoding-data/agents.md`](packages/reverse-geocoding-data/agents.md) — Boundary GeoJSON structure, 50 KB file size limits, hierarchy indexing, and Overpass boundary imports.
-- [`packages/climbing-data-gen/agents.md`](packages/climbing-data-gen/agents.md) — Static API generation, point-in-polygon matching, and node hash change tracking.
+- [`packages/climbing-data/agents.md`](packages/climbing-data/agents.md) — The static API data directory and the Rust pipeline (crates/data-gen) guidelines.
 - [`packages/holy-grade/agents.md`](packages/holy-grade/agents.md) — Grade scale definitions, reference rankings, bidirectional conversions, and danger rating parsing.
 - [`packages/common/agents.md`](packages/common/agents.md) — Shared types, static identifiers, and OSM index sharding.
 
@@ -113,7 +113,7 @@ cd packages/holy-grade && bun test
 
 # Build data artifacts then the static site
 bun run build:reverse-geocoding-data
-bun run build:climbing-data-gen
+bun run build:climbing-data
 bun run build
 ```
 
@@ -121,7 +121,7 @@ bun run build
 
 ## 5. Critical Pitfalls to Avoid
 
-1. **Massive Directories**: `packages/reverse-geocoding-data/data/`, `packages/app/build/`, and `packages/climbing-data-gen/build/` contain hundreds of megabytes or gigabytes of JSON and GeoJSON files.
+1. **Massive Directories**: `packages/reverse-geocoding-data/data/`, `packages/app/build/`, and `packages/climbing-data/build/` contain hundreds of megabytes or gigabytes of JSON and GeoJSON files.
    - **Never run unpruned `find` or `grep` commands across the workspace root**. Always prune or exclude `data`, `build`, `node_modules`, `.svelte-kit`, and `.git`.
 2. **50 KB Boundary Limit**: Region boundaries in `packages/reverse-geocoding-data/data` cannot exceed 50 KB. Any modification or creation must be simplified to respect this constraint.
 3. **Svelte Runes Mutability**: When mutating arrays or objects in `$state`, ensure reactivity triggers correctly. Use `$state.raw` when storing non-reactive instances (like MapLibre maps or large caches).

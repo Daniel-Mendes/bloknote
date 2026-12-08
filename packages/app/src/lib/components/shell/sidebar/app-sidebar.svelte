@@ -16,6 +16,7 @@
   import { searchState } from "./search-state.svelte.js";
   import { getAppState } from "#lib/data/app-state.js";
   import { localDb, type FilterSearch } from "#lib/data/db/local-db.svelte.js";
+  import { loginPrompt } from "#lib/data/login-prompt.svelte.js";
   import { settings } from "#lib/data/settings.svelte.js";
   import type { SearchFilters } from "#lib/data/db/types.js";
   import { getParentSlugs } from "#lib/helpers/slug.js";
@@ -23,10 +24,10 @@
   import * as ContextMenu from "#components/ui/context-menu/index.js";
   import * as DropdownMenu from "#components/ui/dropdown-menu/index.js";
   import { atproto } from "#lib/data/network/atproto.svelte.js";
-  import { scaleIdToTag } from "@bloknote/osm-climbing";
   import { ROUTE_STYLE_LABELS } from "@bloknote/osm-climbing";
-  import { allScales } from "@bloknote/holy-grade";
+  import { CONVERTIBLE_SCALES } from "#lib/data/grading-scale-ids.js";
   import SidebarBulkDialogs, { type BulkDialogKind } from "./sidebar-bulk-dialogs.svelte";
+  import SidebarStatus from "./sidebar-status.svelte";
   import { SidebarSelection, setSidebarSelection } from "./selection.svelte";
   import { sidebarChartPreview } from "./chart-preview.svelte.js";
 
@@ -53,12 +54,9 @@
     collapseVersion++;
   });
 
-  /** Whether the search dialog with all the options is open (issue #166) */
-  let searchDialogOpen = $state(false);
-
   /** Called by the search dialog: close it and show the results in the sidebar (also on mobile) */
   function showResults() {
-    searchDialogOpen = false;
+    searchState.optionsOpen = false;
     if (sidebar.isMobile) sidebar.setOpenMobile(true);
     else sidebar.setOpen(true);
   }
@@ -103,6 +101,9 @@
     let search: FilterSearch | undefined;
 
     function flush(status: "searching" | "paused" | "done") {
+      // A stale run (restarted search or a loadMore click racing the debounce) must never write
+      // its matches back: the result would revert to the previous search's values (issue #391)
+      if (stale) return;
       clearTimeout(flushTimer);
       flushTimer = undefined;
       for (const slug of pending) {
@@ -122,10 +123,10 @@
       flush("searching");
       try {
         const exhausted = await search!.next();
-        if (!stale) flush(exhausted ? "done" : "paused");
+        flush(exhausted ? "done" : "paused");
       } catch (err) {
         console.error("Search failed:", err);
-        if (!stale) flush("done");
+        flush("done");
       }
     }
 
@@ -143,6 +144,9 @@
       clearTimeout(timer);
       clearTimeout(flushTimer);
       search?.cancel();
+      // The new search run only replaces loadMore after its debounce: drop the stale one so a
+      // "load more" click in between cannot run the previous search (issue #391)
+      searchState.loadMore = undefined;
     };
   });
 
@@ -191,12 +195,13 @@
   setSidebarSelection(selection);
 
   let bulkDialog = $state<BulkDialogKind>(null);
-  const convertibleScales = allScales.filter((s) => !!scaleIdToTag(s.id));
   const styleOptions = Object.entries(ROUTE_STYLE_LABELS).filter(([k]) => k !== "other" && k !== "viaferrata");
 
   const INDENT_STEP_PX = 15;
   let contentRef = $state<HTMLElement | null>(null);
   let unindentPx = $state(0);
+  /** Path of the shallowest visible tree row, shown above the list while it is unindented (issue #436) */
+  let pathLabel = $state<string>();
   let unindentRaf: number | undefined;
 
   function computeUnindent() {
@@ -206,15 +211,29 @@
     if (containerRect.height <= 0) return;
 
     let minDepth = Infinity;
+    let minSlug: string | undefined;
     for (const el of contentRef.querySelectorAll<HTMLElement>("[data-tree-depth]")) {
       const rect = el.getBoundingClientRect();
       if (rect.height <= 0) continue;
       if (rect.bottom > containerRect.top && rect.top < containerRect.bottom) {
         const depth = Number(el.dataset.treeDepth);
-        if (Number.isFinite(depth) && depth < minDepth) minDepth = depth;
+        if (Number.isFinite(depth) && depth < minDepth) {
+          minDepth = depth;
+          // data-tree-slug covers every row, including the geographic ones which have no
+          // data-sidebar-slug because they cannot be bulk-selected
+          minSlug = el.dataset.treeSlug;
+        }
       }
     }
     unindentPx = Number.isFinite(minDepth) && minDepth > 0 ? minDepth * INDENT_STEP_PX : 0;
+    // While the tree is unindented, the static label above the list shows where in the tree we
+    // are: world › continent › sub › sub of the topmost visible row (issue #436)
+    pathLabel = unindentPx > 0 && minSlug
+      ? getParentSlugs(minSlug)
+          .concat(minSlug)
+          .map((slug) => getLocalizedName(appState.tree.getReactiveNode(slug)?.feature) ?? "…")
+          .join(" › ")
+      : undefined;
   }
 
   function scheduleUnindent() {
@@ -353,7 +372,7 @@
         size="icon"
         aria-label="Search options"
         title="Search options"
-        onclick={() => (searchDialogOpen = true)}
+        onclick={() => (searchState.optionsOpen = true)}
       >
         <span class="icon-[lucide--list-filter] shrink-0 size-4"></span>
       </Button>
@@ -371,6 +390,15 @@
       {/if}
     </div>
   </Sidebar.Header>
+  {#if unindentPx > 0 && pathLabel}
+    <!-- Static path of the topmost visible tree row: it never scrolls away (issue #436) -->
+    <div
+      class="flex flex-wrap items-center gap-x-1 border-b px-3 py-1.5 text-xs leading-4 text-muted-foreground"
+      title={pathLabel}
+    >
+      {pathLabel}
+    </div>
+  {/if}
   <Sidebar.Content bind:ref={contentRef} onscroll={scheduleUnindent} class="overflow-x-hidden">
     {#if searchState.active}
       <div class="flex flex-col gap-2 border-b px-3 py-2">
@@ -465,7 +493,7 @@
                 <ContextMenu.Sub>
                   <ContextMenu.SubTrigger>Change grading system</ContextMenu.SubTrigger>
                   <ContextMenu.SubContent>
-                    {#each convertibleScales as scale (scale.id)}
+                    {#each CONVERTIBLE_SCALES as scale (scale.id)}
                       <ContextMenu.Item onclick={() => appState.bulkChangeGradingScale(selection.slugs, scale.id)}>
                         {scale.name} ({scale.id})
                       </ContextMenu.Item>
@@ -489,10 +517,11 @@
                 </ContextMenu.Item>
               {/if}
               {#if atproto.configured}
-                <ContextMenu.Item onclick={() => (bulkDialog = "add-ticks")}>Add ticks...</ContextMenu.Item>
+                <ContextMenu.Item onclick={() => (bulkDialog = "add-ticks")}>Add logs...</ContextMenu.Item>
+                <ContextMenu.Item onclick={() => (bulkDialog = "bookmark")}>Bookmark...</ContextMenu.Item>
               {/if}
               {#if !appState.osmUser.loggedIn && !atproto.configured}
-                <ContextMenu.Item disabled>Log in to edit selected items</ContextMenu.Item>
+                <ContextMenu.Item onclick={() => loginPrompt.open("osm")}>Log in to edit selected items</ContextMenu.Item>
               {/if}
               <ContextMenu.Separator />
               <ContextMenu.Item onclick={() => selection.clear()}>Clear selection</ContextMenu.Item>
@@ -540,7 +569,8 @@
               <DropdownMenu.Item onclick={() => (bulkDialog = "change-type")}>Change climbing type...</DropdownMenu.Item
               >
               {#if atproto.configured}
-                <DropdownMenu.Item onclick={() => (bulkDialog = "add-ticks")}>Add ticks...</DropdownMenu.Item>
+                <DropdownMenu.Item onclick={() => (bulkDialog = "add-ticks")}>Add logs...</DropdownMenu.Item>
+                <DropdownMenu.Item onclick={() => (bulkDialog = "bookmark")}>Bookmark...</DropdownMenu.Item>
               {/if}
               <DropdownMenu.Separator />
               <DropdownMenu.Item variant="destructive" onclick={() => (bulkDialog = "delete")}>
@@ -550,12 +580,16 @@
           </DropdownMenu.Root>
         </div>
       {:else if atproto.configured}
-        <Button size="sm" class="w-full" onclick={() => (bulkDialog = "add-ticks")}>Add ticks...</Button>
+        <Button size="sm" class="w-full" onclick={() => (bulkDialog = "add-ticks")}>Add logs...</Button>
       {:else}
-        <p class="text-xs text-muted-foreground">Log in to OpenStreetMap for bulk actions.</p>
+        <Button size="sm" class="w-full" onclick={() => loginPrompt.open("osm")}>
+          <span class="icon-[lucide--log-in] size-4 shrink-0"></span>
+          Log in with OpenStreetMap
+        </Button>
       {/if}
     </Sidebar.Footer>
   {/if}
+  <SidebarStatus />
   <Sidebar.Rail class="translate-x-0" />
 </Sidebar.Root>
 
@@ -578,4 +612,4 @@
 {/if}
 
 <SidebarBulkDialogs bind:dialog={bulkDialog} {selection} />
-<SearchDialog bind:open={searchDialogOpen} onShowResults={showResults} />
+<SearchDialog bind:open={searchState.optionsOpen} onShowResults={showResults} />

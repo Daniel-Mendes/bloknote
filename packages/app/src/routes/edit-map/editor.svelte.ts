@@ -1,5 +1,5 @@
 import type { Position } from "geojson";
-import type { ClimbingPoint, ClimbingPointKind } from "@bloknote/climbing-data-gen";
+import type { ClimbingPoint, ClimbingPointKind } from "./world-points";
 import { BOUNDARY_EXTENSION } from "@bloknote/reverse-geocoding-data/shared";
 
 import {
@@ -328,7 +328,7 @@ export class EditorStore {
   }
 
   // ---------------------------------------------------------------------------------------------
-  // Geolocation of the climbing places, mirroring ReverseGeolocator of @bloknote/climbing-data-gen
+  // Geolocation of the climbing places, mirroring the ReverseGeolocator of crates/data-gen (geo.rs)
   // ---------------------------------------------------------------------------------------------
 
   setPoints(points: ClimbingPoint[]) {

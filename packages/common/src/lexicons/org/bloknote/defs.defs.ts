@@ -11,42 +11,31 @@ type $nsid = typeof $nsid;
 export { $nsid };
 
 /** A route grading scale */
-type RouteScale =
-  | "French"
-  | "YDS"
-  | "UIAA"
-  | "Saxon"
-  | "UKTech"
-  | "Scandinavian"
-  | "Ewbank"
-  | "Polish"
-  | l.UnknownString;
+type RouteScale = "french" | "yds_class" | "uiaa" | "saxon" | "british_adjectival" | "norwegian" | "ewbank" | "polish" | l.UnknownString;
 
 export type { RouteScale };
 
 /** A route grading scale */
-const routeScale = /*#__PURE__*/ l.string<{
-  knownValues: ["French", "YDS", "UIAA", "Saxon", "UKTech", "Scandinavian", "Ewbank", "Polish"];
-}>();
+const routeScale = /*#__PURE__*/ l.string<{"knownValues":["french","yds_class","uiaa","saxon","british_adjectival","norwegian","ewbank","polish"]}>();
 
 export { routeScale };
 
 /** A boulder grading scale */
-type BoulderScale = "FB" | "Hueco" | l.UnknownString;
+type BoulderScale = "font" | "hueco" | l.UnknownString;
 
 export type { BoulderScale };
 
 /** A boulder grading scale */
-const boulderScale = /*#__PURE__*/ l.string<{ knownValues: ["FB", "Hueco"] }>();
+const boulderScale = /*#__PURE__*/ l.string<{"knownValues":["font","hueco"]}>();
 
 export { boulderScale };
 
 /** A via ferrata grading scale */
-type ViaFerrataScale = "Huesler" | "Schall" | l.UnknownString;
+type ViaFerrataScale = "huesler" | "schall" | "french" | "italian" | l.UnknownString;
 
 export type { ViaFerrataScale };
 
 /** A via ferrata grading scale */
-const viaFerrataScale = /*#__PURE__*/ l.string<{ knownValues: ["Huesler", "Schall"] }>();
+const viaFerrataScale = /*#__PURE__*/ l.string<{"knownValues":["huesler","schall","french","italian"]}>();
 
 export { viaFerrataScale };

@@ -78,18 +78,18 @@ export function upsert(entry: StoredTick & { author: string }): void {
     uri,
     cid,
     author,
-    value.subject?.type,
-    value.subject?.id,
-    value.outcome,
-    value.sendStyle,
-    value.attemptStyle,
-    value.hangs,
-    JSON.stringify(value.ascentInfo),
-    value.comment,
-    value.name,
-    value.grade,
-    JSON.stringify(value.locationHint),
-    value.climbedAt,
+    value.subject?.type ?? null,
+    value.subject?.id ?? null,
+    value.outcome ?? null,
+    value.sendStyle ?? null,
+    value.attemptStyle ?? null,
+    value.hangs ?? null,
+    value.ascentInfo ? JSON.stringify(value.ascentInfo) : null,
+    value.comment ?? null,
+    value.name ?? null,
+    value.grade ?? null,
+    value.locationHint ? JSON.stringify(value.locationHint) : null,
+    value.climbedAt ?? null,
     getAtUriRecordCreatedAt(uri) ?? null,
   );
 }
@@ -99,7 +99,9 @@ export function remove(uri: AtUriString) {
 }
 
 export function list(osm_type: BasicOsmType, osm_id: number) {
-  const rows = listStatement.all(osm_type, osm_id);
+  const rows = listStatement.all(osm_type, osm_id) as Array<
+    Record<string, unknown> & { ascentInfo: string | null; locationHint: string | null }
+  >;
 
   const ticks = rows.map(({ ascentInfo, locationHint, ...tick }) => ({
     ...Object.fromEntries(

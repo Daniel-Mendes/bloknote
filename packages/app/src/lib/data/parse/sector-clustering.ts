@@ -1,8 +1,9 @@
-import type { Coordinates } from "@bloknote/climbing-data-gen";
+import type { Coordinates } from "@bloknote/common";
+import { haversineMeters } from "@bloknote/common";
 import type { DataTree } from "#lib/types.js";
 import { featureToType, getName } from "./data.js";
 import { getCoordinates } from "@bloknote/osm-climbing";
-import { formatDistance, haversineMeters } from "./pulse.js";
+import { formatDistance } from "./pulse.js";
 
 /**
  * Route clustering for automatic sector suggestions (issue #157): routes of an area that are not

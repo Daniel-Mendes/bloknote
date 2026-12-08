@@ -1,12 +1,13 @@
 import { resolve as resolvePath } from "$app/paths";
-import type { GeographicFolderElement } from "@bloknote/climbing-data-gen";
+import type { GeographicFolderElement } from "@bloknote/common";
+import { haversineMeters } from "@bloknote/common";
 import type { IndexNode } from "@bloknote/reverse-geocoding-data";
 import type { AppState } from "./app-state.js";
 import { featureToType } from "./parse/data.js";
 import { getLocalizedName } from "./parse/localized-name.js";
 import { getTreeCenter } from "./route-location.js";
 import type { DataTree } from "#lib/types.js";
-import type { Coordinates } from "@bloknote/climbing-data-gen";
+import type { Coordinates } from "@bloknote/common";
 
 export interface ParentOption {
   slug: string;
@@ -88,16 +89,6 @@ export function pickBestRegionSlug(
 
 const NEARBY_PARENT_RADIUS_METERS = 500;
 
-function distanceMeters(a: Coordinates, b: Coordinates): number {
-  const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
-  const latDelta = toRadians(b.lat - a.lat);
-  const lonDelta = toRadians(b.lon - a.lon);
-  const value =
-    Math.sin(latDelta / 2) ** 2 +
-    Math.cos(toRadians(a.lat)) * Math.cos(toRadians(b.lat)) * Math.sin(lonDelta / 2) ** 2;
-  return 6_371_000 * 2 * Math.atan2(Math.sqrt(value), Math.sqrt(1 - value));
-}
-
 function commonSlug(slugs: string[]): string | undefined {
   if (slugs.length === 0) return undefined;
   const common = slugs[0]!.split("/");
@@ -116,7 +107,7 @@ export function pickBestParentSlug(
 ): string {
   const nearby = options
     .filter((option) => option.depth > 0 && option.coordinates)
-    .filter((option) => distanceMeters(coordinates, option.coordinates!) <= NEARBY_PARENT_RADIUS_METERS)
+    .filter((option) => haversineMeters(coordinates, option.coordinates!) <= NEARBY_PARENT_RADIUS_METERS)
     .map((option) => option.slug);
   const ancestor = commonSlug(nearby);
   return ancestor && options.some((option) => option.slug === ancestor) ? ancestor : nearby[0] ?? regionSlug;

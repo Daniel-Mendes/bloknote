@@ -58,10 +58,10 @@ export function splitBySlug(boundary: Boundary): Map<string, Boundary> {
   return children;
 }
 
-/** Query to get all the administrative subdivisions of an area. */
+/** Query to get all the administrative subdivisions of an area. Timeout within the overpass.ch free plan (issue #285). */
 export function adminSubdivisionQuery(isoCode: string, adminLevel: number) {
   const key = isoCode.includes("-") ? "ISO3166-2" : "ISO3166-1";
-  return `[out:json][timeout:90];
+  return `[out:json][timeout:60];
 area["${key}"="${isoCode}"]->.parent;
 relation["boundary"="administrative"]["admin_level"="${adminLevel}"](area.parent);
 out geom;
@@ -71,7 +71,7 @@ out geom;
 /** Query to get the boundary of a single area. */
 export function singleAreaQuery(isoCode: string) {
   const key = isoCode.includes("-") ? "ISO3166-2" : "ISO3166-1";
-  return `[out:json][timeout:90];
+  return `[out:json][timeout:60];
 relation["boundary"="administrative"]["${key}"="${isoCode}"];
 out geom;
 `;

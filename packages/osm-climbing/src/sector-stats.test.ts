@@ -1,11 +1,54 @@
 import { describe, expect, it } from "vitest";
 import type { OsmFeature } from "osm-api";
 import { allScales } from "@bloknote/holy-grade";
-import { computeSectorStats, countInGradeBin, getGradeBins, mergeSectorStats } from "./sector-stats.js";
+import {
+  computeSectorStats,
+  countInGradeBin,
+  disciplineForStyle,
+  getGradeBins,
+  mergeSectorStats,
+  styleFromGradeScale,
+} from "./sector-stats.js";
+import { getRelatedGradeScales } from "./osm-tags.js";
 
 function route(id: number, tags: Record<string, string>): OsmFeature {
   return { type: "node", id, lat: 0, lon: 0, tags } as OsmFeature;
 }
+
+describe("style and grade inference (issue #413)", () => {
+  it("maps grade scales to the styles they determine", () => {
+    expect(styleFromGradeScale("FB")).toBe("boulder");
+    expect(styleFromGradeScale("Hueco")).toBe("boulder");
+    expect(styleFromGradeScale("WI")).toBe("ice");
+    expect(styleFromGradeScale("Mixed")).toBe("mixed");
+    expect(styleFromGradeScale("DryTooling")).toBe("dry");
+    expect(styleFromGradeScale("Aid")).toBe("aid");
+    expect(styleFromGradeScale("Huesler")).toBe("viaferrata");
+    // Route-family scales do not tell sport from trad
+    expect(styleFromGradeScale("French")).toBeUndefined();
+    expect(styleFromGradeScale("unknown")).toBeUndefined();
+  });
+
+  it("maps styles to their chart disciplines", () => {
+    expect(disciplineForStyle("boulder")).toBe("boulder");
+    expect(disciplineForStyle("ice")).toBe("ice");
+    expect(disciplineForStyle("mixed")).toBe("ice");
+    expect(disciplineForStyle("dry")).toBe("ice");
+    expect(disciplineForStyle("aid")).toBe("aid");
+    expect(disciplineForStyle("viaferrata")).toBe("viaFerrata");
+    expect(disciplineForStyle("sport")).toBe("route");
+    expect(disciplineForStyle("unknown")).toBe("route");
+  });
+
+  it("pre-picks the grade scale of a styled route when adding a grade (issue #413)", () => {
+    const boulder = getRelatedGradeScales({ "climbing:boulder": "yes" });
+    expect(boulder[0]?.gradeType).toBe("boulder");
+    const ice = getRelatedGradeScales({ "climbing:ice": "yes" });
+    expect(ice[0]?.gradeType).toBe("ice");
+    const sport = getRelatedGradeScales({ "climbing:sport": "yes" });
+    expect(sport[0]?.gradeType).toBe("route");
+  });
+});
 
 describe("computeSectorStats", () => {
   it("computes route/boulder/ice category counts and sport/trad/unknown splits", () => {

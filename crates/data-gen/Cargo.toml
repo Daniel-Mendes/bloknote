@@ -1,0 +1,18 @@
+[package]
+name = "data-gen"
+version = "1.0.0"
+edition = "2021"
+description = "Rust rewrite of the climbing-data-gen pipeline (issue #418)"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls"] }
+flate2 = "1"
+quick-xml = "0.37"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+unicode-normalization = "0.1"
+rayon = "1"
+
+[profile.release]
+opt-level = 3

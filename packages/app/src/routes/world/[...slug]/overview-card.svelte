@@ -9,6 +9,7 @@
   import ClimbingStyles from "#components/climbing-styles.svelte";
   import { resolve } from "$app/paths";
   import EditableTag from "#components/editable/editable-tag.svelte";
+  import { cn } from "#lib/utils.js";
 
   let {
     feature,
@@ -40,8 +41,10 @@
 </script>
 
 <section class="overflow-hidden rounded-md border" aria-label="{route ? 'Route' : 'Area'} overview">
-  <div class="grid sm:grid-cols-[12rem_minmax(0,1fr)_auto]">
-    <div class="border-b sm:border-b-0 sm:border-r">
+  <!-- Routes: compact image next to the description and bolts on mobile (issue #410), like the
+       desktop layout. Areas keep the full-width image on top. -->
+  <div class={cn("grid", route && "grid-cols-[7rem_minmax(0,1fr)]", "sm:grid-cols-[12rem_minmax(0,1fr)_auto]")}>
+    <div class={cn(route ? "border-r" : "border-b sm:border-b-0 sm:border-r")}>
       <CommonsTopo {feature} {featureSlug} embedded />
     </div>
 
@@ -73,7 +76,8 @@
             />
           </span>
         </div>
-        {#if onshowmap}
+        <!-- Without coordinates there is no "Open in..." button: keep the direct one (issue #410) -->
+        {#if onshowmap && !coordinates}
           <Button class="self-start" size="sm" variant="outline" onclick={onshowmap}>
             <span class="icon-[lucide--map] size-4" aria-hidden="true"></span>
             Show on map
@@ -87,7 +91,12 @@
       {/if}
     </div>
 
-    <div class="border-t p-3.5 sm:border-l sm:border-t-0">
+    <div
+      class={cn(
+        "border-t p-3.5 sm:border-t-0 sm:border-l",
+        route && "col-span-2 sm:col-span-1",
+      )}
+    >
       {#if coordinates}
         <MapLinks {coordinates} name={tags.name} {feature} {onshowmap} />
       {/if}

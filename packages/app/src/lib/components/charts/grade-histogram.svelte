@@ -213,7 +213,7 @@
                 onkeydown={(event) => choose(bin, undefined, binCount, event)}
               >
                 <title>
-                  Show all {labelById.get(bin.id)} climbs in this place
+                  Show all climbs graded {labelById.get(bin.id)} in this place
                 </title>
                 <Rect
                   x={x - 4}

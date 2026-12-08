@@ -10,6 +10,7 @@
   import { parseTagFilter } from "#lib/data/db/tag-filter.js";
   import type { SearchFilters, TagFilter } from "#lib/data/db/types.js";
   import { searchState, type PremadeFilterKind } from "./search-state.svelte.js";
+  import WithinPlaceInput from "./within-place-input.svelte";
   import { atproto } from "#lib/data/network/atproto.svelte.js";
   import { untrack } from "svelte";
   import { page } from "$app/state";
@@ -29,10 +30,12 @@
     ["multipitch", "Multi-pitch"] as const,
   ];
   const onExplorePage = $derived(page.url.pathname === resolve("/explore"));
+  /** Slug of the world page the dialog was opened from, for the "within this place" shortcut (issue #385) */
+  const currentPlaceSlug = $derived(page.params.slug ?? "");
 
   /** The premade "from your logbook" filters the user can toggle (issue #166) */
   const PREMADE_FILTERS = [
-    { kind: "ticked", label: "Ticked", icon: "icon-[lucide--check-circle-2]" },
+    { kind: "ticked", label: "Logged", icon: "icon-[lucide--check-circle-2]" },
     {
       kind: "bookmarked",
       label: "Bookmarked",
@@ -51,11 +54,17 @@
   }[];
 
   let textInput = $state<HTMLInputElement | null>(null);
-  const emptyFilters = (): SearchFilters => ({ text: "", types: [], styles: [], tags: [] });
+  const emptyFilters = (): SearchFilters => ({ text: "", types: [], styles: [], tags: [], within: undefined });
   let draftFilters = $state<SearchFilters>(emptyFilters());
   let draftGradeText = $state({ min: "", max: "" });
   let draftPremades = $state<PremadeFilterKind[]>([]);
   let draftMinLengthText = $state("");
+  /** "Has image" is a toggle on top of the tag filters: it owns the wikimedia_commons tag (issue #391) */
+  const HAS_IMAGE_TAG = "wikimedia_commons";
+  let draftHasImage = $state(false);
+  /** The "within place" breadcrumb chips and the text being typed (see WithinPlaceInput) */
+  let withinSegments = $state<string[]>([]);
+  let withinText = $state("");
 
   /**
    * Tag filter rows (issue #269): one row per filter with separate tag, comparison and value
@@ -82,18 +91,29 @@
   ];
 
   $effect(() => {
-    // Seed the rows from the active filters whenever the dialog opens
+    // Seed the rows from the active filters whenever the dialog opens. Everything is read inside
+    // untrack so the effect only depends on `open`: re-seeding on every search state change
+    // would wipe the draft while the user is editing it (issue #391).
     if (!open) return;
-    const seed = untrack(() => searchState.filters.tags).map((tag) => ({
-      key: tag.key,
-      op: tag.op ?? "=",
-      value: tag.value,
-    }));
-    tagRows = [...seed, emptyRow()];
-    draftFilters = $state.snapshot(searchState.filters);
-    draftGradeText = { ...searchState.gradeText };
-    draftPremades = [...searchState.premades];
-    draftMinLengthText = searchState.minLengthText;
+    untrack(() => {
+      const filters = $state.snapshot(searchState.filters);
+      draftHasImage = filters.tags.some((tag) => tag.key === HAS_IMAGE_TAG);
+      tagRows = [
+        ...filters.tags
+          .filter((tag) => tag.key !== HAS_IMAGE_TAG)
+          .map((tag) => ({ key: tag.key, op: tag.op ?? "=", value: tag.value })),
+        emptyRow(),
+      ];
+      // The has-image tag stays part of draftFilters.tags so the draft stays "active" and the
+      // committed filters keep it; syncTagRows recomposes it from the toggle below. The within
+      // place is edited as breadcrumbs in the dedicated input, not in draftFilters.
+      draftFilters = { ...filters, within: undefined };
+      withinSegments = (filters.within ?? "").split("/").filter(Boolean);
+      withinText = "";
+      draftGradeText = { ...searchState.gradeText };
+      draftPremades = [...searchState.premades];
+      draftMinLengthText = searchState.minLengthText;
+    });
   });
 
   /** Converts a row to a filter: an expression pasted into the tag field keeps working (issue #236) */
@@ -111,9 +131,16 @@
     return { key, op: row.op, value: row.value.trim() };
   }
 
-  /** Pushes the filled rows into the search state, keeping one empty row at the bottom */
+  /**
+   * Pushes the filled rows plus the has-image toggle into the search state, keeping one empty row
+   * at the bottom. The wikimedia_commons tag is owned by the toggle, not by the rows: recomposing
+   * the tags from the rows alone used to silently drop it on every commit (issue #391).
+   */
   function syncTagRows() {
-    draftFilters.tags = tagRows.flatMap(rowToFilter).filter((tag): tag is TagFilter => !!tag);
+    const rowTags = tagRows
+      .flatMap(rowToFilter)
+      .filter((tag): tag is TagFilter => !!tag && tag.key !== HAS_IMAGE_TAG);
+    draftFilters.tags = draftHasImage ? [...rowTags, { key: HAS_IMAGE_TAG, value: "" }] : rowTags;
     const last = tagRows[tagRows.length - 1];
     if (!last || last.key.trim() !== "" || last.value.trim() !== "") tagRows = [...tagRows, emptyRow()];
   }
@@ -160,16 +187,19 @@
           .map(([, label]) => label)
           .join(", "),
   );
-  const hasImage = $derived(draftFilters.tags.some((t) => t.key === "wikimedia_commons"));
+  const hasImage = $derived(draftHasImage);
   const draftActive = $derived(
-    draftFilters.text.trim() !== "" ||
+    draftHasImage ||
+      draftFilters.text.trim() !== "" ||
       draftFilters.types.length > 0 ||
       draftFilters.styles.length > 0 ||
       draftFilters.tags.length > 0 ||
       draftGradeText.min.trim() !== "" ||
       draftGradeText.max.trim() !== "" ||
       draftPremades.length > 0 ||
-      draftMinLengthText.trim() !== "",
+      draftMinLengthText.trim() !== "" ||
+      withinSegments.length > 0 ||
+      withinText.trim() !== "",
   );
 
   function toggle<T extends string>(list: T[], item: T): T[] {
@@ -185,16 +215,28 @@
   }
 
   function toggleHasImage() {
-    draftFilters.tags = hasImage
-      ? draftFilters.tags.filter((t) => t.key !== "wikimedia_commons")
-      : [...draftFilters.tags, { key: "wikimedia_commons", value: "" }];
+    draftHasImage = !draftHasImage;
+  }
+
+  /** The typed text (if any) becomes the last segment of the within place path */
+  function commitWithin() {
+    for (const segment of withinText.trim().split("/").filter(Boolean)) withinSegments.push(segment);
+    withinText = "";
+    draftFilters.within = withinSegments.length > 0 ? withinSegments.join("/") : undefined;
   }
 
   function commitDraft() {
     flushTagRows();
+    commitWithin();
     draftFilters.gradeMin = gradeTextToReference(draftGradeText.min);
     draftFilters.gradeMax = gradeTextToReference(draftGradeText.max);
-    searchState.filters = $state.snapshot(draftFilters);
+    // Only the fields the dialog manages are committed: the active query may carry filters set
+    // elsewhere (chart clicks set discipline/ungraded/gyms, issue #391) which the draft does not
+    // track — replacing the whole object used to reset the search to its previous value.
+    searchState.filters = {
+      ...$state.snapshot(searchState.filters),
+      ...$state.snapshot(draftFilters),
+    };
     searchState.gradeText = { ...draftGradeText };
     searchState.premades = [...draftPremades];
     searchState.minLengthText = draftMinLengthText;
@@ -209,9 +251,20 @@
   /** Opens the overview plots of the current results in a full page (issue #214) */
   function exploreResults() {
     if (minInvalid || maxInvalid) return;
-    commitDraft();
+    commitWithin();
+    // The draft query is written straight into the /explore URL params instead of being committed
+    // first: committing would wake the sidebar's shallow URL-sync goto, which cancels a pending
+    // navigation — the dialog just closed and nothing happened (issue #391). The explore page
+    // adopts the query from the URL when it mounts.
+    const url = new URL(resolve("/explore"), window.location.href);
+    searchState.writeToUrl(url, {
+      filters: $state.snapshot(draftFilters),
+      premades: [...draftPremades],
+      gradeText: { ...draftGradeText },
+      minLengthText: draftMinLengthText,
+    });
     open = false;
-    void goto(resolve("/explore"));
+    void goto(url);
   }
 </script>
 
@@ -247,7 +300,7 @@
           </div>
         {:else}
           <p class="text-xs text-muted-foreground">
-            Connect Atmosphere in the settings to search among your ticks, bookmarks, ratings and comments.
+            Connect Atmosphere in the settings to search among your logs, bookmarks, ratings and comments.
           </p>
         {/if}
       </section>
@@ -320,6 +373,24 @@
           />
         </div>
 
+        <div class="flex flex-wrap items-center gap-2">
+          <WithinPlaceInput bind:segments={withinSegments} bind:text={withinText} class="min-w-56 flex-1" />
+          {#if currentPlaceSlug}
+            <Button
+              size="sm"
+              variant="outline"
+              onclick={() => {
+                withinSegments = currentPlaceSlug.split("/");
+                withinText = "";
+              }}
+              title="Only show results inside the place you are browsing"
+            >
+              <span class="icon-[lucide--map-pin] shrink-0 size-3.5"></span>
+              This place
+            </Button>
+          {/if}
+        </div>
+
         <!-- Tag filter rows (issue #269): no add button, the bottom row is always ready for a new query -->
         <div class="flex flex-col gap-1.5" role="group" aria-label="Tag filters">
           {#each tagRows as row, i (i)}
@@ -378,12 +449,10 @@
       <Button
         variant="ghost"
         onclick={() => {
-          flushTagRows();
-          draftFilters = emptyFilters();
-          draftGradeText = { min: "", max: "" };
-          draftPremades = [];
-          draftMinLengthText = "";
-          tagRows = [emptyRow()];
+          // Clearing resets the whole active query, not only the draft: the panel closes since
+          // there is nothing left to edit in it, and the draft re-seeds from the empty state
+          searchState.clear();
+          open = false;
         }}
       >
         <span class="icon-[lucide--x] size-4" aria-hidden="true"></span>

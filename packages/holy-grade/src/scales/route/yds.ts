@@ -1,12 +1,19 @@
 import type { Scale } from "../types";
 import { buildReverseTable, normalizeFromGradeMappings } from "../builder";
 
-// Numbers are hand-picked to line up with French (see french.ts): YDS 5.10a = 60 = French
-// 6a, 5.11a = 72 = French 7a, 5.14a = 96 = French 8b+, 5.14d = 102 = French 9a.
+// Numbers are hand-picked to line up with French (see french.ts). The high end is anchored on
+// the French<->YDS ground-truth equivalences tested in grading.test.ts; the low end (ranks
+// 1-14) is compressed to fit the class ratings and 5.0-5.2 below 5.3 = 15 (issue #386).
 
 const gradeMapping: Scale["gradeMapping"] = new Map([
   ["3rd class", 1],
-  ["4th class", 13],
+  ["4th class", 5],
+  ["5.0", 7],
+  ["5.0/5.1", 8],
+  ["5.1", 9],
+  ["5.1/5.2", 10],
+  ["5.2", 11],
+  ["5.2/5.3", 13],
   ["5.3", 15],
   ["5.3/5.4", 18],
   ["5.4", 21],
@@ -102,6 +109,9 @@ const alternateNames = new Map<string, string>([
   ["III", "3rd class"],
   ["IV", "4th class"],
   ["V", "5.3"],
+  ["5.0/1", "5.0/5.1"],
+  ["5.1/2", "5.1/5.2"],
+  ["5.2/3", "5.2/5.3"],
   ["5.3/4", "5.3/5.4"],
   ["5.4/5", "5.4/5.5"],
   ["5.5/6", "5.5/5.6"],

@@ -209,8 +209,13 @@ export function getGrade(tags: Tags): WithSourceTag<Grade> | undefined {
     .find(Boolean);
 
   if (grade) {
+    // A partly aided route's grade is the grade when aid is used (issue #387), not its aid level
+    if (grade.source === "climbing:grade:aid") return minAidGrade() ?? grade;
     return grade;
   }
+
+  const min = minAidGrade();
+  if (min) return min;
 
   // If no grade was found, check for a generic climbing:grade tag
   const genericGrade = tags["climbing:grade"];
@@ -260,6 +265,28 @@ export function getGrade(tags: Tags): WithSourceTag<Grade> | undefined {
       };
     }
   }
+
+  /**
+   * Grade of a partly aided route when its short aided section is passed with aid (issue #387):
+   * per the wiki, routes that cannot be graded free are tagged `climbing:grade:<scale>:min` with
+   * the grade when aid is used, plus `climbing:grade:aid` for the aid level. Only routes carry
+   * this meaning — on areas the `:min` tags describe a grade range.
+   */
+  function minAidGrade(): WithSourceTag<Grade> | undefined {
+    if (!hasClimbingValue(tags.climbing, routeClimbingValues)) return undefined;
+    if (tags["climbing:aid"] !== "yes" && !tags["climbing:grade:aid"]) return undefined;
+    for (const [key, scale] of gradeTags) {
+      if (key === "sac_scale" && !isViaFerrata(tags)) continue;
+      const v = tags[`${key}:min` as Key];
+      if (!v) continue;
+      const normalized = getScale(scale)!.normalize(v);
+      return {
+        v: normalized ? { v: normalized, scale } : { v, scale: "unknown" },
+        source: `${key}:min` as Key,
+      };
+    }
+    return undefined;
+  }
 }
 
 export interface ParsedClimbingLength {
@@ -288,10 +315,6 @@ export function getLength(tags: Tags): number | undefined {
   return parseClimbingLength(tags["climbing:length"])?.meters;
 }
 
-export function getDescription(tags: Tags): string | undefined {
-  return tags.description || undefined;
-}
-
 export function getCoordinates(element: OsmFeature): Coordinates | undefined {
   if (element.type === "node") return { lon: element.lon, lat: element.lat };
   // @ts-ignore
@@ -304,8 +327,6 @@ export function getCoordinates(element: OsmFeature): Coordinates | undefined {
     return { lon: element.geometry[0].lon, lat: element.geometry[0].lat };
   }
 }
-
-export type ProcessingError = "GradeParsingError" | "GradeMissingScaleSpecifier";
 
 /** We add the source tag to the processed value, so we can bind to it and modify the right value. */
 export type WithSourceTag<T> = { v: T; source: Key };

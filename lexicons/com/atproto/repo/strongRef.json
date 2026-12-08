@@ -1,0 +1,21 @@
+{
+  "lexicon": 1,
+  "id": "com.atproto.repo.strongRef",
+  "defs": {
+    "main": {
+      "type": "object",
+      "description": "A URI with a content-hash. Vendored from the AT Proto standard lexicons (github.com/bluesky-social/atproto), which the builder needs locally to resolve the refs of the org.bloknote schemas.",
+      "properties": {
+        "uri": {
+          "type": "string",
+          "format": "uri"
+        },
+        "cid": {
+          "type": "string",
+          "format": "cid"
+        }
+      },
+      "required": ["uri", "cid"]
+    }
+  }
+}
