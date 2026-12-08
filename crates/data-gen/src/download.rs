@@ -60,7 +60,7 @@ fn truncate(text: &str, max: usize) -> &str {
 /// POSTs the query to every instance in turn, validating the JSON response (download.ts postOverpass).
 pub fn post_overpass(query: &str, overpass_ch: bool) -> Result<String, String> {
     let mut failures: Vec<String> = Vec::new();
-    for (name, endpoint) in instances(overpass_ch) {
+    for (index, (name, endpoint)) in instances(overpass_ch).into_iter().enumerate() {
         let result = (|| -> Result<String, String> {
             let response = client()
                 .post(&endpoint)
@@ -84,8 +84,18 @@ pub fn post_overpass(query: &str, overpass_ch: bool) -> Result<String, String> {
             Ok(text)
         })();
         match result {
-            Ok(body) => return Ok(body),
-            Err(message) => failures.push(format!("{name}: {message}")),
+            Ok(body) => {
+                if index > 0 {
+                    println!("Overpass: query succeeded via {name} after the previous instances failed");
+                }
+                return Ok(body);
+            }
+            Err(message) => {
+                // Make the fallbacks visible in the build logs: a failing overpass.ch (plan limit,
+                // rejected key) would otherwise silently switch to the official instance (issue #440)
+                println!("warning: Overpass instance {name} failed: {}", truncate(&message, 200));
+                failures.push(format!("{name}: {message}"));
+            }
         }
     }
     Err(format!("Overpass failed. {}", failures.join("; ")))

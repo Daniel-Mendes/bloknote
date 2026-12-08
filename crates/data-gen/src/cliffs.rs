@@ -25,8 +25,10 @@ struct BBox {
     y1: f64,
 }
 
-/// Longest bbox dimension a single cliffs query may span (issue #416)
-const ZONE_MAX_DEGREES: f64 = 20.0;
+/// Longest bbox dimension a single cliffs query may span (issues #416 and #440): as large as the
+/// queries still fit in the overpass.ch free plan (60 s cap, issue #285) in most areas, while
+/// keeping the number of zones down. Dense zones that time out fall back to the official instance.
+const ZONE_MAX_DEGREES: f64 = 30.0;
 /// Overlap of neighboring zone boxes: a cliff crossing a border is fetched twice and kept once
 const ZONE_MARGIN: f64 = 0.25;
 
@@ -150,6 +152,12 @@ fn cliffs_zone_query(bbox: &BBox) -> String {
 /// At most two zones in parallel: Overpass etiquette, and the caches are heavy to hold in memory
 const ZONES_IN_PARALLEL: usize = 2;
 
+/// At most this many zone bootstraps (full Overpass downloads of missing zones) per build
+/// (issue #440): the build would take hours otherwise. The missing zones are fetched by the
+/// following builds, so the worldwide cliffs gradually build up. Cached zones always only need
+/// the cheap replication diff update, whatever the number of missing ones.
+const ZONES_BOOTSTRAPPED_PER_BUILD: usize = 8;
+
 /// Keeps the zone caches current with the OSM replication diffs, bootstrapped from Overpass only
 /// with the explicit `force` flag (issue #416): a failed run retries the failed zones only.
 /// With `no_update`, the whole download phase is skipped and the merged cache is generated as is.
@@ -169,12 +177,34 @@ pub fn download_cliffs_data(hierarchy_index: &Path, output_path: &Path, force: b
         return update_or_bootstrap(&output_path.to_path_buf(), WORLD_CLIFFS_QUERY, force, "cliffs data", false);
     }
 
-    // One cache per zone (issue #416), kept current with the OSM replication diffs
+    // One cache per zone (issue #416), kept current with the OSM replication diffs. The cached
+    // zones only need the cheap diff update, so they all run every build. The missing zones would
+    // need a full Overpass download: at most ZONES_BOOTSTRAPPED_PER_BUILD of them per build
+    // (issue #440), so the builds stay fast and the cliffs gradually build up. An explicit
+    // `--redownload` still fetches every zone.
     let zone_paths: Vec<(String, String, PathBuf)> = zones
         .iter()
         .map(|zone| (zone.name.clone(), cliffs_zone_query(&zone.bbox), directory.join(format!("cliffs-{}.json", zone.name))))
         .collect();
-    run_pool(&zone_paths, ZONES_IN_PARALLEL, |(name, query, path)| {
+    let mut selected: Vec<(String, String, PathBuf)> = zone_paths;
+    if !force {
+        selected.sort_by_key(|(_, _, path)| {
+            // Missing zones first (their bootstrap adds the most), then the stalest caches
+            let timestamp = peek_timestamp(path);
+            (usize::from(!timestamp.is_empty()), timestamp)
+        });
+        let missing = selected.iter().filter(|(_, _, path)| !path.exists()).count();
+        let keep = selected.len() - missing + ZONES_BOOTSTRAPPED_PER_BUILD.min(missing);
+        selected.truncate(keep);
+        if missing > 0 {
+            println!(
+                "cliffs: bootstrapping {} of the {missing} missing zones this build, {} still pending (issue #440)",
+                ZONES_BOOTSTRAPPED_PER_BUILD.min(missing),
+                missing - ZONES_BOOTSTRAPPED_PER_BUILD.min(missing),
+            );
+        }
+    }
+    run_pool(&selected, ZONES_IN_PARALLEL, |(name, query, path)| {
         update_or_bootstrap(path, query, force, &format!("cliffs data ({name})"), true)
     })?;
 
@@ -206,14 +236,19 @@ pub fn download_cliffs_data(hierarchy_index: &Path, output_path: &Path, force: b
     }
 
     // Deduplicating merge into the single raw cache that generate_cliff_files reads: a cliff
-    // crossing a zone border is fetched by both neighbors and kept once
+    // crossing a zone border is fetched by both neighbors and kept once. Zones still missing
+    // (not bootstrapped yet, issue #440) are skipped: the merged cliffs grow as they come in.
     let mut by_id: BTreeMap<String, Obj> = BTreeMap::new();
     let mut base: Option<Obj> = None;
     let mut timestamp = String::new();
     let mut total_elements = 0usize;
+    let mut merged_zones = 0usize;
     for zone in &zones {
         let zone_file = directory.join(format!("cliffs-{}.json", zone.name));
-        let bytes = std::fs::read(&zone_file).map_err(|e| e.to_string())?;
+        let Ok(bytes) = std::fs::read(&zone_file) else {
+            continue;
+        };
+        merged_zones += 1;
         let zone_data = OverpassData::parse(&bytes).map_err(|e| e.to_string())?;
         if base.is_none() {
             base = Some(zone_data.root.clone());
@@ -230,7 +265,13 @@ pub fn download_cliffs_data(hierarchy_index: &Path, output_path: &Path, force: b
     }
 
     let count = by_id.len();
-    let mut merged = base.expect("at least one zone");
+    let Some(mut merged) = base else {
+        // No zone has been bootstrapped yet (cold cache on the first builds, issue #440): write
+        // an empty cliffs file so the pipeline can proceed, the next builds fill it up
+        println!("warning: no cliffs zone cache exists yet, writing an empty merged cache");
+        let empty = serde_json::json!({ "version": 0.6, "elements": [] });
+        return crate::download::write_atomic(output_path, &empty);
+    };
     if let Some(osm3s) = merged.get_mut("osm3s").and_then(|v| v.as_object_mut()) {
         osm3s.insert("timestamp_osm_base".into(), timestamp.clone().into());
     }
@@ -238,9 +279,10 @@ pub fn download_cliffs_data(hierarchy_index: &Path, output_path: &Path, force: b
     merged.insert("elements".into(), serde_json::Value::Array(elements));
     crate::download::write_atomic(output_path, &merged)?;
     println!(
-        "cliffs: merged {count} cliffs from {} zones ({} duplicates removed in the overlapping boxes, data of {timestamp})",
+        "cliffs: merged {count} cliffs from {merged_zones} of {} zones ({} duplicates removed in the overlapping boxes, {} zones not bootstrapped yet, data of {timestamp})",
         zones.len(),
-        total_elements - count
+        total_elements - count,
+        zones.len() - merged_zones,
     );
     Ok(())
 }
