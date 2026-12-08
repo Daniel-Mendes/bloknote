@@ -3130,10 +3130,8 @@ msgstr "Remove from your to-do list"
 msgid "Add this climb to your to-do list"
 msgstr "Add this climb to your to-do list"
 
-#: src/lib/components/bookmark-button.svelte
-#: src/lib/components/bookmark-button.svelte
-msgid "Connect Atmosphere in the settings to add climbs to your to-do list"
-msgstr "Connect Atmosphere in the settings to add climbs to your to-do list"
+#~ msgid "Connect Atmosphere in the settings to add climbs to your to-do list"
+#~ msgstr "Connect Atmosphere in the settings to add climbs to your to-do list"
 
 #: src/lib/components/bookmark-button.svelte
 msgid "On to-do list"
@@ -3662,9 +3660,8 @@ msgstr "Your Bluesky profile prefers {0}, which Bloknote does not offer yet. <0>
 #~ msgid "Comments and rating"
 #~ msgstr "Comments and rating"
 
-#: src/lib/components/route-logbook.svelte
-msgid "Connect Atmosphere to comment & rate"
-msgstr "Connect Atmosphere to comment & rate"
+#~ msgid "Connect Atmosphere to comment & rate"
+#~ msgstr "Connect Atmosphere to comment & rate"
 
 #~ msgid "Comments & Rating"
 #~ msgstr "Comments & Rating"
@@ -3673,6 +3670,7 @@ msgstr "Connect Atmosphere to comment & rate"
 msgid "Comments and bookmarks are currently private: only you can see them. Follow <0>issue #172</0> for shared, live comments across apps."
 msgstr "Comments and bookmarks are currently private: only you can see them. Follow <0>issue #172</0> for shared, live comments across apps."
 
+#: src/lib/components/route-logbook.svelte
 #: src/lib/components/route-logbook.svelte
 #: src/lib/components/route-logbook.svelte
 msgid "Comments"
@@ -5055,3 +5053,12 @@ msgstr "No account yet? <0>Create one on openstreetmap.org</0>."
 #: src/lib/components/topo/add-image-dialog.svelte
 msgid "No account yet? <0>Create one on Wikimedia Commons</0>."
 msgstr "No account yet? <0>Create one on Wikimedia Commons</0>."
+
+#: src/lib/components/route-logbook.svelte
+msgid "<0/> Comments"
+msgstr "<0/> Comments"
+
+#: src/lib/components/bookmark-button.svelte
+#: src/lib/components/bookmark-button.svelte
+msgid "Connect Atmosphere to add climbs to your to-do list"
+msgstr "Connect Atmosphere to add climbs to your to-do list"
