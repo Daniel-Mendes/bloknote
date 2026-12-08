@@ -241,6 +241,7 @@
   {treeRoutes}
   overlayPaths={expandedImage ? overlayPathsFor(expandedImage) : []}
   images={carouselImages}
+  thumbSrc={(image) => directCommonsImage(image, resolvedCategories)?.src}
   onaddimage={() => {
     expandedImage = undefined;
     addOpen = true;

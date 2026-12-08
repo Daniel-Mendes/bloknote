@@ -33,6 +33,7 @@
     overlayPaths = [],
     images = [],
     onaddimage,
+    thumbSrc,
   }: {
     image: CommonsImage | undefined;
     imageData: ResolvedImage | undefined;
@@ -46,6 +47,8 @@
     images?: CommonsImage[];
     /** Opens the add-image dialog: the last item of the navigation is "Add image" (issue #167) */
     onaddimage?: () => void;
+    /** Resolves the full-size src of an image, for the carousel thumbnails (issue #446) */
+    thumbSrc?: (image: CommonsImage) => string | undefined;
   } = $props();
 
   const appState = getAppState();
@@ -166,6 +169,40 @@
     if (next < 0 || images[next]!.normalizedTitle === image.normalizedTitle) return;
     image = images[next]!;
     resetEditing();
+  }
+
+  /** Selects an image from the carousel (issue #446) */
+  function selectImage(candidate: CommonsImage) {
+    if (!image || candidate.normalizedTitle === image.normalizedTitle) return;
+    image = candidate;
+    showAddPlaceholder = false;
+    resetEditing();
+  }
+
+  /** Smaller variant of a Commons image URL, so the carousel does not download full-size files (issue #446) */
+  function thumbUrl(src: string): string {
+    return src.startsWith("https://commons.wikimedia.org/wiki/Special:FilePath/")
+      ? `${src.split("?")[0]}?width=320`
+      : src;
+  }
+
+  /** Arrow keys navigate the images while the viewer is open (issue #446) */
+  function onViewerKeydown(event: KeyboardEvent) {
+    if (!isOpen || editingRouteSlug) return;
+    const target = event.target as HTMLElement | null;
+    if (
+      target &&
+      (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)
+    ) {
+      return;
+    }
+    if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      stepImage(-1);
+    } else if (event.key === "ArrowRight") {
+      event.preventDefault();
+      stepImage(1);
+    }
   }
 
   /** Navigates to the page of a clicked path in the background, keeping the viewer open (issue #167) */
@@ -341,6 +378,8 @@
     else openRoutePage(slug);
   }
 </script>
+
+<svelte:window onkeydown={onViewerKeydown} />
 
 <Dialog.Root
   open={isOpen}
@@ -582,6 +621,45 @@
               </Button>
             {/each}
           </div>
+        </div>
+      {/if}
+
+      {#if images.length > 1 && thumbSrc}
+        <!-- Carousel of the images of the feature, so the user sees there are more (issue #446) -->
+        <div class="flex gap-1.5 overflow-x-auto pb-1" aria-label="Images of this feature">
+          {#each images as candidate (candidate.normalizedTitle)}
+            {@const src = thumbSrc(candidate)}
+            {@const active = image?.normalizedTitle === candidate.normalizedTitle}
+            <button
+              type="button"
+              title={candidate.normalizedTitle}
+              aria-label={candidate.normalizedTitle}
+              aria-current={active ? "true" : undefined}
+              class={`h-16 w-16 shrink-0 overflow-hidden rounded-md border bg-muted/40 transition ${active ? "border-primary ring-2 ring-primary" : "hover:border-foreground/40"}`}
+              onclick={() => selectImage(candidate)}
+            >
+              {#if src}
+                <img
+                  src={thumbUrl(src)}
+                  alt=""
+                  loading="lazy"
+                  class="h-full w-full object-cover"
+                  onerror={(e) => ((e.currentTarget as HTMLImageElement).style.visibility = "hidden")}
+                />
+              {/if}
+            </button>
+          {/each}
+          {#if onaddimage}
+            <button
+              type="button"
+              title="Add image"
+              aria-label="Add image"
+              class="flex h-16 w-16 shrink-0 items-center justify-center rounded-md border border-dashed text-muted-foreground hover:border-foreground/40 hover:text-foreground"
+              onclick={() => (showAddPlaceholder = true)}
+            >
+              <span class="icon-[lucide--image-plus] size-5" aria-hidden="true"></span>
+            </button>
+          {/if}
         </div>
       {/if}
     {:else}

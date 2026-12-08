@@ -749,10 +749,12 @@ msgid "OpenStreetMap"
 msgstr "OpenStreetMap"
 
 #: src/lib/components/shell/sidebar/app-sidebar.svelte
+#: src/lib/components/topo/topo-viewer.svelte
 msgid "ArrowLeft"
 msgstr "ArrowLeft"
 
 #: src/lib/components/shell/sidebar/app-sidebar.svelte
+#: src/lib/components/topo/topo-viewer.svelte
 msgid "ArrowRight"
 msgstr "ArrowRight"
 
@@ -1050,6 +1052,8 @@ msgid "Uploading image…"
 msgstr "Subiendo imagen…"
 
 #: src/lib/components/topo/add-image-dialog.svelte
+#: src/lib/components/topo/topo-viewer.svelte
+#: src/lib/components/topo/topo-viewer.svelte
 #: src/lib/components/topo/topo-viewer.svelte
 #: src/lib/components/topo/topo-viewer.svelte
 #: src/lib/components/topo/topo-viewer.svelte
@@ -5172,5 +5176,6 @@ msgstr ""
 msgid "Places where the data generation pipeline could not produce a correct entry (issue #420). Every place is re-queried from OSM when the page opens: a fix may have already landed since the build."
 msgstr ""
 
-#~ msgid "MultiPolygon"
-#~ msgstr ""
+#: src/lib/components/topo/topo-viewer.svelte
+msgid "Images of this feature"
+msgstr ""

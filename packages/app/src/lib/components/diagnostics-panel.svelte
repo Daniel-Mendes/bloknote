@@ -425,6 +425,10 @@
                         value={entry.feature.tags?.name ?? ""}
                         placeholder="Name"
                         aria-label="Feature name"
+                        // The list can be long: keep password managers from scanning the field on
+                        // focus, which froze the input for seconds (issue #449)
+                        autocomplete="off"
+                        name="osm-name"
                         disabled={fixingSlugs.has(entry.slug)}
                         onchange={(event) => {
                           const name = event.currentTarget.value.trim();
