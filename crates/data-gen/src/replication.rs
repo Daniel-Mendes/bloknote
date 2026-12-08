@@ -18,6 +18,8 @@ const MAX_DIFF_AGE_DAYS: i64 = 31;
 /// Hourly diffs for fresh caches, daily ones beyond that
 const HOUR_DIFF_WINDOW_HOURS: f64 = 72.0;
 const MAX_DIFF_FILES: [usize; 2] = [96, 40]; // [hour, day]
+/// The .osc files come from planet.osm.org (static files, not Overpass), so they download in
+/// parallel; the Overpass refetch queries themselves run strictly one at a time (issue #285).
 const DIFF_DOWNLOADS_IN_PARALLEL: usize = 4;
 const DIFF_ATTEMPTS: usize = 3;
 const REFETCH_IDS_PER_QUERY: usize = 2500;

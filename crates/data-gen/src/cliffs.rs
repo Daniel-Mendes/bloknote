@@ -149,8 +149,10 @@ fn cliffs_zone_query(bbox: &BBox) -> String {
     format!("[out:json][timeout:600];\nnwr[\"natural\"=\"cliff\"]({},{},{},{});\nout geom;", bbox[0], bbox[1], bbox[2], bbox[3])
 }
 
-/// At most two zones in parallel: Overpass etiquette, and the caches are heavy to hold in memory
-const ZONES_IN_PARALLEL: usize = 2;
+/// Zones are updated strictly one at a time: the overpass.ch free plan allows a single query at a
+/// time, and the free instances follow the same etiquette (issue #285), so no Overpass query ever
+/// runs in parallel. It also bounds the memory held by the heavy caches.
+const ZONES_IN_PARALLEL: usize = 1;
 
 /// At most this many zone bootstraps (full Overpass downloads of missing zones) per build
 /// (issue #440): the build would take hours otherwise. The missing zones are fetched by the
