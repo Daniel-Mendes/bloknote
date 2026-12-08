@@ -23,7 +23,9 @@
   import type { Grade } from "#lib/types.js";
   import type { OsmFeature, Tags } from "osm-api";
   import type { ScaleId } from "@bloknote/holy-grade";
+  import type { MapElementFeature } from "#lib/data/db/types.js";
   import { gradingScales } from "#lib/data/grading-scales.svelte.js";
+  import { goto } from "$app/navigation";
   import { Button } from "#components/ui/button/index.js";
   import { showToast } from "#components/toasts.svelte.js";
   import LogbookChartCard from "./logbook-chart-card.svelte";
@@ -173,6 +175,26 @@
   const distance = $derived(distanceStats(filteredData));
   const streak = $derived(longestStreak(filteredData));
   const mappedTicks = $derived(heatPoints(filteredData).length);
+
+  /**
+   * All mapped routes of the local dataset (issue #407): at high zoom the heatmap shows their
+   * individual dots, not only the aggregated heatmap of the climbed routes. Loaded once the
+   * local database is ready and there is anything to map, like the world map pages do.
+   */
+  let routeDots = $state.raw<MapElementFeature[]>([]);
+  $effect(() => {
+    if (!localDb.ready || mappedTicks === 0) return;
+    let cancelled = false;
+    void localDb.getAllMapElements().then((collection) => {
+      if (cancelled) return;
+      routeDots = collection.features.filter(
+        (feature) => feature.geometry.type === "Point" && feature.properties.elementType === "route",
+      );
+    });
+    return () => {
+      cancelled = true;
+    };
+  });
 
   function styleLabel(style: string): string {
     if (style === "unknown") return "Other";
@@ -364,8 +386,10 @@
             {:then { default: GeoHeatmap }}
               <GeoHeatmap
                 points={heatPoints(filteredData)}
+                routes={routeDots}
                 area={filter?.kind === "area" ? filter.value : undefined}
                 label="Map heatmap of climbing logs"
+                onopen={(href) => void goto(href)}
                 onselect={(bbox) => {
                   // Shift+drag lasso (issue #406): select the logs inside the rectangle;
                   // a shift+click clears the selection

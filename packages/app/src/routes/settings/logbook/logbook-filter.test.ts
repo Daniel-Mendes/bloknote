@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { matchesLogbookFilter, type LogbookFilter } from "./logbook-filter.js";
+import {
+  matchesLogbookFilter,
+  readLogbookFilterFromParams,
+  writeLogbookFilterToParams,
+  type LogbookFilter,
+} from "./logbook-filter.js";
 import type { TickRecord } from "@bloknote/common";
 
 const tick: TickRecord = { climbedAt: "2026-06-15T10:00:00Z" } as TickRecord;
@@ -31,5 +36,50 @@ describe("matchesLogbookFilter", () => {
     expect(matchesLogbookFilter(tick, meta, filter)).toBe(true);
     expect(matchesLogbookFilter(tick, { ...meta, coordinates: { lat: 47, lon: 5 } }, filter)).toBe(false);
     expect(matchesLogbookFilter(tick, { ...meta, coordinates: undefined }, filter)).toBe(false);
+  });
+});
+
+describe("logbook filter URL params (issue #407)", () => {
+  function roundtrip(filter: LogbookFilter): LogbookFilter | undefined {
+    const url = new URL("https://bloknote.example/settings/logbook");
+    writeLogbookFilterToParams(filter, url);
+    return readLogbookFilterFromParams(url.searchParams);
+  }
+
+  it("round-trips every filter kind as individual params", () => {
+    expect(roundtrip({ kind: "day", value: "2026-06-15" })).toEqual({ kind: "day", value: "2026-06-15" });
+    expect(roundtrip({ kind: "range", value: "2026-06-01/2026-06-30" })).toEqual({
+      kind: "range",
+      value: "2026-06-01/2026-06-30",
+    });
+    expect(roundtrip({ kind: "area", value: "4,44,6,46" })).toEqual({ kind: "area", value: "4,44,6,46" });
+    expect(roundtrip({ kind: "style", value: "trad" })).toEqual({ kind: "style", value: "trad" });
+    expect(roundtrip({ kind: "grade", value: "fb:7a", style: "sport" })).toEqual({
+      kind: "grade",
+      value: "fb:7a",
+      style: "sport",
+    });
+    expect(roundtrip({ kind: "bin", value: "540-570", style: "sport", label: "5 · 5c+/6a" })).toEqual({
+      kind: "bin",
+      value: "540-570",
+      style: "sport",
+      label: "5 · 5c+/6a",
+    });
+    expect(roundtrip({ kind: "period", value: "2026-06" })).toEqual({ kind: "period", value: "2026-06" });
+    expect(roundtrip({ kind: "weekday", value: "2" })).toEqual({ kind: "weekday", value: "2" });
+    expect(roundtrip({ kind: "ascent", value: "redpoint" })).toEqual({ kind: "ascent", value: "redpoint" });
+  });
+
+  it("clears every filter param when the filter is removed", () => {
+    const url = new URL("https://bloknote.example/settings/logbook?day=2026-06-15&grade=fb:7a&style=sport");
+    writeLogbookFilterToParams(undefined, url);
+    expect([...url.searchParams.keys()]).toHaveLength(0);
+  });
+
+  it("reads the legacy tickFilter blob so old shared links keep working", () => {
+    expect(readLogbookFilterFromParams(new URLSearchParams("tickFilter=day|2026-06-15||"))).toEqual({
+      kind: "day",
+      value: "2026-06-15",
+    });
   });
 });

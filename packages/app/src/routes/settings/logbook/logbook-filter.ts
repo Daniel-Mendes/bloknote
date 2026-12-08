@@ -67,6 +67,100 @@ export function parseLogbookFilter(value: string | null): LogbookFilter | undefi
   };
 }
 
+/**
+ * URL params holding the active logbook filter (issue #407): instead of the bespoke `tickFilter`
+ * blob, the filter is written as self-describing params that reuse the shared query param scheme
+ * of the sidebar search (issue #166) where the semantics match — `styles` for the climber type —
+ * plus `day`, `since`/`until` (date range), `period`, `weekday`, `ascent`, `grade`, `bin` (with
+ * the optional `style` restriction and pretty `label`) and `bbox` for the map-area selection.
+ */
+const FILTER_PARAM_KEYS = [
+  "day",
+  "since",
+  "until",
+  "bbox",
+  "styles",
+  "grade",
+  "style",
+  "bin",
+  "period",
+  "weekday",
+  "ascent",
+  "label",
+];
+
+export function writeLogbookFilterToParams(filter: LogbookFilter | undefined, url: URL): void {
+  for (const key of FILTER_PARAM_KEYS) url.searchParams.delete(key);
+  if (!filter) return;
+  const setStyle = () => {
+    if (filter.style) url.searchParams.set("style", filter.style);
+  };
+  switch (filter.kind) {
+    case "day":
+      url.searchParams.set("day", filter.value);
+      break;
+    case "range": {
+      const [start = "", end = ""] = filter.value.split("/");
+      if (start) url.searchParams.set("since", start);
+      if (end) url.searchParams.set("until", end);
+      break;
+    }
+    case "area":
+      url.searchParams.set("bbox", filter.value);
+      break;
+    case "style":
+      url.searchParams.set("styles", filter.value);
+      break;
+    case "grade":
+      url.searchParams.set("grade", filter.value);
+      setStyle();
+      break;
+    case "bin":
+      url.searchParams.set("bin", filter.value);
+      setStyle();
+      if (filter.label) url.searchParams.set("label", filter.label);
+      break;
+    case "period":
+      url.searchParams.set("period", filter.value);
+      setStyle();
+      break;
+    case "weekday":
+      url.searchParams.set("weekday", filter.value);
+      break;
+    case "ascent":
+      url.searchParams.set("ascent", filter.value);
+      break;
+  }
+}
+
+/** Reads the active logbook filter back from the URL params, falling back to the legacy
+ * `tickFilter` blob so previously shared links keep working (issue #407). Accepts SvelteKit's
+ * readonly search params too, hence the structural `Pick`. */
+export function readLogbookFilterFromParams(params: Pick<URLSearchParams, "get">): LogbookFilter | undefined {
+  const style = params.get("style") ?? undefined;
+  const label = params.get("label") ?? undefined;
+  const bin = params.get("bin");
+  if (bin) return { kind: "bin", value: bin, ...(style && { style }), ...(label && { label }) };
+  const grade = params.get("grade");
+  if (grade) return { kind: "grade", value: grade, ...(style && { style }) };
+  const period = params.get("period");
+  if (period) return { kind: "period", value: period, ...(style && { style }) };
+  const day = params.get("day");
+  if (day) return { kind: "day", value: day };
+  const since = params.get("since");
+  const until = params.get("until");
+  if (since && until) return { kind: "range", value: `${since}/${until}` };
+  const bbox = params.get("bbox");
+  if (bbox) return { kind: "area", value: bbox };
+  const styles = params.get("styles");
+  if (styles) return { kind: "style", value: styles };
+  const weekday = params.get("weekday");
+  if (weekday) return { kind: "weekday", value: weekday };
+  const ascent = params.get("ascent");
+  if (ascent) return { kind: "ascent", value: ascent };
+  return parseLogbookFilter(params.get("tickFilter"));
+}
+
 export function toggleLogbookFilter(
   current: LogbookFilter | undefined,
   next: LogbookFilter,

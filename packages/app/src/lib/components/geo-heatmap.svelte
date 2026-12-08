@@ -1,8 +1,9 @@
 <script lang="ts">
   import "maplibre-gl/dist/maplibre-gl.css";
   import { onMount } from "svelte";
-  import { Map, NavigationControl, type GeoJSONSource } from "#lib/maplibre.js";
+  import { GeolocateControl, Map, NavigationControl, ScaleControl, type GeoJSONSource } from "#lib/maplibre.js";
   import { VECTOR_STYLE } from "./location-map-helper.js";
+  import type { MapElementFeature } from "#lib/data/db/types.js";
 
   export interface HeatmapPoint {
     lat: number;
@@ -22,6 +23,11 @@
     label = "Climbing activity heatmap",
     area,
     onselect,
+    /** All mapped routes of the local dataset: rendered as individual dots at high zoom instead
+     * of the aggregated heatmap of climbed routes only (issue #407) */
+    routes = [],
+    /** Called with the feature's href when a route dot is clicked (issue #407) */
+    onopen,
   }: {
     points: HeatmapPoint[];
     label?: string;
@@ -29,6 +35,8 @@
     area?: string;
     /** Called with the selected bbox after a shift+drag lasso, or undefined when cleared (issue #406) */
     onselect?: (bbox: HeatmapBbox | undefined) => void;
+    routes?: MapElementFeature[];
+    onopen?: (href: string) => void;
   } = $props();
   let host = $state<HTMLDivElement>();
   let map = $state.raw<Map>();
@@ -132,6 +140,14 @@
     };
   }
 
+  /** The mapped routes of the local dataset, as plain points (issue #407) */
+  function routeCollection() {
+    return {
+      type: "FeatureCollection" as const,
+      features: routes.filter((feature) => feature.geometry.type === "Point"),
+    };
+  }
+
   onMount(() => {
     if (!host) return;
     map = new Map({
@@ -142,6 +158,9 @@
       attributionControl: { compact: true },
     });
     map.addControl(new NavigationControl(), "top-right");
+    // Same map context as the main map (issue #407): geolocation and a metric scale control
+    map.addControl(new GeolocateControl({ positionOptions: { enableHighAccuracy: true } }), "top-right");
+    map.addControl(new ScaleControl({ unit: "metric" }), "bottom-left");
     // Shift+drag is repurposed for the selection lasso (issue #406)
     map.boxZoom.disable();
     map.on("load", () => {
@@ -170,8 +189,37 @@
             1,
             "#ef4444",
           ],
-          "heatmap-opacity": 0.85,
+          // The aggregated heatmap fades out at high zoom, where the individual route dots of the
+          // local dataset take over (issue #407)
+          "heatmap-opacity": ["interpolate", ["linear"], ["zoom"], 10, 0.85, 13, 0.3],
         },
+      });
+      // Route-level dots (issue #407): the same point rendering as the main map's route layer,
+      // shown from the zoom where the heatmap stops being readable
+      map.addSource("activity-routes", { type: "geojson", data: routeCollection() });
+      map.addLayer({
+        id: "activity-routes",
+        type: "circle",
+        source: "activity-routes",
+        minzoom: 11,
+        paint: {
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 2.5, 12, 4, 15, 5.5, 18, 7.5],
+          "circle-color": ["get", "fillColor"],
+          "circle-stroke-color": ["get", "strokeColor"],
+          "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 8, 1, 14, 1.5, 17, 2],
+          "circle-opacity": 0.9,
+          "circle-stroke-opacity": 0.9,
+        },
+      });
+      map.on("mouseenter", "activity-routes", () => {
+        if (map) map.getCanvas().style.cursor = "pointer";
+      });
+      map.on("mouseleave", "activity-routes", () => {
+        if (map) map.getCanvas().style.cursor = "";
+      });
+      map.on("click", "activity-routes", (event) => {
+        const href = event.features?.[0]?.properties?.href;
+        if (typeof href === "string") onopen?.(href);
       });
       map.addSource("activity-area", { type: "geojson", data: areaCollection(undefined) });
       map.addLayer({
@@ -215,6 +263,12 @@
     const value = area;
     if (!ready || !map) return;
     map.getSource<GeoJSONSource>("activity-area")?.setData(areaCollection(value));
+  });
+
+  $effect(() => {
+    const features = routeCollection();
+    if (!ready || !map) return;
+    map.getSource<GeoJSONSource>("activity-routes")?.setData(features);
   });
 </script>
 

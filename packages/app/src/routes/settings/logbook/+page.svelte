@@ -8,30 +8,29 @@
   import { page } from "$app/state";
   import { goto } from "$app/navigation";
   import {
-    parseLogbookFilter,
+    readLogbookFilterFromParams,
     serializeLogbookFilter,
     toggleLogbookFilter,
+    writeLogbookFilterToParams,
     type LogbookFilter,
     type LogbookSortMode,
   } from "./logbook-filter.js";
   import { browser } from "$app/env";
 
   let filter = $state<LogbookFilter | undefined>(
-    browser ? parseLogbookFilter(page.url.searchParams.get("tickFilter")) : undefined,
+    browser ? readLogbookFilterFromParams(page.url.searchParams) : undefined,
   );
   let sort = $state<LogbookSortMode>("places");
 
   $effect(() => {
-    const next = parseLogbookFilter(page.url.searchParams.get("tickFilter"));
+    const next = readLogbookFilterFromParams(page.url.searchParams);
     if (serializeLogbookFilter(next) !== serializeLogbookFilter(filter)) filter = next;
   });
 
   function setFilter(next: LogbookFilter) {
     filter = toggleLogbookFilter(filter, next);
     const url = new URL(window.location.href);
-    const value = serializeLogbookFilter(filter);
-    if (value) url.searchParams.set("tickFilter", value);
-    else url.searchParams.delete("tickFilter");
+    writeLogbookFilterToParams(filter, url);
     void goto(url, { replace: true, shallow: true });
   }
 </script>
