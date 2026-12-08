@@ -5,6 +5,7 @@
   import { SvelteSet } from "svelte/reactivity";
   import { getItemUrl } from "#components/shell/sidebar/utils.js";
   import { Button } from "#components/ui/button/index.js";
+  import { loginPrompt } from "#lib/data/login-prompt.svelte.js";
   import { Input } from "#components/ui/input/index.js";
   import { Select } from "#components/ui/select/index.js";
   import ClimbingStyles from "#components/climbing-styles.svelte";
@@ -317,7 +318,11 @@
   {/if}
 
   {#if !appState.osmUser.loggedIn && counts.total > 0}
-    <p class="text-xs text-muted-foreground">Log in with OpenStreetMap to apply quick fixes and publish a changeset.</p>
+    <div class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+      <span>Log in with OpenStreetMap to apply quick fixes and publish a changeset.</span>
+      <!-- Opens the shared login popup like the other entry points (issue #429) -->
+      <Button size="xs" variant="outline" onclick={() => loginPrompt.open("osm")}>Log in</Button>
+    </div>
   {/if}
   {#if fixError}
     <p class="text-xs text-destructive">{fixError}</p>

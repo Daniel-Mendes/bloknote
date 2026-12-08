@@ -16,6 +16,7 @@
   import { searchState } from "./search-state.svelte.js";
   import { getAppState } from "#lib/data/app-state.js";
   import { localDb, type FilterSearch } from "#lib/data/db/local-db.svelte.js";
+  import { loginPrompt } from "#lib/data/login-prompt.svelte.js";
   import { settings } from "#lib/data/settings.svelte.js";
   import type { SearchFilters } from "#lib/data/db/types.js";
   import { getParentSlugs } from "#lib/helpers/slug.js";
@@ -498,7 +499,7 @@
                 <ContextMenu.Item onclick={() => (bulkDialog = "bookmark")}>Bookmark...</ContextMenu.Item>
               {/if}
               {#if !appState.osmUser.loggedIn && !atproto.configured}
-                <ContextMenu.Item disabled>Log in to edit selected items</ContextMenu.Item>
+                <ContextMenu.Item onclick={() => loginPrompt.open("osm")}>Log in to edit selected items</ContextMenu.Item>
               {/if}
               <ContextMenu.Separator />
               <ContextMenu.Item onclick={() => selection.clear()}>Clear selection</ContextMenu.Item>
@@ -559,7 +560,10 @@
       {:else if atproto.configured}
         <Button size="sm" class="w-full" onclick={() => (bulkDialog = "add-ticks")}>Add logs...</Button>
       {:else}
-        <p class="text-xs text-muted-foreground">Log in to OpenStreetMap for bulk actions.</p>
+        <Button size="sm" class="w-full" onclick={() => loginPrompt.open("osm")}>
+          <span class="icon-[lucide--log-in] size-4 shrink-0"></span>
+          Log in with OpenStreetMap
+        </Button>
       {/if}
     </Sidebar.Footer>
   {/if}

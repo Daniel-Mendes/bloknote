@@ -1346,9 +1346,8 @@ msgstr "Change climbing type..."
 msgid "Delete selected..."
 msgstr "Delete selected..."
 
-#: src/lib/components/shell/sidebar/app-sidebar.svelte
-msgid "Log in to OpenStreetMap for bulk actions."
-msgstr "Log in to OpenStreetMap for bulk actions."
+#~ msgid "Log in to OpenStreetMap for bulk actions."
+#~ msgstr "Log in to OpenStreetMap for bulk actions."
 
 #: src/lib/components/shell/sidebar/sidebar-bulk-dialogs.svelte
 msgid "Move to folder"
@@ -2126,13 +2125,12 @@ msgstr "Edit this page"
 msgid "<0/> Edit"
 msgstr "<0/> Edit"
 
-#: src/lib/components/shell/edit-button.svelte
+#: src/lib/components/login-prompt-dialog.svelte
 msgid "Edits are saved to OpenStreetMap, a free shared database that works across tons of apps and websites. Improve the climbing data once and every climber benefits."
 msgstr "Edits are saved to OpenStreetMap, a free shared database that works across tons of apps and websites. Improve the climbing data once and every climber benefits."
 
-#: src/lib/components/shell/edit-button.svelte
-msgid "<0/> Log in with OSM"
-msgstr "<0/> Log in with OSM"
+#~ msgid "<0/> Log in with OSM"
+#~ msgstr "<0/> Log in with OSM"
 
 #: src/lib/components/shell/osm-changes.svelte
 msgid "Review pending edits and save them to OpenStreetMap"
@@ -2193,7 +2191,9 @@ msgstr "Everything here is editable"
 msgid "Bloknote is built on OpenStreetMap: fix a name, add a grade, or map a missing route — every climber benefits."
 msgstr "Bloknote is built on OpenStreetMap: fix a name, add a grade, or map a missing route — every climber benefits."
 
+#: src/lib/components/login-prompt-dialog.svelte
 #: src/lib/components/shell/edit-nudge.svelte
+#: src/lib/components/shell/sidebar/app-sidebar.svelte
 #: src/lib/components/tick-osm-dialog.svelte
 msgid "<0/> Log in with OpenStreetMap"
 msgstr "<0/> Log in with OpenStreetMap"
@@ -3683,6 +3683,7 @@ msgid "Your rating"
 msgstr "Your rating"
 
 #: src/lib/components/route-rating.svelte
+#: src/lib/components/route-rating.svelte
 msgid "Connect Atmosphere to rate"
 msgstr "Connect Atmosphere to rate"
 
@@ -5029,3 +5030,28 @@ msgstr "Reply to another comment"
 #: src/lib/components/route-logbook.svelte
 msgid "Reply"
 msgstr "Reply"
+
+#: src/lib/components/login-prompt-dialog.svelte
+msgid "Your climbs, ratings and bookmarks live on your own ATProto identity: the data moves with you across apps."
+msgstr "Your climbs, ratings and bookmarks live on your own ATProto identity: the data moves with you across apps."
+
+#: src/lib/components/diagnostics-panel.svelte
+#: src/lib/components/login-prompt-dialog.svelte
+msgid "Log in"
+msgstr "Log in"
+
+#: src/lib/components/login-prompt-dialog.svelte
+msgid "No account yet? <0>Create one on Bluesky</0> or use any other ATProto provider."
+msgstr "No account yet? <0>Create one on Bluesky</0> or use any other ATProto provider."
+
+#: src/lib/components/login-prompt-dialog.svelte
+msgid "You are already logged in with OpenStreetMap."
+msgstr "You are already logged in with OpenStreetMap."
+
+#: src/lib/components/login-prompt-dialog.svelte
+msgid "No account yet? <0>Create one on openstreetmap.org</0>."
+msgstr "No account yet? <0>Create one on openstreetmap.org</0>."
+
+#: src/lib/components/topo/add-image-dialog.svelte
+msgid "No account yet? <0>Create one on Wikimedia Commons</0>."
+msgstr "No account yet? <0>Create one on Wikimedia Commons</0>."

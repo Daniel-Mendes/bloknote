@@ -7,6 +7,7 @@
   import { Select } from "#components/ui/select/index.js";
   import { Textarea } from "#components/ui/textarea/index.js";
   import { getAppState } from "#lib/data/app-state.js";
+  import { loginPrompt } from "#lib/data/login-prompt.svelte.js";
   import {
     explainCommonsError,
     getCommonsAccessToken,
@@ -155,7 +156,8 @@
     {#if !appState.osmUser.loggedIn}
       <div class="flex flex-col gap-2">
         <p class="text-sm text-muted-foreground">Log in with OpenStreetMap to attach images to this feature.</p>
-        <Button size="sm" onclick={() => appState.osmUser.login()}>Log in with OpenStreetMap</Button>
+        <!-- Opens the shared login popup with the signup link (issues #432 and #433) -->
+        <Button size="sm" onclick={() => loginPrompt.open("osm")}>Log in with OpenStreetMap</Button>
       </div>
     {:else}
       {#if reusableImages.length > 0}
@@ -187,6 +189,16 @@
             <span class="icon-[lucide--log-in] shrink-0 size-4"></span>
             {online.current ? "Sign in to upload an image" : "Sign in (needs a connection)"}
           </Button>
+          <!-- Signup link below the login (issue #433) -->
+          <p class="text-xs text-muted-foreground">
+            No account yet?
+            <a
+              class="underline underline-offset-2 hover:text-foreground"
+              href="https://commons.wikimedia.org/wiki/Special:CreateAccount"
+              target="_blank"
+              rel="noreferrer">Create one on Wikimedia Commons</a
+            >.
+          </p>
         </div>
       {:else}
         <div class="flex flex-col gap-3 border-t pt-3">

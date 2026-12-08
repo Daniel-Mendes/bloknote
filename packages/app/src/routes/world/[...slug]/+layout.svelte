@@ -65,6 +65,5 @@
     </Sidebar.Inset>
   </Sidebar.Provider>
   <OsmChanges />
-  <!-- Edit entry point shown when not connected: asks the user to log in with OSM (needs the app state context) -->
   <EditButton />
 </AppProvider>

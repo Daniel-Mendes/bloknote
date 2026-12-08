@@ -1,5 +1,6 @@
 <script lang="ts">
   import { atproto, sameElementRef } from "#lib/data/network/atproto.svelte.js";
+  import { loginPrompt } from "#lib/data/login-prompt.svelte.js";
   import { normalizedRatingToStars, starsToNormalizedRating } from "@bloknote/common";
   import type { OsmFeature } from "osm-api";
 
@@ -42,12 +43,17 @@
   {#each [1, 2, 3, 4, 5] as star (star)}
     <button
       type="button"
-      class="p-0.5 transition-transform group-hover/rating:scale-110 disabled:opacity-50"
+      class="p-0.5 transition-transform group-hover/rating:scale-110"
       class:cursor-pointer={atproto.configured}
       title={atproto.configured ? `Rate ${star} star${star === 1 ? "" : "s"}` : "Connect Atmosphere to rate"}
-      aria-label="Rate {star} star{star === 1 ? "" : "s"}"
-      disabled={busy || !atproto.configured}
-      onclick={() => onSetRating(star)}
+      aria-label={atproto.configured ? `Rate ${star} star${star === 1 ? "" : "s"}` : "Connect Atmosphere to rate"}
+      disabled={busy}
+      onclick={() => {
+        // Not connected: offer the shared Atmosphere login like the other ATProto entry points
+        // (issue #426)
+        if (!atproto.configured) loginPrompt.open("atproto");
+        else void onSetRating(star);
+      }}
     >
       <span
         class="icon-[lucide--star] shrink-0 size-4"

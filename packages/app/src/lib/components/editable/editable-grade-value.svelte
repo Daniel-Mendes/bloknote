@@ -7,6 +7,7 @@
   import HolyGrade from "#components/grade/holy-grade.svelte";
   import { Button } from "#components/ui/button/index.js";
   import * as Popover from "#components/ui/popover/index.js";
+  import { loginPrompt } from "#lib/data/login-prompt.svelte.js";
   import { convertGrade, getGradeFromReference, getScale, type ScaleId } from "@bloknote/holy-grade";
   import type { Key, OsmFeature } from "osm-api";
 
@@ -119,10 +120,19 @@
 <Popover.Root
   bind:open
   onOpenChange={(isOpen) => {
-    if (!isOpen) choosingScale = false;
+    if (!isOpen) {
+      choosingScale = false;
+      return;
+    }
+    // Not logged in: the grade could not be pushed to OSM, offer the shared login dialog instead
+    // of the picker (issue #435)
+    if (!appState.osmUser.loggedIn) {
+      open = false;
+      loginPrompt.open("osm");
+    }
   }}
 >
-  <Popover.Trigger disabled={!appState.osmUser.loggedIn}>
+  <Popover.Trigger>
     {#snippet child({ props })}
       {#if grade}
         <div class="group/gradewarning relative inline-flex">
