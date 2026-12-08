@@ -1170,6 +1170,7 @@ class AtProtoClient {
 
     const entry: LocalStarEntry = {
       subject: ref,
+      createdAt: new Date().toISOString(),
       label: feature.tags?.name,
     };
     // Optimistic UI (issue #283): the bookmark appears right away, the upload is retried by
@@ -1181,6 +1182,7 @@ class AtProtoClient {
       try {
         local.uri = await this.#createRemoteRecord(STAR_COLLECTION, {
           subject: entry.subject,
+          createdAt: entry.createdAt,
         });
         this.#persistStars();
       } catch (error) {
@@ -1237,6 +1239,7 @@ class AtProtoClient {
     const entry: LocalRatingEntry = {
       subject: { type: feature.type, id: feature.id },
       rating,
+      createdAt: new Date().toISOString(),
       label: feature.tags?.name,
     };
     // Optimistic UI (issue #283): the rating applies right away, #uploadPending retries on the
@@ -1249,6 +1252,7 @@ class AtProtoClient {
         local.uri = await this.#createRemoteRecord(RATING_COLLECTION, {
           subject: entry.subject,
           rating: entry.rating,
+          createdAt: entry.createdAt,
         });
         this.#persistRatings();
       } catch (error) {
