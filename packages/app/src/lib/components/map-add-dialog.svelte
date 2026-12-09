@@ -28,7 +28,7 @@
     currentSlug = "",
   }: {
     open?: boolean;
-    kind: "route" | "sector";
+    kind: "route" | "crag";
     coordinates: { lat: number; lon: number } | undefined;
     currentSlug?: string;
   } = $props();
@@ -145,9 +145,9 @@
     const newSlug =
       kind === "route"
         ? appState.createRoute(parent, selectedParentSlug, coordinates, trimmedName)
-        : appState.createArea(parent, selectedParentSlug, trimmedName);
+        : appState.createArea(parent, selectedParentSlug, trimmedName, "crag");
 
-    if (kind === "sector") {
+    if (kind === "crag") {
       setFallbackCoordinates(newSlug, coordinates);
     }
 
@@ -163,7 +163,7 @@
   <Dialog.Content class="max-w-md">
     <form onsubmit={submit} class="flex flex-col gap-4">
       <Dialog.Header>
-        <Dialog.Title>{kind === "route" ? "Add route on map" : "Add sector on map"}</Dialog.Title>
+        <Dialog.Title>{kind === "route" ? "Add route on map" : "Add crag on map"}</Dialog.Title>
         {#if coordinates}
           <Dialog.Description>
             Location: {coordinates.lat.toFixed(5)}, {coordinates.lon.toFixed(5)}
@@ -179,7 +179,7 @@
         <div class="flex flex-col gap-3">
           <label class="flex flex-col gap-1 text-sm">
             <span class="font-medium">Name (optional)</span>
-            <Input bind:value={name} placeholder={kind === "route" ? "Route name" : "Sector name"} autofocus />
+            <Input bind:value={name} placeholder={kind === "route" ? "Route name" : "Crag name"} autofocus />
           </label>
 
           <div class="flex flex-col gap-2 text-sm">
@@ -244,7 +244,7 @@
           {/snippet}
         </Dialog.Close>
         <Button type="submit" disabled={loading || !!error || !selectedParentSlug}>
-          {kind === "route" ? "Create route" : "Create sector"}
+          {kind === "route" ? "Create route" : "Create crag"}
         </Button>
       </Dialog.Footer>
     </form>

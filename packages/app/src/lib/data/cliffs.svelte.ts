@@ -89,6 +89,30 @@ export function cliffIsPending(ref: string): boolean {
   return createdCliffs.has(`cliff/${ref}`) || movedCliffs.has(`cliff/${ref}`);
 }
 
+/**
+ * Reverts the pending changes of a standalone cliff point: created points disappear, moved points
+ * restore their OSM position. Falls back to the change entry alone after a reload, when the
+ * working copies are gone (issue #473).
+ */
+export function revertCliffNodeChange(osmUser: OsmUser, slug: string): void {
+  const created = createdCliffs.get(slug);
+  if (created) {
+    createdCliffs.delete(slug);
+    osmUser.markAsDirty(created, slug, undefined);
+    return;
+  }
+  const moved = movedCliffs.get(slug);
+  if (moved) {
+    movedCliffs.delete(slug);
+    osmUser.markAsDirty(moved.final, slug, moved.initial);
+    return;
+  }
+  const change = osmUser.changes.get(slug);
+  if (!change) return;
+  if (change.initial) osmUser.markAsDirty(change.final, slug, change.initial);
+  else if (change.final) osmUser.markAsDirty(change.final, slug, undefined);
+}
+
 /** Clears the module caches and pending edits (tests only) */
 export function resetCliffsForTests() {
   cache.clear();

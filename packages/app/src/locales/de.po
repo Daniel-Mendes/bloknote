@@ -143,6 +143,11 @@ msgstr "Öffnungszeiten: {0}"
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
+#: src/lib/components/location-map.svelte
+#: src/lib/components/location-map.svelte
+#: src/lib/components/location-map.svelte
+#: src/lib/components/location-map.svelte
+#: src/lib/components/location-map.svelte
 msgid "FeatureCollection"
 msgstr "FeatureCollection"
 
@@ -154,11 +159,16 @@ msgstr "FeatureCollection"
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
+#: src/lib/components/location-map.svelte
+#: src/lib/components/location-map.svelte
+#: src/lib/components/location-map.svelte
+#: src/lib/components/location-map.svelte
 msgid "Feature"
 msgstr "Feature"
 
 #: src/lib/components/geo-heatmap.svelte
 #: src/lib/components/geo-heatmap.svelte
+#: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
@@ -184,12 +194,15 @@ msgstr "Point"
 msgid "Unnamed"
 msgstr "Unbenannt"
 
+#: src/lib/components/location-map.svelte
 #: src/routes/grade-comparison/+layout.svelte
 #: src/routes/world/[...slug]/overview-card.svelte
 msgid "Route"
 msgstr "Route"
 
+#: src/lib/components/location-map.svelte
 #: src/lib/components/map-legend.svelte
+#: src/lib/components/shell/osm-changes.svelte
 #: src/routes/grade-comparison/+layout.svelte
 #: src/routes/world/[...slug]/area-kind-picker.svelte
 msgid "Boulder"
@@ -423,6 +436,7 @@ msgid "Key"
 msgstr "Schlüssel"
 
 #: src/lib/components/editable/editable-tags.svelte
+#: src/lib/components/location-map.svelte
 #: src/lib/components/map-add-dialog.svelte
 #: src/lib/components/topo/add-image-dialog.svelte
 msgid "Add"
@@ -546,8 +560,6 @@ msgstr "Kein Name"
 msgid "Add sector"
 msgstr "Sektor hinzufügen"
 
-#: src/lib/components/location-map.svelte
-#: src/lib/components/location-map.svelte
 #: src/lib/components/shell/sidebar/app-sidebar-node.svelte
 msgid "Add route"
 msgstr "Route hinzufügen"
@@ -746,6 +758,9 @@ msgstr "Auswahl aufheben"
 msgid "Apply"
 msgstr "Anwenden"
 
+#: src/lib/components/location-map.svelte
+#: src/lib/components/location-map.svelte
+#: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
@@ -1201,9 +1216,8 @@ msgstr "Region {0} konnte nicht geladen werden."
 msgid "Add route on map"
 msgstr "Route auf der Karte hinzufügen"
 
-#: src/lib/components/map-add-dialog.svelte
-msgid "Add sector on map"
-msgstr "Sektor auf der Karte hinzufügen"
+#~ msgid "Add sector on map"
+#~ msgstr "Sektor auf der Karte hinzufügen"
 
 #. 0: coordinates.lat.toFixed(5); 1: coordinates.lon.toFixed(5)
 #: src/lib/components/map-add-dialog.svelte
@@ -1220,9 +1234,8 @@ msgstr "Region wird erkannt und Gebiete werden geladen..."
 msgid "Route name"
 msgstr "Routenname"
 
-#: src/lib/components/map-add-dialog.svelte
-msgid "Sector name"
-msgstr "Sektorname"
+#~ msgid "Sector name"
+#~ msgstr "Sektorname"
 
 #: src/lib/components/map-add-dialog.svelte
 msgid "Name (optional)"
@@ -1239,9 +1252,8 @@ msgstr "Übergeordnet"
 msgid "Create route"
 msgstr "Route erstellen"
 
-#: src/lib/components/map-add-dialog.svelte
-msgid "Create sector"
-msgstr "Sektor erstellen"
+#~ msgid "Create sector"
+#~ msgstr "Sektor erstellen"
 
 #: src/routes/settings/+page.svelte
 msgid "Choose which map providers appear in the \"Open in\" drawer. Mobile-only apps cannot be detected automatically from a web browser."
@@ -1589,6 +1601,10 @@ msgstr "Erstellt"
 
 #. 0: displayName
 #. 0: displayName
+#. 0: displayName
+#. 0: displayName
+#: src/lib/components/shell/osm-changes.svelte
+#: src/lib/components/shell/osm-changes.svelte
 #: src/lib/components/shell/osm-changes.svelte
 #: src/lib/components/shell/osm-changes.svelte
 msgid "Revert changes to {0}"
@@ -1968,9 +1984,8 @@ msgstr ""
 msgid "Fee: {0}"
 msgstr ""
 
-#: src/routes/world/[...slug]/+page.svelte
-msgid "Click on the map to place the new route."
-msgstr ""
+#~ msgid "Click on the map to place the new route."
+#~ msgstr ""
 
 #: src/lib/components/climbing-provider-links.svelte
 msgid "Search on theCrag"
@@ -2987,9 +3002,8 @@ msgstr ""
 msgid "<0/> Matching routes in their crags... {0}/{1} <1/>"
 msgstr ""
 
-#: src/lib/components/location-map.svelte
-msgid "Drag this pin onto the map to add a cliff"
-msgstr ""
+#~ msgid "Drag this pin onto the map to add a cliff"
+#~ msgstr ""
 
 #~ msgid "Bloknote{0}"
 #~ msgstr ""
@@ -3228,8 +3242,10 @@ msgstr ""
 #~ msgid "{0} route"
 #~ msgstr ""
 
-#~ msgid "Cliff"
-#~ msgstr ""
+#: src/lib/components/location-map.svelte
+#: src/lib/components/shell/osm-changes.svelte
+msgid "Cliff"
+msgstr ""
 
 #~ msgid "Sector"
 #~ msgstr ""
@@ -4158,6 +4174,7 @@ msgstr ""
 msgid "Area"
 msgstr ""
 
+#: src/lib/components/location-map.svelte
 #: src/routes/world/[...slug]/area-kind-picker.svelte
 msgid "Crag"
 msgstr ""
@@ -4635,6 +4652,7 @@ msgstr ""
 #~ msgstr ""
 
 #: src/routes/settings/logbook/ticks-list.svelte
+#: src/routes/world/[...slug]/+page.svelte
 msgid "Done"
 msgstr ""
 
@@ -4947,6 +4965,7 @@ msgstr ""
 #~ msgstr ""
 
 #: src/lib/components/geo-heatmap.svelte
+#: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
 msgid "Polygon"
@@ -5413,4 +5432,54 @@ msgstr ""
 
 #: src/routes/diagnostics/tagging/+page.svelte
 msgid "Every tagging diagnostic the app runs, scanned over the whole downloaded dataset. The scan reads the static data, so pending local edits are not included. The per-place diagnostics of an area are in its Diagnostics tab."
+msgstr ""
+
+#: src/lib/components/location-map.svelte
+msgid "Add a point here"
+msgstr ""
+
+#: src/lib/components/location-map.svelte
+msgid "Add a route, crag, boulder or cliff"
+msgstr ""
+
+#: src/lib/components/map-add-dialog.svelte
+msgid "Add crag on map"
+msgstr ""
+
+#: src/lib/components/map-add-dialog.svelte
+msgid "Crag name"
+msgstr ""
+
+#: src/lib/components/map-add-dialog.svelte
+msgid "Create crag"
+msgstr ""
+
+#. 0: base
+#: src/lib/components/shell/osm-changes.svelte
+msgid "{0} line"
+msgstr ""
+
+#. 0: base
+#: src/lib/components/shell/osm-changes.svelte
+msgid "{0} point"
+msgstr ""
+
+#. 0: changedFeature.final.nodes.length
+#: src/lib/components/shell/osm-changes.svelte
+msgid "{0} points"
+msgstr ""
+
+#. 0: placementMode
+#: src/routes/world/[...slug]/+page.svelte
+msgid "Click on the map to place the new {0}."
+msgstr ""
+
+#. 0: drawMode; 1: drawPoints.length; 2: drawPoints.length === 1 ? "point" \\: "points"; 3: drawMode === "boulder" ? "at least 3" \\: "at least 2"
+#: src/routes/world/[...slug]/+page.svelte
+msgid "Click on the map to draw the {0} ({1} {2} so far, {3} needed), then press Done."
+msgstr ""
+
+#. 0: nodesDiff.initial.length; 1: nodesDiff.final.length
+#: src/lib/components/shell/osm-changes.svelte
+msgid "Points: {0} → {1}"
 msgstr ""

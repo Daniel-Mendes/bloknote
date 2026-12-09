@@ -1,0 +1,175 @@
+import { describe, expect, it, beforeEach, vi } from "vitest";
+import type { OsmNode, OsmWay } from "osm-api";
+import { OsmUser } from "./network/osm.svelte.js";
+import {
+  cliffWayCoordinates,
+  cliffWayKey,
+  createdCliffWays,
+  editedCliffWays,
+  fetchCliffWayGeometry,
+  insertCliffWayPoint,
+  moveCliffWayNode,
+  registerCreatedCliffWay,
+  resetCliffWaysForTests,
+  revertCliffWayChange,
+  unregisterCreatedCliffWay,
+} from "./cliff-ways.svelte.js";
+import { UndoableCliffWayCreate } from "./undo/actions.js";
+import { UndoManager } from "./undo/undo-stack.js";
+import { getFeatures } from "osm-api";
+
+vi.mock("osm-api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("osm-api")>();
+  return { ...actual, getFeatures: vi.fn() };
+});
+
+function makeNode(id: number, lat: number, lon: number): OsmNode {
+  return { type: "node", id, version: 1, lat, lon, changeset: 1, timestamp: "", uid: 1, user: "tester", tags: {} };
+}
+
+function makeWay(id: number, nodes: OsmNode[], tags: Record<string, string> = { natural: "cliff" }): OsmWay {
+  return {
+    type: "way",
+    id,
+    version: 1,
+    nodes: nodes.map((node) => node.id),
+    changeset: 1,
+    timestamp: "",
+    uid: 1,
+    user: "tester",
+    tags,
+  };
+}
+
+const a = makeNode(1, 48.4, 2.6);
+const b = makeNode(2, 48.41, 2.61);
+const c = makeNode(3, 48.42, 2.62);
+
+beforeEach(() => {
+  resetCliffWaysForTests();
+  vi.mocked(getFeatures).mockReset();
+});
+
+describe("created cliff ways", () => {
+  it("creates a cliff way with its nodes and reverts it as a whole", () => {
+    const osmUser = new OsmUser();
+    const undoStack = new UndoManager();
+    const action = new UndoableCliffWayCreate(osmUser, "cliff", [
+      { lat: 48.4, lon: 2.6 },
+      { lat: 48.41, lon: 2.61 },
+    ]);
+    undoStack.do(action);
+
+    const key = action.key;
+    expect(key).toMatch(/^cliff\/w-\d+$/);
+    const entry = createdCliffWays.get(key);
+    expect(entry?.nodes).toHaveLength(2);
+    expect(entry?.way.tags).toEqual({ natural: "cliff" });
+    // The way and each of its nodes are pending changes
+    expect(osmUser.changes.has(key)).toBe(true);
+    for (const node of entry!.nodes) expect(osmUser.changes.has(`cliff/n${node.id}`)).toBe(true);
+
+    undoStack.undo();
+    expect(createdCliffWays.has(key)).toBe(false);
+    expect(osmUser.changes.size).toBe(0);
+
+    undoStack.redo();
+    expect(createdCliffWays.get(key)?.way.id).toBe(entry!.way.id);
+  });
+
+  it("closes a boulder polygon on its first node", () => {
+    const osmUser = new OsmUser();
+    const action = new UndoableCliffWayCreate(osmUser, "boulder", [
+      { lat: 48.4, lon: 2.6 },
+      { lat: 48.41, lon: 2.61 },
+      { lat: 48.42, lon: 2.62 },
+    ]);
+    action.do();
+
+    expect(action.key).toMatch(/^rock\//);
+    const entry = createdCliffWays.get(action.key)!;
+    expect(entry.way.nodes).toHaveLength(4);
+    expect(entry.way.nodes[0]).toBe(entry.way.nodes.at(-1));
+    expect(entry.way.tags).toEqual({ natural: "rock", sport: "climbing" });
+  });
+});
+
+describe("edited cliff ways", () => {
+  const mockWayFetch = () =>
+    vi.mocked(getFeatures).mockImplementation((type, ids) =>
+      Promise.resolve(
+        type === "way"
+          ? [makeWay(50, [a, b, c])]
+          : ((ids as (string | number)[]).map((id) => [a, b, c].find((n) => n.id === id)!) as never),
+      ),
+    );
+
+  it("fetches the full geometry of an existing cliff way", async () => {
+    mockWayFetch();
+    const entry = await fetchCliffWayGeometry(50);
+    expect(entry?.way.id).toBe(50);
+    expect(entry?.nodes.map((node) => node.id)).toEqual([1, 2, 3]);
+    expect(editedCliffWays.has("cliff/w50")).toBe(true);
+
+    // Memoized: the second call does not hit the API again
+    const calls = vi.mocked(getFeatures).mock.calls.length;
+    await fetchCliffWayGeometry(50);
+    expect(vi.mocked(getFeatures).mock.calls.length).toBe(calls);
+  });
+
+  it("records node moves as pending changes and reverts them", async () => {
+    mockWayFetch();
+    const osmUser = new OsmUser();
+    const entry = (await fetchCliffWayGeometry(50))!;
+    moveCliffWayNode(osmUser, "cliff/w50", b, { lat: 48.5, lon: 2.7 });
+
+    const change = osmUser.changes.get("cliff/n2");
+    expect(change?.final ? (change.final as OsmNode).lat : undefined).toBe(48.5);
+    expect(cliffWayCoordinates(entry)[1]).toEqual([2.7, 48.5]);
+
+    revertCliffWayChange(osmUser, "cliff/w50");
+    expect(osmUser.changes.size).toBe(0);
+    expect(cliffWayCoordinates(entry)[1]).toEqual([2.61, 48.41]);
+  });
+
+  it("inserts a point and reverts the whole way to its fetched geometry", async () => {
+    mockWayFetch();
+    const osmUser = new OsmUser();
+    const entry = (await fetchCliffWayGeometry(50))!;
+    insertCliffWayPoint(osmUser, "cliff/w50", 1, { lat: 48.405, lon: 2.605 });
+
+    expect(entry.way.nodes).toHaveLength(4);
+    expect(osmUser.changes.has("cliff/w50")).toBe(true);
+    // The way diff carries its changed node list: without it the change would look empty and be dropped
+    const wayDiff = osmUser.getDetailedChanges().get("cliff/w50");
+    expect(wayDiff && typeof wayDiff === "object" ? wayDiff.get("nodes") : undefined).toBeDefined();
+    const addedNode = entry.nodes.find((node) => node.id < 0)!;
+    expect(osmUser.changes.has(`cliff/n${addedNode.id}`)).toBe(true);
+
+    revertCliffWayChange(osmUser, "cliff/w50");
+    expect(entry.way.nodes).toEqual([1, 2, 3]);
+    expect(osmUser.changes.size).toBe(0);
+  });
+
+  it("reverts a created way even after its working copy is gone", () => {
+    const osmUser = new OsmUser();
+    const action = new UndoableCliffWayCreate(osmUser, "cliff", [{ lat: 48, lon: 2 }, { lat: 48.1, lon: 2.1 }]);
+    action.do();
+    const key = action.key;
+    // Simulate a reload: the in-memory maps are lost, only the changes remain
+    unregisterCreatedCliffWay(createdCliffWays.get(key)!);
+    createdCliffWays.delete(key);
+
+    revertCliffWayChange(osmUser, key);
+    expect(osmUser.changes.size).toBe(0);
+  });
+
+  it("keys created ways by their natural tag", () => {
+    const osmUser = new OsmUser();
+    const way = makeWay(50, [a, b]);
+    registerCreatedCliffWay({ way, nodes: [a, b] });
+    expect(cliffWayKey(way)).toBe("cliff/w50");
+    revertCliffWayChange(osmUser, "cliff/w50");
+    expect(createdCliffWays.has("cliff/w50")).toBe(false);
+  });
+});

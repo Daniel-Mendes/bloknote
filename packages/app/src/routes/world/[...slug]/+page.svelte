@@ -48,6 +48,7 @@
   import { getParentSlug } from "#lib/helpers/slug.js";
   import { findRoutePartPairs, isRouteBottom, isRouteTop, routeCompanionsBySlug } from "#lib/data/parse/route-parts.js";
   import { moveCliffNode } from "#lib/data/cliffs.svelte.js";
+  import { insertCliffWayPoint, moveCliffWayNode, createdCliffWays, editedCliffWays } from "#lib/data/cliff-ways.svelte.js";
   import { moveWayNode } from "#lib/data/route-ways.svelte.js";
   import type { OsmNode } from "osm-api";
   import AreaKindPicker from "./area-kind-picker.svelte";
@@ -274,9 +275,13 @@
     };
   });
 
-  let placementMode = $state<"route" | "sector" | null>(null);
+  type AddKind = "route" | "crag" | "boulder" | "cliff";
+  let placementMode = $state<"route" | "crag" | null>(null);
+  /** Drawing of a cliff line or boulder polygon from clicked map points (issue #473) */
+  let drawMode = $state<"cliff" | "boulder" | null>(null);
+  let drawPoints = $state<{ lat: number; lon: number }[]>([]);
   let addDialogOpen = $state(false);
-  let addDialogKind = $state<"route" | "sector">("route");
+  let addDialogKind = $state<"route" | "crag">("route");
   let clickedCoordinates = $state<{ lat: number; lon: number } | undefined>(undefined);
   let coordinatesCopied = $state(false);
 
@@ -288,11 +293,13 @@
   }
 
   $effect(() => {
-    if (effectiveTab !== "map") placementMode = null;
+    if (effectiveTab !== "map") cancelAdding();
   });
 
-  function togglePlacement() {
-    placementMode = placementMode ? null : "route";
+  function cancelAdding() {
+    placementMode = null;
+    drawMode = null;
+    drawPoints = [];
   }
 
   function onMapPlacementClick(coords: { lat: number; lon: number }) {
@@ -303,17 +310,52 @@
     addDialogOpen = true;
   }
 
+  function onDrawPoint(coords: { lat: number; lon: number }) {
+    drawPoints = [...drawPoints, coords];
+  }
+
+  function finishDrawing() {
+    if (!drawMode) return;
+    const minimum = drawMode === "boulder" ? 3 : 2;
+    if (drawPoints.length < minimum) return;
+    // When the selected crag is a relation, the new way becomes one of its members
+    appState.createCliffWay(drawMode, drawPoints, item.feature.type === "relation" ? itemSlug : undefined);
+    cancelAdding();
+  }
+
   // Cliffs of the region, shown on the map at high zoom while a crag is selected (issue #55)
   const showCliffs = $derived(itemType === "area");
+
+  /** The "Add" menu of the map: routes and crags everywhere, boulders and cliffs where cliffs are shown */
+  const addFeatures = $derived.by(() => {
+    if (!appState.osmUser.loggedIn) return undefined;
+    const kinds: AddKind[] = showCliffs ? ["route", "crag", "boulder", "cliff"] : ["route", "crag"];
+    return {
+      kinds,
+      active: (placementMode ?? drawMode) as AddKind | null,
+      start: (kind: AddKind) => {
+        const wasActive = (placementMode ?? drawMode) === kind;
+        cancelAdding();
+        if (wasActive) return;
+        if (kind === "cliff" || kind === "boulder") drawMode = kind;
+        else placementMode = kind;
+      },
+    };
+  });
   const cliffsEditable = $derived(showCliffs && appState.osmUser.loggedIn === true);
 
   function onCliffMove(ref: string, position: { lat: number; lon: number }) {
     void moveCliffNode(appState.osmUser, ref, position);
   }
 
-  function onCliffCreate(position: { lat: number; lon: number }) {
-    // When the selected crag is a relation, the new cliff becomes one of its members
-    appState.createCliff(position, item.feature.type === "relation" ? itemSlug : undefined);
+  function onCliffWayMove(key: string, nodeId: number, position: { lat: number; lon: number }) {
+    const entry = createdCliffWays.get(key) ?? editedCliffWays.get(key);
+    const node = entry?.nodes.find((n) => n.id === nodeId);
+    if (node) moveCliffWayNode(appState.osmUser, key, node, position);
+  }
+
+  function onCliffWayAddPoint(key: string, index: number, position: { lat: number; lon: number }) {
+    insertCliffWayPoint(appState.osmUser, key, index, position);
   }
 
   // Route ways mapped as lines (issue #375): the way children of the current item are drawn on
@@ -335,7 +377,7 @@
 
 <svelte:window
   onkeydown={(e) => {
-    if (e.key === "Escape" && placementMode) placementMode = null;
+    if (e.key === "Escape" && (placementMode || drawMode)) cancelAdding();
   }}
 />
 
@@ -469,10 +511,21 @@
 
   <Tabs.Content value="map" class="flex flex-col gap-2">
     {#if effectiveTab === "map"}
-      {#if appState.osmUser.loggedIn && placementMode}
+      {#if appState.osmUser.loggedIn && (placementMode || drawMode)}
         <div class="flex flex-wrap items-center gap-2">
-          <span class="text-xs text-muted-foreground">Click on the map to place the new route.</span>
-          <Button size="xs" variant="ghost" onclick={() => (placementMode = null)}>Cancel</Button>
+          {#if placementMode}
+            <span class="text-xs text-muted-foreground">Click on the map to place the new {placementMode}.</span>
+          {:else}
+            <span class="text-xs text-muted-foreground">
+              Click on the map to draw the {drawMode} ({drawPoints.length}
+              {drawPoints.length === 1 ? "point" : "points"} so far, {drawMode === "boulder" ? "at least 3" : "at least 2"}
+              needed), then press Done.
+            </span>
+            <Button size="xs" onclick={finishDrawing} disabled={drawPoints.length < (drawMode === "boulder" ? 3 : 2)}>
+              Done
+            </Button>
+          {/if}
+          <Button size="xs" variant="ghost" onclick={cancelAdding}>Cancel</Button>
         </div>
       {/if}
       {#await import("#lib/components/location-map.svelte")}
@@ -486,9 +539,10 @@
           {fallbackCoordinates}
           {bounds}
           {placementMode}
-          addRoute={appState.osmUser.loggedIn
-            ? { active: placementMode === "route", toggle: togglePlacement }
-            : undefined}
+          {addFeatures}
+          {drawMode}
+          {drawPoints}
+          ondrawpoint={onDrawPoint}
           onmapclick={onMapPlacementClick}
           draggable={editable}
           onmove={editable ? (pos) => appState.setCoordinates(itemSlug, pos) : undefined}
@@ -496,7 +550,8 @@
           cliffsEnabled={showCliffs}
           {cliffsEditable}
           oncliffmove={cliffsEditable ? onCliffMove : undefined}
-          oncliffcreate={cliffsEditable ? onCliffCreate : undefined}
+          oncliffwaymove={cliffsEditable ? onCliffWayMove : undefined}
+          oncliffwayaddpoint={cliffsEditable ? onCliffWayAddPoint : undefined}
           routeWays={routeWayIds}
           wayEditable={wayNodesEditable}
           onwaynodemove={wayNodesEditable ? onWayNodeMove : undefined}

@@ -19,7 +19,7 @@
   import { dataClient } from "#lib/data/network/data-client.js";
   import { localDb } from "#lib/data/db/local-db.svelte.js";
   import type { MapElementFeature, MapElementFeatureCollection } from "#lib/data/db/types.js";
-  import type { FeatureCollection } from "geojson";
+  import type { Feature, FeatureCollection } from "geojson";
   import { FEATURE_COLORS, computeSectorStats, type SectorStats } from "@bloknote/osm-climbing";
   import type { OsmFeature, OsmNode } from "osm-api";
   import { featureToType } from "#lib/data/parse/data.js";
@@ -31,6 +31,7 @@
     CLIFFS_MIN_ZOOM,
     CLIMBING_LAYERS,
     CLUSTER_COUNT_PROPERTIES,
+    DRAWING_LAYERS,
     applyElementTypeVisibility,
     cliffPopupHtml,
     clusterPieCounts,
@@ -49,6 +50,14 @@
     movedCliffs,
     type CliffPoint,
   } from "#lib/data/cliffs.svelte.js";
+  import {
+    cliffWayCoordinates,
+    createdCliffWays,
+    editedCliffWays,
+    fetchCliffWayGeometry,
+    movedCliffWayNodes,
+    type CliffWayGeometry,
+  } from "#lib/data/cliff-ways.svelte.js";
   import { getFallbackCoordinates } from "#lib/data/route-location.js";
   import MapLegend from "./map-legend.svelte";
   import ClusterChartPreview from "./cluster-chart-preview.svelte";
@@ -60,7 +69,7 @@
   let placementMarker: Marker | undefined;
   let currentOnmove: ((position: { lat: number; lon: number }) => void) | undefined;
   let currentOnmapclick: ((position: { lat: number; lon: number }) => void) | undefined;
-  let activePlacementMode: "route" | "sector" | null = null;
+  let activePlacementMode: "route" | "crag" | null = null;
   /** False until the view was first set to a place */
   let positioned = false;
   /** True once the user moved the map themselves: later target moves then re-center gently instead of flying */
@@ -120,7 +129,24 @@
   let draggingCliff: { ref: string; lon: number; lat: number } | undefined = $state.raw();
 
   let currentOnCliffMove: ((ref: string, position: { lat: number; lon: number }) => void) | undefined;
-  let currentOnCliffCreate: ((position: { lat: number; lon: number }) => void) | undefined;
+  let currentOnCliffWayMove:
+    | ((key: string, nodeId: number, position: { lat: number; lon: number }) => void)
+    | undefined;
+  let currentOnCliffWayAddPoint:
+    | ((key: string, index: number, position: { lat: number; lon: number }) => void)
+    | undefined;
+
+  /** Key of the selected cliff (`cliff/n123` point, `cliff/w123` line or `rock/w-4` boulder) */
+  let selectedCliffKey: string | undefined = $state.raw();
+  /** Node id of a cliff way node being dragged, with its live position */
+  let draggingCliffWayNode: { nodeId: number; lon: number; lat: number } | undefined = $state.raw();
+  /** DOM markers of the selected cliff: one draggable marker per point, plus point insertion buttons */
+  let cliffEditMarkers: Marker[] = [];
+
+  /** Live in-progress drawing state (cliff line or boulder polygon), synced from the instance */
+  let activeDrawMode: "cliff" | "boulder" | null = null;
+  let currentDrawPoints: { lat: number; lon: number }[] = [];
+  let currentOnDrawPoint: ((position: { lat: number; lon: number }) => void) | undefined;
 
   function cliffFeature(ref: string, name: string, created: boolean, lon: number, lat: number) {
     return {
@@ -130,14 +156,34 @@
     };
   }
 
+  /** GeoJSON geometry of a drawn cliff way: a line for cliffs, a filled polygon for boulders */
+  function cliffWayFeature(key: string, name: string, created: boolean, entry: CliffWayGeometry) {
+    const coordinates = cliffWayCoordinates(entry, draggingCliffWayNode);
+    const closed = entry.way.nodes.length > 2 && entry.way.nodes[0] === entry.way.nodes.at(-1);
+    return {
+      type: "Feature" as const,
+      geometry:
+        closed && coordinates.length >= 3
+          ? { type: "Polygon" as const, coordinates: [coordinates] }
+          : { type: "LineString" as const, coordinates },
+      properties: { ref: key, name, created, pending: true, elementType: "cliff" },
+    };
+  }
+
   function cliffFeatures(): FeatureCollection {
-    const features = cliffs.map((point) => {
-      // Cliff ways are drawn as lines with their real geometry (issue #246); nodes, relations and
-      // cliffs without geometry stay points at their center. A dragged cliff overrides the
-      // geometry with a single point at the live position.
+    const features: Feature[] = [];
+    for (const point of cliffs) {
+      // Cliff ways are drawn as lines with their real geometry (issues #246, #473): the full way
+      // nodes are fetched from OSM when the static cliffs.json only carries a decimated path.
+      // A dragged cliff overrides the geometry with a single point at the live position.
+      const edited = point.id.startsWith("w") ? editedCliffWays.get(`cliff/${point.id}`) : undefined;
+      if (edited) {
+        features.push(cliffWayFeature(`cliff/${point.id}`, point.name ?? "", false, edited));
+        continue;
+      }
       const dragging = draggingCliff?.ref === point.id ? draggingCliff : undefined;
       if (!dragging && point.geometry && point.geometry.length > 1) {
-        return {
+        features.push({
           type: "Feature" as const,
           geometry: { type: "LineString" as const, coordinates: point.geometry },
           properties: {
@@ -147,11 +193,15 @@
             pending: cliffIsPending(point.id),
             elementType: "cliff",
           },
-        };
+        });
+        continue;
       }
       const position = dragging ?? cliffPosition(point);
-      return cliffFeature(point.id, point.name ?? "", false, position.lon, position.lat);
-    });
+      features.push(cliffFeature(point.id, point.name ?? "", false, position.lon, position.lat));
+    }
+    for (const [key, entry] of createdCliffWays) {
+      features.push(cliffWayFeature(key, entry.way.tags?.name ?? "", true, entry));
+    }
     for (const node of createdCliffs.values()) {
       features.push(cliffFeature(`n${node.id}`, node.tags?.name ?? "", true, node.lon, node.lat));
     }
@@ -179,43 +229,190 @@
 
   function updateCliffLayerVisibility() {
     if (!shared?.map || !shared.map.getLayer("cliff-points")) return;
-    for (const layer of ["cliff-points", "cliff-ways", "cliff-way-labels"]) {
+    for (const layer of ["cliff-points", "cliff-ways", "cliff-way-labels", "cliff-areas"]) {
       if (shared.map.getLayer(layer)) {
         shared.map.setLayoutProperty(layer, "visibility", cliffLayerEnabled ? "visible" : "none");
       }
     }
   }
 
-  /** Green marker pinned at the center of the view, dragged onto the map to add a cliff */
-  let cliffAddMarker: Marker | undefined;
-  let cliffAddMarkerDragging = false;
+  /** At most this many cliff ways of the view get their full geometry fetched at once */
+  const MAX_CLIFF_WAY_FETCH = 150;
 
-  function updateCliffAddMarker() {
-    const map = shared?.map;
-    if (!map) return;
-    const visible = cliffLayerEnabled && cliffEditingEnabled && map.getZoom() >= CLIFFS_MIN_ZOOM;
-    if (!visible) {
-      cliffAddMarker?.remove();
-      cliffAddMarker = undefined;
+  /**
+   * Fetches the full node geometry of the cliff ways visible in the current view (issue #473):
+   * the static cliffs.json carries a decimated path — down to two points in dense regions —
+   * while editing needs every point. The fetched ways replace their decimated lines.
+   */
+  async function loadVisibleCliffWays(map: MapLibreMap) {
+    if (!cliffLayerEnabled || map.getZoom() < CLIFFS_MIN_ZOOM) return;
+    const bounds = map.getBounds();
+    const west = bounds.getWest();
+    const east = bounds.getEast();
+    const south = bounds.getSouth();
+    const north = bounds.getNorth();
+    // A cliff crossing the edge of the view has its center outside: pad the bounds
+    const marginLon = (east - west) * 0.25;
+    const marginLat = (north - south) * 0.25;
+    const ids: number[] = [];
+    for (const point of cliffs) {
+      if (!point.id.startsWith("w") || editedCliffWays.has(`cliff/${point.id}`)) continue;
+      if (
+        point.lon < west - marginLon ||
+        point.lon > east + marginLon ||
+        point.lat < south - marginLat ||
+        point.lat > north + marginLat
+      ) {
+        continue;
+      }
+      ids.push(Number(point.id.slice(1)));
+      if (ids.length >= MAX_CLIFF_WAY_FETCH) break;
+    }
+    if (ids.length === 0) return;
+    await Promise.all(ids.map((id) => fetchCliffWayGeometry(id)));
+    if (loadedRegion === cliffSlug) refreshCliffSource();
+  }
+
+  /** Pushes the in-progress drawing (cliff line or boulder polygon) into the drawing source */
+  function refreshDrawingSource(map: MapLibreMap) {
+    const source = map.getSource<GeoJSONSource>("drawing");
+    if (!source) return;
+    const features: Feature[] = currentDrawPoints.map((point) => ({
+      type: "Feature" as const,
+      geometry: { type: "Point" as const, coordinates: [point.lon, point.lat] },
+      properties: {},
+    }));
+    if (currentDrawPoints.length >= 2) {
+      const coordinates = currentDrawPoints.map((point) => [point.lon, point.lat] as [number, number]);
+      if (activeDrawMode === "boulder" && currentDrawPoints.length >= 3) coordinates.push(coordinates[0]!);
+      features.push({ type: "Feature" as const, geometry: { type: "LineString" as const, coordinates }, properties: {} });
+    }
+    source.setData({ type: "FeatureCollection", features });
+  }
+
+  /** Pushes the highlighted line of the selected cliff way into the cliff-selected source */
+  function refreshSelectedCliffSource(map: MapLibreMap) {
+    const source = map.getSource<GeoJSONSource>("cliff-selected");
+    if (!source) return;
+    const entry = selectedCliffKey
+      ? (createdCliffWays.get(selectedCliffKey) ?? editedCliffWays.get(selectedCliffKey))
+      : undefined;
+    if (!entry) {
+      source.setData({ type: "FeatureCollection", features: [] });
       return;
     }
-    if (!cliffAddMarker) {
-      cliffAddMarker = new Marker({ color: "#16a34a", draggable: true }).setLngLat(map.getCenter()).addTo(map);
-      const element = cliffAddMarker.getElement();
-      element.title = "Drag this pin onto the map to add a cliff";
-      element.style.cursor = "grab";
-      element.addEventListener("pointerdown", () => (cliffAddMarkerDragging = true));
-      element.addEventListener("pointerup", () => (cliffAddMarkerDragging = false));
-      cliffAddMarker.on("dragend", () => {
-        cliffAddMarkerDragging = false;
-        const lngLat = cliffAddMarker!.getLngLat();
-        if (currentOnCliffCreate) currentOnCliffCreate({ lat: lngLat.lat, lon: lngLat.lng });
-        // Ready for the next cliff: back to the center of the view
-        cliffAddMarker?.setLngLat(map.getCenter());
+    source.setData({
+      type: "FeatureCollection",
+      features: [
+        {
+          type: "Feature" as const,
+          geometry: { type: "LineString" as const, coordinates: cliffWayCoordinates(entry, draggingCliffWayNode) },
+          properties: {},
+        },
+      ],
+    });
+  }
+
+  function removeCliffEditMarkers() {
+    for (const marker of cliffEditMarkers) marker.remove();
+    cliffEditMarkers = [];
+  }
+
+  function cliffVertexElement(created: boolean) {
+    const element = document.createElement("div");
+    element.className = `cliff-vertex-marker${created ? " created" : ""}`;
+    return element;
+  }
+
+  function cliffInsertElement() {
+    const element = document.createElement("button");
+    element.type = "button";
+    element.className = "cliff-insert-marker";
+    element.textContent = "+";
+    element.title = "Add a point here";
+    return element;
+  }
+
+  /** Mirrored position of `a` through `b`: where a new point before/after the ends sits */
+  function extensionPoint(a: [number, number], b: [number, number]): [number, number] {
+    return [2 * a[0] - b[0], 2 * a[1] - b[1]];
+  }
+
+  /** Builds the editing markers of the selected cliff way (issue #473) */
+  function refreshCliffSelection(map: MapLibreMap) {
+    removeCliffEditMarkers();
+    refreshSelectedCliffSource(map);
+    const key = selectedCliffKey;
+    if (!cliffEditingEnabled || !key || !key.includes("/w")) return;
+    const entry = createdCliffWays.get(key) ?? editedCliffWays.get(key);
+    if (!entry) {
+      // The full geometry of an existing cliff way may not be fetched yet
+      const wayId = Number(key.slice(key.indexOf("/w") + 2));
+      if (wayId > 0) {
+        void fetchCliffWayGeometry(wayId).then((fetched) => {
+          if (selectedCliffKey === key && fetched) refreshCliffSelection(map);
+        });
+      }
+      return;
+    }
+
+    const created = createdCliffWays.has(key);
+    const closed = entry.way.nodes.length > 2 && entry.way.nodes[0] === entry.way.nodes.at(-1);
+    const coordinates = cliffWayCoordinates(entry);
+    const unique = closed ? coordinates.slice(0, -1) : coordinates;
+
+    const addVertexMarker = (position: [number, number], nodeId: number) => {
+      const marker = new Marker({ element: cliffVertexElement(created), draggable: true })
+        .setLngLat(position)
+        .addTo(map);
+      marker.on("drag", () => {
+        const lngLat = marker.getLngLat();
+        draggingCliffWayNode = { nodeId, lon: lngLat.lng, lat: lngLat.lat };
+        refreshCliffSource();
+        refreshSelectedCliffSource(map);
       });
-    } else if (!cliffAddMarkerDragging) {
-      // The marker follows the center of the view while panning
-      cliffAddMarker.setLngLat(map.getCenter());
+      marker.on("dragend", () => {
+        const drag = draggingCliffWayNode;
+        draggingCliffWayNode = undefined;
+        const lngLat = marker.getLngLat();
+        if (drag?.nodeId === nodeId) {
+          currentOnCliffWayMove?.(key, nodeId, { lat: lngLat.lat, lon: lngLat.lng });
+        }
+        refreshCliffSource();
+        refreshSelectedCliffSource(map);
+      });
+      cliffEditMarkers.push(marker);
+    };
+    unique.forEach((position, index) => addVertexMarker(position, entry.way.nodes[index]!));
+
+    const addInsertMarker = (position: [number, number], index: number) => {
+      const element = cliffInsertElement();
+      element.addEventListener("click", (e) => {
+        e.stopPropagation();
+        currentOnCliffWayAddPoint?.(key, index, { lat: position[1], lon: position[0] });
+        refreshCliffSelection(map);
+        refreshCliffSource();
+        refreshSelectedCliffSource(map);
+      });
+      const marker = new Marker({ element }).setLngLat(position).addTo(map);
+      cliffEditMarkers.push(marker);
+    };
+
+    if (closed) {
+      // A ring has no ends: one insertion button per segment, including the closing one
+      for (let i = 0; i < unique.length; i++) {
+        const a = unique[i]!;
+        const b = unique[(i + 1) % unique.length]!;
+        addInsertMarker([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], i + 1);
+      }
+    } else {
+      for (let i = 0; i + 1 < coordinates.length; i++) {
+        const a = coordinates[i]!;
+        const b = coordinates[i + 1]!;
+        addInsertMarker([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], i + 1);
+      }
+      addInsertMarker(extensionPoint(coordinates[0]!, coordinates[1]!), 0);
+      addInsertMarker(extensionPoint(coordinates.at(-1)!, coordinates.at(-2)!), coordinates.length);
     }
   }
 
@@ -600,6 +797,20 @@
         data: { type: "FeatureCollection", features: [] },
       });
     }
+    if (!map.getSource("cliff-selected")) {
+      // Highlighted line of the cliff way being edited (issue #473)
+      map.addSource("cliff-selected", {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: [] },
+      });
+    }
+    if (!map.getSource("drawing")) {
+      // In-progress cliff line or boulder polygon being drawn from clicked points (issue #473)
+      map.addSource("drawing", {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: [] },
+      });
+    }
     if (!map.getSource("route-line")) {
       map.addSource("route-line", {
         type: "geojson",
@@ -628,7 +839,7 @@
       });
     }
 
-    for (const layer of CLIMBING_LAYERS) {
+    for (const layer of [...CLIMBING_LAYERS, ...DRAWING_LAYERS]) {
       if (!map.getLayer(layer.id)) {
         map.addLayer(layer);
       }
@@ -638,52 +849,78 @@
     applyHighlightFilters(map, activeHighlightSlug);
   }
 
-  /** Current "Add route" state, synced from the LocationMap instance to the control */
-  let addRouteState: { active: boolean; toggle: () => void } | undefined;
+  /** Current "Add" state, synced from the LocationMap instance to the control */
+  type AddKind = "route" | "crag" | "boulder" | "cliff";
+  let addFeaturesState:
+    | { kinds: AddKind[]; active: AddKind | null; start: (kind: AddKind) => void }
+    | undefined;
+  const ADD_KIND_LABELS: Record<AddKind, string> = { route: "Route", crag: "Crag", boulder: "Boulder", cliff: "Cliff" };
 
-  /** "Add route" toggle, grouped with the other map commands in the top-right control cluster */
-  class AddRouteControl implements IControl {
+  /**
+   * "Add" control, grouped with the other map commands in the top-right control cluster: opens a
+   * menu to pick what to add — a route, a crag, a boulder polygon or a cliff line (issue #473).
+   */
+  class AddFeaturesControl implements IControl {
     private container: HTMLDivElement | undefined;
     private button: HTMLButtonElement | undefined;
+    private menu: HTMLDivElement | undefined;
 
     onAdd() {
       const container = document.createElement("div");
-      container.className = "maplibregl-ctrl";
+      container.className = "maplibregl-ctrl map-add-ctrl";
       const button = document.createElement("button");
       button.type = "button";
-      button.title = "Add route";
-      button.setAttribute("aria-label", "Add route");
+      button.title = "Add a route, crag, boulder or cliff";
+      button.setAttribute("aria-label", "Add");
+      button.setAttribute("aria-haspopup", "true");
       // Styled after the MapLibre controls, which stay white in every color mode
       button.className =
-        "flex h-[29px] w-[29px] cursor-pointer items-center justify-center overflow-hidden rounded-md border border-black/10 bg-white text-slate-800 shadow-[0_0_0_2px_rgba(0,0,0,0.1)] transition-colors hover:bg-slate-100 sm:w-auto sm:px-2 aria-checked:border-primary aria-checked:bg-primary aria-checked:text-primary-foreground";
+        "flex h-[29px] w-[29px] cursor-pointer items-center justify-center overflow-hidden rounded-md border border-black/10 bg-white text-slate-800 shadow-[0_0_0_2px_rgba(0,0,0,0.1)] transition-colors hover:bg-slate-100 sm:w-auto sm:px-2";
       button.innerHTML =
         '<span class="icon-[lucide--map-pin-plus] size-5 shrink-0 sm:hidden" aria-hidden="true"></span>' +
-        '<span class="hidden text-[13px] font-medium sm:inline">Add route</span>';
-      button.onclick = () => addRouteState?.toggle();
+        '<span class="hidden text-[13px] font-medium sm:inline">Add</span>';
+      button.onclick = () => this.menu?.classList.toggle("hidden");
+      const menu = document.createElement("div");
+      menu.className = "map-add-menu hidden";
+      menu.setAttribute("role", "menu");
       container.appendChild(button);
+      container.appendChild(menu);
       this.container = container;
       this.button = button;
+      this.menu = menu;
       return container;
     }
 
     onRemove() {
       this.container?.remove();
-      this.container = undefined;
-      this.button = undefined;
+      this.container = this.button = this.menu = undefined;
     }
 
-    /** Shows the button only while adding a route is possible, and highlights it while placing */
+    /** Shows the button only while adding is possible, and rebuilds the menu entries */
     update() {
-      if (!this.container) return;
-      this.container.hidden = !addRouteState;
-      this.button?.setAttribute("aria-checked", String(addRouteState?.active === true));
+      if (!this.container || !this.menu) return;
+      this.container.hidden = !addFeaturesState;
+      this.button?.setAttribute("aria-checked", String(addFeaturesState?.active != null));
+      this.menu.replaceChildren();
+      for (const kind of addFeaturesState?.kinds ?? []) {
+        const item = document.createElement("button");
+        item.type = "button";
+        item.setAttribute("role", "menuitem");
+        item.textContent = ADD_KIND_LABELS[kind];
+        if (addFeaturesState?.active === kind) item.classList.add("active");
+        item.onclick = () => {
+          this.menu?.classList.add("hidden");
+          addFeaturesState?.start(kind);
+        };
+        this.menu.appendChild(item);
+      }
     }
   }
 
-  let addRouteControl = new AddRouteControl();
+  let addFeaturesControl = new AddFeaturesControl();
 
-  function syncAddRouteControl() {
-    addRouteControl.update();
+  function syncAddFeaturesControl() {
+    addFeaturesControl.update();
   }
 
   /** Collapsible legend, grouped with the other map commands in the top-right control cluster */
@@ -946,7 +1183,7 @@
     }
 
     map.on("mousedown", (e) => {
-      if (activePlacementMode || heatmapSelecting || !e.originalEvent.shiftKey || e.originalEvent.button !== 0 || trace)
+      if (activePlacementMode || activeDrawMode || heatmapSelecting || !e.originalEvent.shiftKey || e.originalEvent.button !== 0 || trace)
         return;
       // Without the default box zoom, shift+drag would pan the map: freeze it while selecting
       e.preventDefault();
@@ -1084,7 +1321,7 @@
       terrainButton.title =
         "Toggle 3D terrain. With terrain on, drag with the right mouse button (or two fingers on a trackpad) to rotate the view.";
     }
-    map.addControl(addRouteControl, "top-right");
+    map.addControl(addFeaturesControl, "top-right");
     map.addControl(legendControl, "top-right");
     map.addControl(new ScaleControl({ unit: "metric" }), "bottom-left");
     // Shift+drag draws a selection lasso instead of the default box zoom
@@ -1115,15 +1352,17 @@
         // its children, so the area is opened through its name label, not through the fill
       ];
 
+      const CLIFF_HIT_LAYERS = ["cliff-points", "cliff-ways", "cliff-areas"];
+
       map.on("mousemove", (e) => {
-        if (activePlacementMode || heatmapSelecting) {
+        if (activePlacementMode || activeDrawMode || heatmapSelecting) {
           map.getCanvas().style.cursor = "crosshair";
           popup.remove();
           return;
         }
         // Cliff points and ways of the selected crag (issues #55, #246) hover like the other elements
         const cliffFeature = cliffLayerEnabled
-          ? map.queryRenderedFeatures(e.point, { layers: ["cliff-points", "cliff-ways"] })[0]
+          ? map.queryRenderedFeatures(e.point, { layers: CLIFF_HIT_LAYERS })[0]
           : undefined;
         // Dimmed features (excluded by the active search filters) are non-interactive: no popup (issue #219)
         const features = map.queryRenderedFeatures(e.point, { layers: interactiveLayers });
@@ -1209,20 +1448,36 @@
           currentOnmapclick(position);
           return;
         }
+        // While a cliff line or boulder polygon is being drawn, every click adds a point (issue #473)
+        if (activeDrawMode && currentOnDrawPoint) {
+          currentOnDrawPoint({ lat: e.lngLat.lat, lon: e.lngLat.lng });
+          return;
+        }
         // Cluster clicks are handled by the layer handler above (issue #196)
         if (map.getLayer("clusters") && map.queryRenderedFeatures(e.point, { layers: ["clusters"] }).length > 0) {
           return;
         }
-        // Clicking a cliff point or way shows its popup instead of navigating (issues #55, #246)
+        // Clicking a cliff point or way shows its popup, or selects it for editing (issues #55, #246, #473)
         const cliffHit = cliffLayerEnabled
-          ? map.queryRenderedFeatures(e.point, { layers: ["cliff-points", "cliff-ways"] })[0]
+          ? map.queryRenderedFeatures(e.point, { layers: CLIFF_HIT_LAYERS })[0]
           : undefined;
         if (cliffHit) {
-          popup
-            .setLngLat(e.lngLat)
-            .setHTML(cliffPopupHtml(cliffHit.properties as { ref?: string; name?: string; pending?: boolean }))
-            .addTo(map);
+          const ref = cliffHit.properties?.ref as string | undefined;
+          if (cliffEditingEnabled && ref) {
+            popup.remove();
+            selectedCliffKey = ref;
+            refreshCliffSelection(map);
+          } else {
+            popup
+              .setLngLat(e.lngLat)
+              .setHTML(cliffPopupHtml(cliffHit.properties as { ref?: string; name?: string; pending?: boolean }))
+              .addTo(map);
+          }
           return;
+        }
+        if (selectedCliffKey) {
+          selectedCliffKey = undefined;
+          refreshCliffSelection(map);
         }
         // A plain click on the map dismisses the active selection
         if (activeSelectionSlugs.length > 0) clearSidebarSelection?.();
@@ -1259,11 +1514,10 @@
         }
       });
 
-      // The cliffs are loaded at high zoom, and the add-cliff pin follows the center of the view
-      map.on("move", () => updateCliffAddMarker());
+      // The cliffs are loaded at high zoom, and their full way geometry is fetched for the view
       map.on("moveend", () => {
-        updateCliffAddMarker();
         void loadRegionCliffs(map);
+        void loadVisibleCliffWays(map);
       });
 
       void loadMapElements(map);
@@ -1291,13 +1545,17 @@
     mapHosts.push(entry);
     host.appendChild(element);
     map.resize();
-    // Instance-scoped state of the previous consumer (placement mode, add-route button) must not
+    // Instance-scoped state of the previous consumer (placement mode, add menu) must not
     // leak into the new one; the new consumer's own effects restore whatever it needs
-    addRouteState = undefined;
+    addFeaturesState = undefined;
     activePlacementMode = null;
+    activeDrawMode = null;
+    currentDrawPoints = [];
     currentOnmapclick = undefined;
+    selectedCliffKey = undefined;
+    removeCliffEditMarkers();
     map.getCanvas().style.cursor = "";
-    syncAddRouteControl();
+    syncAddFeaturesControl();
     return () => {
       const index = mapHosts.indexOf(entry);
       if (index >= 0) mapHosts.splice(index, 1);
@@ -1334,16 +1592,20 @@
     bounds,
     draggable = false,
     placementMode = null,
-    addRoute,
+    addFeatures,
+    drawMode = null,
+    drawPoints = [],
     zoom = 15,
     class: className = "",
     onmove,
     onmapclick,
+    ondrawpoint,
     companionSlugs = {},
     cliffsEnabled = false,
     cliffsEditable = false,
     oncliffmove,
-    oncliffcreate,
+    oncliffwaymove,
+    oncliffwayaddpoint,
     routeWays = [],
     wayEditable = false,
     onwaynodemove,
@@ -1354,21 +1616,30 @@
     fallbackCoordinates?: { lat: number; lon: number } | undefined;
     bounds?: { x0: number; x1: number; y0: number; y1: number } | undefined;
     draggable?: boolean;
-    placementMode?: "route" | "sector" | null;
-    /** When set, an "Add route" button is shown with the other map commands to toggle placement */
-    addRoute?: { active: boolean; toggle: () => void };
+    placementMode?: "route" | "crag" | null;
+    /** When set, an "Add" menu is shown with the other map commands to add routes, crags, boulders and cliffs */
+    addFeatures?: { kinds: AddKind[]; active: AddKind | null; start: (kind: AddKind) => void };
+    /** Drawing mode of a cliff line or boulder polygon from clicked points (issue #473) */
+    drawMode?: "cliff" | "boulder" | null;
+    /** The points placed so far in the current drawing */
+    drawPoints?: { lat: number; lon: number }[];
     zoom?: number;
     class?: string;
     onmove?: (position: { lat: number; lon: number }) => void;
     onmapclick?: (position: { lat: number; lon: number }) => void;
+    /** Called with every map click while a cliff or boulder is being drawn (issue #473) */
+    ondrawpoint?: (position: { lat: number; lon: number }) => void;
     /** Map of route slug -> companion (bottom/top of the same route) slug, highlighted together (issue #135) */
     companionSlugs?: Record<string, string>;
     /** Shows the cliffs of the region at high zoom, only while a crag is selected (issue #55) */
     cliffsEnabled?: boolean;
-    /** Shows the add-cliff pin and lets the cliff points be dragged (issue #55) */
+    /** Lets the cliff points be dragged, cliffs be selected for editing and new ones be drawn (issue #55) */
     cliffsEditable?: boolean;
     oncliffmove?: (ref: string, position: { lat: number; lon: number }) => void;
-    oncliffcreate?: (position: { lat: number; lon: number }) => void;
+    /** Records a move of a cliff way node (issue #473) */
+    oncliffwaymove?: (key: string, nodeId: number, position: { lat: number; lon: number }) => void;
+    /** Records the insertion of a new point in a cliff way (issue #473) */
+    oncliffwayaddpoint?: (key: string, index: number, position: { lat: number; lon: number }) => void;
     /** Ids of the route ways (children of the current item) drawn as lines on the map (issue #375) */
     routeWays?: number[];
     /** When set, the nodes of the currently open route way can be dragged (issue #375) */
@@ -1400,10 +1671,20 @@
     };
   });
 
-  // Reflect the "Add route" placement state in the map control
+  // Reflect the "Add" menu state and the drawing state in the map control and sources
   $effect(() => {
-    addRouteState = addRoute;
-    syncAddRouteControl();
+    addFeaturesState = addFeatures;
+    syncAddFeaturesControl();
+  });
+
+  $effect(() => {
+    activeDrawMode = drawMode;
+    currentDrawPoints = drawPoints;
+    currentOnDrawPoint = ondrawpoint;
+    if (attached && shared?.map) {
+      shared.map.getCanvas().style.cursor = drawMode ? "crosshair" : "";
+      refreshDrawingSource(shared.map);
+    }
   });
 
   function moveToTarget() {
@@ -1730,24 +2011,44 @@
     cliffLayerEnabled = cliffsEnabled;
     cliffEditingEnabled = cliffsEditable;
     currentOnCliffMove = oncliffmove;
-    currentOnCliffCreate = oncliffcreate;
+    currentOnCliffWayMove = oncliffwaymove;
+    currentOnCliffWayAddPoint = oncliffwayaddpoint;
     if (currentSlug !== cliffSlug) {
       cliffSlug = currentSlug;
       loadedRegion = "";
       cliffs = [];
     }
+    if (!cliffsEditable && selectedCliffKey) {
+      selectedCliffKey = undefined;
+      if (attached && shared?.map) refreshCliffSelection(shared.map);
+    }
     if (attached && shared?.map) {
       updateCliffLayerVisibility();
-      updateCliffAddMarker();
       void loadRegionCliffs(shared.map);
+      void loadVisibleCliffWays(shared.map);
     }
   });
 
   // Redraw the cliff layer when the pending cliff edits change
   $effect(() => {
     void createdCliffs.size;
+    void createdCliffWays.size;
+    for (const entry of editedCliffWays.values()) void entry.way.nodes.length;
     for (const change of movedCliffs.values()) void change.final;
+    for (const change of movedCliffWayNodes.values()) void change.final;
     if (attached && shared?.map) refreshCliffSource();
+  });
+
+  // Rebuild the editing markers of the selected cliff when it or its points change. Never during
+  // a live drag: rebuilding would destroy the marker being dragged.
+  $effect(() => {
+    if (draggingCliffWayNode) return;
+    selectedCliffKey;
+    void createdCliffWays.size;
+    void editedCliffWays.size;
+    for (const entry of editedCliffWays.values()) void entry.way.nodes.length;
+    for (const change of movedCliffWayNodes.values()) void change.final;
+    if (attached && shared?.map) refreshCliffSelection(shared.map);
   });
 </script>
 
@@ -1829,5 +2130,74 @@
     stroke-width: 1.5;
     stroke-linejoin: round;
     stroke-linecap: round;
+  }
+  /* Draggable vertex of the selected cliff way (issue #473) */
+  :global(.cliff-vertex-marker) {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: #2563eb;
+    border: 2px solid #ffffff;
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.2);
+    cursor: grab;
+    pointer-events: auto;
+  }
+  :global(.cliff-vertex-marker.created) {
+    background: #16a34a;
+  }
+  /* Point insertion button between the vertices of the selected cliff way (issue #473) */
+  :global(.cliff-insert-marker) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #ffffff;
+    border: 1px solid rgb(0 0 0 / 0.2);
+    color: #2563eb;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+  }
+  :global(.cliff-insert-marker:hover) {
+    background: #eff6ff;
+  }
+  /* "Add" control with its feature-kind dropdown menu (issue #473) */
+  :global(.map-add-ctrl) {
+    position: relative;
+  }
+  :global(.map-add-menu) {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    min-width: 8rem;
+    margin-top: 4px;
+    overflow: hidden;
+    background: #ffffff;
+    color: #1e293b;
+    border: 1px solid rgb(0 0 0 / 0.1);
+    border-radius: 6px;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.2);
+  }
+  :global(.map-add-menu button) {
+    padding: 6px 12px;
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+    border: none;
+    background: none;
+  }
+  :global(.map-add-menu button:hover) {
+    background: #f1f5f9;
+  }
+  :global(.map-add-menu button.active) {
+    background: var(--primary, #2563eb);
+    color: #ffffff;
   }
 </style>

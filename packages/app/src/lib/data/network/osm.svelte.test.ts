@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { OsmNode, OsmRelation } from "osm-api";
+import type { OsmNode, OsmRelation, OsmWay } from "osm-api";
 import { orderCreatedForDiffUpload } from "./osm.svelte.js";
 
 function node(id: number, name: string): OsmNode {
@@ -58,5 +58,36 @@ describe("orderCreatedForDiffUpload", () => {
     const crag = relation(-1, "Crag", [{ type: "relation", ref: -2, role: "" }]);
 
     expect(orderCreatedForDiffUpload([crag, sector, route]).map((f) => f.id)).toEqual([-3, -2, -1]);
+  });
+});
+
+describe("orderCreatedForDiffUpload with ways", () => {
+  function way(id: number, nodes: number[]): OsmWay {
+    return {
+      type: "way",
+      id,
+      version: 0,
+      changeset: 0,
+      timestamp: "",
+      uid: -1,
+      user: "",
+      nodes,
+      tags: { natural: "cliff" },
+    };
+  }
+
+  it("moves placeholder nodes before the ways referencing them", () => {
+    const n1 = node(-1, "A");
+    const n2 = node(-2, "B");
+    const cliff = way(-3, [-1, -2]);
+
+    expect(orderCreatedForDiffUpload([cliff, n1, n2]).map((f) => f.id)).toEqual([-1, -2, -3]);
+  });
+
+  it("keeps ways referencing existing nodes in place", () => {
+    const cliff = way(-1, [10, 11]);
+    const n1 = node(-2, "A");
+
+    expect(orderCreatedForDiffUpload([cliff, n1]).map((f) => f.id)).toEqual([-1, -2]);
   });
 });

@@ -156,9 +156,50 @@ export const ELEMENT_TYPE_LAYERS: Record<string, string[]> = {
   route: ["routes", "route-labels", "clusters", "cluster-count"],
   area: ["areas"],
   gym: ["gyms"],
-  cliff: ["cliffs", "cliff-points", "cliff-ways", "cliff-way-labels", "cliff-labels"],
+  cliff: ["cliffs", "cliff-points", "cliff-ways", "cliff-way-labels", "cliff-labels", "cliff-areas"],
   sector: ["sectors-fill", "sectors-label"],
 };
+
+// -------------------------------------------------------------------------------------------
+// Cliff drawing and selection (issue #473): the in-progress line/polygon being drawn with
+// clicks, and the highlighted line of the selected cliff way being edited.
+// -------------------------------------------------------------------------------------------
+
+export const DRAWING_LAYERS: LayerSpecification[] = [
+  {
+    id: "drawing-line",
+    type: "line",
+    source: "drawing",
+    filter: ["==", ["geometry-type"], "LineString"],
+    paint: {
+      "line-color": "#16a34a",
+      "line-width": 2.5,
+      "line-dasharray": [2, 2],
+    },
+  },
+  {
+    id: "drawing-points",
+    type: "circle",
+    source: "drawing",
+    filter: ["==", ["geometry-type"], "Point"],
+    paint: {
+      "circle-radius": 4.5,
+      "circle-color": "#16a34a",
+      "circle-stroke-color": "#ffffff",
+      "circle-stroke-width": 1.5,
+    },
+  },
+  {
+    id: "cliff-selected-line",
+    type: "line",
+    source: "cliff-selected",
+    paint: {
+      "line-color": "#2563eb",
+      "line-width": 4,
+    },
+  },
+];
+
 
 // -------------------------------------------------------------------------------------------
 // Cluster pies (issue #396): marker clusters render as a pie chart of the climb types they
@@ -436,9 +477,21 @@ export const CLIMBING_LAYERS: LayerSpecification[] = [
     minzoom: CLIFFS_MIN_ZOOM,
     filter: ["all", ["==", ["get", "elementType"], "cliff"], ["==", ["geometry-type"], "LineString"]],
     paint: {
-      "line-color": "#78350f",
+      "line-color": ["case", ["get", "created"], "#16a34a", "#78350f"],
       "line-width": 2.5,
       "line-opacity": DIMMED_OPACITY,
+    },
+  },
+  {
+    // Boulder polygons drawn from cliff way features (issue #473): filled like the rock they are
+    id: "cliff-areas",
+    type: "fill",
+    source: "cliff-points",
+    minzoom: CLIFFS_MIN_ZOOM,
+    filter: ["all", ["==", ["get", "elementType"], "cliff"], ["==", ["geometry-type"], "Polygon"]],
+    paint: {
+      "fill-color": "#78350f",
+      "fill-opacity": 0.25,
     },
   },
   {

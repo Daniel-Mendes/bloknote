@@ -6,7 +6,7 @@ import type { FromCurrent } from "#components/shell/providers/types.js";
 import { UndoManager } from "./undo/undo-stack";
 import {
   UndoableAreaCreate,
-  UndoableCliffCreate,
+  UndoableCliffWayCreate,
   UndoableFeatureSet,
   UndoableGroup,
   UndoableMove,
@@ -27,6 +27,8 @@ import type { Key, OsmFeature, OsmRelation } from "osm-api";
 import { getStaticIdentifier, type BasicOsmType } from "@bloknote/common";
 import { featureToType } from "./parse/data.js";
 import type { RelationMemberRef } from "./parse/diagnostics.js";
+import { cliffWayKeyForNode, revertCliffWayChange } from "./cliff-ways.svelte.js";
+import { revertCliffNodeChange } from "./cliffs.svelte.js";
 
 export interface Breadcrumbs {
   slugs: string[];
@@ -219,21 +221,36 @@ export class AppState {
   }
 
   /**
-   * Applies {@link UndoableCliffCreate} to add a natural=cliff node on the map (issue #55). When
-   * `relationSlug` points at a climbing area or crag relation, the cliff is added as a member of
-   * it. Returns the slug of the pending cliff change.
+   * Applies {@link UndoableCliffWayCreate} to draw a cliff line or boulder polygon on the map
+   * (issue #473). When `relationSlug` points at a climbing area or crag relation, the way is
+   * added as a member of it. Returns the slug of the pending cliff way change.
    */
-  createCliff(position: Coordinates, relationSlug?: string): string {
+  createCliffWay(kind: "cliff" | "boulder", positions: Coordinates[], relationSlug?: string): string {
     const relation = relationSlug ? this.tree.getReactiveNode(relationSlug) : undefined;
-    const action = new UndoableCliffCreate(
+    const action = new UndoableCliffWayCreate(
       this.osmUser,
-      position,
+      kind,
+      positions,
       relation?.feature.type === "relation"
         ? { item: relation as DataTree<OsmRelation>, slug: relationSlug! }
         : undefined,
     );
     this.undoStack.do(action);
-    return action.cliffSlug;
+    return action.key;
+  }
+
+  /**
+   * Reverts the pending OSM changes of a cliff point or cliff/boulder way (`cliff/…`, `rock/…`
+   * slugs), which live outside of the data tree and cannot go through resetFeature (issue #473).
+   */
+  revertCliffChange(slug: string) {
+    if (slug.includes("/w")) {
+      revertCliffWayChange(this.osmUser, slug);
+      return;
+    }
+    const wayKey = cliffWayKeyForNode(Number(slug.slice(slug.indexOf("/n") + 2)));
+    if (wayKey) revertCliffWayChange(this.osmUser, wayKey);
+    else revertCliffNodeChange(this.osmUser, slug);
   }
 
   #buildPromoteAreaAction(parent: DataTree, parentSlug: string): UndoablePromoteAreaToRelation | undefined {

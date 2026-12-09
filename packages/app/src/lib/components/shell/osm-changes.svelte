@@ -26,9 +26,11 @@
   const commentMissing = $derived(selected.size > AUTO_COMMENT_LIMIT && comment.trim().length < 10);
 
   /** Continents touched by the pending changes: pushing edits from several distant places at
-   * once looks suspicious to moderators and may get the changeset flagged (issue #399) */
+   * once looks suspicious to moderators and may get the changeset flagged (issue #399).
+   * Cliffs and way nodes live outside of the data tree: their slugs carry no region (issue #473). */
+  const NON_REGIONAL_SLUG = /^(cliff|rock|way-node)\//;
   const continents = $derived(
-    new Set([...appState.osmUser.changes.keys()].map((slug) => slug.split("/")[0])),
+    new Set([...appState.osmUser.changes.keys()].filter((slug) => !NON_REGIONAL_SLUG.test(slug)).map((slug) => slug.split("/")[0])),
   );
 
   $effect(() => {
@@ -82,6 +84,16 @@
       names.push(getNameOSM(final.tags ?? {}) || slug);
     }
     return names;
+  }
+
+  /** Names of the cliff and boulder changes, which live outside of the data tree (issue #473) */
+  function cliffDisplayName(slug: string, featureMeta: { tags?: Record<string, string>; type?: string } | undefined): string | undefined {
+    if (!NON_REGIONAL_SLUG.test(slug) || slug.startsWith("way-node/")) return undefined;
+    const natural = featureMeta?.tags?.natural;
+    const base = natural === "rock" ? "Boulder" : "Cliff";
+    const name = getNameOSM(featureMeta?.tags ?? {});
+    if (name) return `${base}: ${name}`;
+    return featureMeta?.type === "way" ? `${base} line` : `${base} point`;
   }
 
   async function submit() {
@@ -157,9 +169,11 @@
       <ul class="my-3 max-h-[45vh] space-y-2.5 overflow-y-auto pr-1 text-sm">
         {#each appState.osmUser.changes as [slug, changedFeature] (slug)}
           {@const diff = detailedChanges.get(slug)}
-          {@const displayName =
-            getNameOSM(changedFeature.final?.tags ?? changedFeature.initial?.tags ?? {}) || "Unnamed feature"}
           {@const featureMeta = changedFeature.final ?? changedFeature.initial}
+          {@const displayName =
+            getNameOSM(changedFeature.final?.tags ?? changedFeature.initial?.tags ?? {}) ||
+            cliffDisplayName(slug, featureMeta) ||
+            "Unnamed feature"}
           <li class="rounded-md border p-2.5">
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
@@ -198,6 +212,18 @@
                 >
                   <span class="icon-[lucide--delete] shrink-0 size-4"></span>
                 </Button>
+              {:else if NON_REGIONAL_SLUG.test(slug) && !slug.startsWith("way-node/")}
+                <!-- Cliffs and boulders live outside of the data tree: they are reverted as a
+                     whole, points included (issue #473) -->
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  title="Revert changes to {displayName}"
+                  aria-label="Revert changes to {displayName}"
+                  onclick={() => appState.revertCliffChange(slug)}
+                >
+                  <span class="icon-[lucide--delete] shrink-0 size-4"></span>
+                </Button>
               {/if}
             </div>
 
@@ -208,6 +234,9 @@
                 {/each}
                 {#if changedFeature.final.type === "relation"}
                   <div class="text-muted-foreground">{changedFeature.final.members.length} members</div>
+                {/if}
+                {#if changedFeature.final.type === "way"}
+                  <div class="text-muted-foreground">{changedFeature.final.nodes.length} points</div>
                 {/if}
               </div>
             {:else if diff === "deleted" && changedFeature.initial}
@@ -221,6 +250,7 @@
               {@const latDiff = diff.get("lat")}
               {@const lonDiff = diff.get("lon")}
               {@const membersDiff = diff.get("members")}
+              {@const nodesDiff = diff.get("nodes")}
               <div class="mt-2 space-y-0.5 border-t pt-1.5 font-mono text-xs">
                 {#each tagDiffs as [key, change] (key)}
                   {#if change}
@@ -250,6 +280,11 @@
                 {#if membersDiff}
                   <div class="text-muted-foreground">
                     Members: {membersDiff.initial.length} → {membersDiff.final.length}
+                  </div>
+                {/if}
+                {#if nodesDiff}
+                  <div class="text-muted-foreground">
+                    Points: {nodesDiff.initial.length} → {nodesDiff.final.length}
                   </div>
                 {/if}
               </div>

@@ -1,4 +1,4 @@
-import type { Key, OsmFeature, OsmChange, UploadPhase, UploadResult, OsmFeatureType, OsmRelation } from "osm-api";
+import type { Key, OsmFeature, OsmChange, UploadPhase, UploadResult, OsmFeatureType, OsmRelation, OsmWay } from "osm-api";
 
 // For Map.prototype.getOrInsert on runtimes that don't implement it yet
 import "@bloknote/common/polyfills";
@@ -73,12 +73,18 @@ export function orderCreatedForDiffUpload(features: OsmFeature[]): OsmFeature[] 
   const emitted = new Set<string>();
   /** True when the feature references a placeholder that is defined but not emitted yet */
   const blocked = (feature: OsmFeature) =>
-    feature.type === "relation" &&
-    feature.members.some((m) => {
-      if (m.ref >= 0) return false;
-      const ref = getStaticIdentifier(m.type, m.ref);
-      return defined.has(ref) && !emitted.has(ref);
-    });
+    (feature.type === "relation" &&
+      feature.members.some((m) => {
+        if (m.ref >= 0) return false;
+        const ref = getStaticIdentifier(m.type, m.ref);
+        return defined.has(ref) && !emitted.has(ref);
+      })) ||
+    (feature.type === "way" &&
+      feature.nodes.some((n) => {
+        if (n >= 0) return false;
+        const ref = getStaticIdentifier("node", n);
+        return defined.has(ref) && !emitted.has(ref);
+      }));
 
   const result: OsmFeature[] = [];
   const pending = [...features];
@@ -104,6 +110,7 @@ export type FeatureDiff =
       lon?: Diff<number | undefined>;
       type?: Diff<OsmFeatureType>;
       members?: Diff<OsmRelation["members"]>;
+      nodes?: Diff<OsmWay["nodes"]>;
     }>;
 
 /**
@@ -311,6 +318,9 @@ export class OsmUser {
     ) {
       res.set("members", { initial: initial.members, final: final.members });
     }
+    if (initial.type === "way" && final.type === "way" && !sameWayNodes(initial.nodes, final.nodes)) {
+      res.set("nodes", { initial: initial.nodes, final: final.nodes });
+    }
     // @ts-expect-error This is only valid for nodes, but will work for all types
     if (initial.lat !== final.lat) res.set("lat", { initial: initial.lat, final: final.lat });
     // @ts-expect-error This is only valid for nodes, but will work for all types
@@ -382,18 +392,26 @@ export class OsmUser {
       }
     }
 
-    // A created relation may reference placeholder members that are not part of this diff
-    // (e.g. they were created and deleted again before upload). The OSM API rejects the
-    // whole changeset in that case ("Placeholder relation not found for reference ..."),
-    // so drop these stale member references before uploading.
+    // A created relation or way may reference placeholder members/nodes that are not part of
+    // this diff (e.g. they were created and deleted again before upload). The OSM API rejects
+    // the whole changeset in that case ("Placeholder relation not found for reference ..."), so
+    // drop these stale references before uploading. A created way left without enough nodes is
+    // dropped entirely, it could not be uploaded anyway.
     const createdRefs = new Set(changeset.create.map((f) => getStaticIdentifier(f.type, f.id)));
-    const dropStaleMembers = (feature: OsmFeature): OsmFeature => {
-      if (feature.type !== "relation") return feature;
-      const members = feature.members.filter((m) => m.ref > 0 || createdRefs.has(getStaticIdentifier(m.type, m.ref)));
-      return members.length === feature.members.length ? feature : { ...feature, members };
+    const dropStaleRefs = (feature: OsmFeature): OsmFeature | undefined => {
+      if (feature.type === "relation") {
+        const members = feature.members.filter((m) => m.ref > 0 || createdRefs.has(getStaticIdentifier(m.type, m.ref)));
+        return members.length === feature.members.length ? feature : { ...feature, members };
+      }
+      if (feature.type === "way") {
+        const nodes = feature.nodes.filter((n) => n > 0 || createdRefs.has(getStaticIdentifier("node", n)));
+        if (nodes.length < 2) return undefined;
+        return nodes.length === feature.nodes.length ? feature : { ...feature, nodes };
+      }
+      return feature;
     };
-    changeset.create = changeset.create.map(dropStaleMembers);
-    changeset.modify = changeset.modify.map(dropStaleMembers);
+    changeset.create = changeset.create.map(dropStaleRefs).filter((f): f is OsmFeature => f !== undefined);
+    changeset.modify = changeset.modify.map(dropStaleRefs).filter((f): f is OsmFeature => f !== undefined);
 
     // The OSM API resolves placeholder ids only forwards in the diff document: an element
     // referencing a placeholder must be defined before it ("Placeholder relation not found for
@@ -678,6 +696,10 @@ function upstreamIsNewer(cached: OsmFeature, upstream: OsmFeature): boolean {
 
 function sameRelationMembers(a: OsmRelation["members"], b: OsmRelation["members"]): boolean {
   return a.length === b.length && a.every((member, index) => sameRelationMember(member, b[index]!));
+}
+
+function sameWayNodes(a: number[], b: number[]): boolean {
+  return a.length === b.length && a.every((id, index) => id === b[index]);
 }
 
 function sameRelationMember(a: OsmRelation["members"][number], b: OsmRelation["members"][number]): boolean {

@@ -1,6 +1,6 @@
 import { getStaticIdentifier } from "@bloknote/common";
 import type { DataTree } from "#lib/types.js";
-import type { Key, OsmFeature, OsmNode, OsmRelation } from "osm-api";
+import type { Key, OsmFeature, OsmNode, OsmRelation, OsmWay } from "osm-api";
 import type { Undoable } from "./types";
 import type { OsmUser } from "../network/osm.svelte";
 import { snapshot } from "#lib/helpers/svelte.svelte.js";
@@ -8,8 +8,8 @@ import { reversed } from "#lib/helpers/iterators.js";
 import { dataClient } from "../network/data-client.js";
 import type { AppDataTree } from "../app-data-tree.svelte.js";
 import { getCoordinates } from "@bloknote/osm-climbing";
-import { createdCliffs } from "../cliffs.svelte.js";
 import type { Coordinates } from "@bloknote/common";
+import { registerCreatedCliffWay, unregisterCreatedCliffWay } from "../cliff-ways.svelte.js";
 
 /** An undoable action can be done and undone. */
 export class OsmUndoable {
@@ -697,48 +697,65 @@ export class UndoableFeatureSet extends OsmUndoable implements Undoable {
 }
 
 /**
- * A natural=cliff node added on the map (issue #55), optionally added as a member of the
- * climbing area or crag relation it was placed in. Cliffs live outside of the data tree: they
- * are tracked in `createdCliffs` so the map can draw them, and the pending node is uploaded
- * with the next changeset.
+ * A cliff line (`natural=cliff`) or boulder polygon (`natural=rock` + `sport=climbing`) drawn on
+ * the map from clicked points (issue #473), optionally added as a member of the climbing area or
+ * crag relation it was placed in. Cliffs live outside of the data tree: the way and its nodes are
+ * tracked in `createdCliffWays` so the map can draw them, and everything is uploaded with the
+ * next changeset (nodes first, see orderCreatedForDiffUpload).
  */
-export class UndoableCliffCreate extends OsmUndoable implements Undoable {
-  /** Slug of the pending cliff node change (`cliff/n<temp id>`) */
-  cliffSlug: string;
-  #node: OsmNode;
+export class UndoableCliffWayCreate extends OsmUndoable implements Undoable {
+  /** Slug of the pending cliff way change (`cliff/w<temp id>` or `rock/w<temp id>`) */
+  key: string;
+  #way: OsmWay;
+  #nodes: OsmNode[];
   #addedMember = false;
 
   constructor(
     osmUser: OsmUser,
-    position: Coordinates,
+    kind: "cliff" | "boulder",
+    positions: Coordinates[],
     private relation?: { item: DataTree<OsmRelation>; slug: string },
   ) {
     super(osmUser);
-    this.#node = {
-      type: "node",
+    this.#nodes = positions.map((position) => ({
+      type: "node" as const,
       id: createTempOsmId(),
       version: 0,
-      tags: { natural: "cliff" },
+      tags: {},
       changeset: 0,
       lat: position.lat,
       lon: position.lon,
       timestamp: "-1",
       uid: -1,
       user: "",
+    }));
+    // A boulder is a closed way: its first node is repeated at the end
+    const nodeIds = this.#nodes.map((node) => node.id);
+    this.#way = {
+      type: "way",
+      id: createTempOsmId(),
+      version: 0,
+      tags: kind === "boulder" ? { natural: "rock", sport: "climbing" } : { natural: "cliff" },
+      changeset: 0,
+      nodes: kind === "boulder" && nodeIds.length > 0 ? [...nodeIds, nodeIds[0]!] : nodeIds,
+      timestamp: "-1",
+      uid: -1,
+      user: "",
     };
-    this.cliffSlug = `cliff/n${this.#node.id}`;
+    this.key = `${kind === "boulder" ? "rock" : "cliff"}/w${this.#way.id}`;
   }
 
   do() {
-    createdCliffs.set(this.cliffSlug, this.#node);
-    this.osmUser.markAsDirty(undefined, this.cliffSlug, this.#node);
+    registerCreatedCliffWay({ way: this.#way, nodes: this.#nodes });
+    for (const node of this.#nodes) this.osmUser.markAsDirty(undefined, `${this.key.split("/")[0]}/n${node.id}`, node);
+    this.osmUser.markAsDirty(undefined, this.key, this.#way);
 
     if (this.relation) {
       const rel = this.relation.item.feature;
-      if (!rel.members.some((m) => m.type === "node" && m.ref === this.#node.id)) {
+      if (!rel.members.some((m) => m.type === "way" && m.ref === this.#way.id)) {
         const before = snapshot(rel);
         this.#addedMember = true;
-        rel.members = [...rel.members, { type: "node", ref: this.#node.id, role: "" }];
+        rel.members = [...rel.members, { type: "way", ref: this.#way.id, role: "" }];
         this.osmUser.markAsDirty(before, this.relation.slug, rel);
       }
     }
@@ -748,11 +765,14 @@ export class UndoableCliffCreate extends OsmUndoable implements Undoable {
     if (this.relation && this.#addedMember) {
       const rel = this.relation.item.feature;
       const before = snapshot(rel);
-      rel.members = rel.members.filter((m) => !(m.type === "node" && m.ref === this.#node.id));
+      rel.members = rel.members.filter((m) => !(m.type === "way" && m.ref === this.#way.id));
       this.osmUser.markAsDirty(before, this.relation.slug, rel);
     }
-    createdCliffs.delete(this.cliffSlug);
-    // Undoing a creation cancels the pending change entirely
-    this.osmUser.markAsDirty(this.#node, this.cliffSlug, undefined);
+    unregisterCreatedCliffWay({ way: this.#way, nodes: this.#nodes });
+    for (const node of this.#nodes) {
+      // Undoing a creation cancels the pending changes entirely
+      this.osmUser.markAsDirty(node, `${this.key.split("/")[0]}/n${node.id}`, undefined);
+    }
+    this.osmUser.markAsDirty(this.#way, this.key, undefined);
   }
 }
