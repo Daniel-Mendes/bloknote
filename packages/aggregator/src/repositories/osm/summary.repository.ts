@@ -67,23 +67,6 @@ export function getSummary(osm_type: BasicOsmType, osm_id: number) {
     osm_type,
     osm_id, // ticks
   ];
-  const summary = getSummaryStatement.get(...params) as SummaryResult;
 
-  return Response.json({
-    subject: { type: osm_type, id: osm_id },
-    rating: {
-      average: summary.ratings_average,
-      count: summary.ratings_count,
-      // distribution,
-    },
-    bookmarks: {
-      count: summary.bookmarks_count,
-    },
-    comments: {
-      count: summary.comments_count,
-    },
-    ticks: {
-      count: summary.ticks_count,
-    },
-  });
+  return getSummaryStatement.get(...params) as SummaryResult;
 }

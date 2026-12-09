@@ -1,16 +1,18 @@
 import { Jetstream, LexIndexer } from "@bsky/jetstream";
 import { org } from "@bloknote/common";
 
+import { env } from "../config/env";
 import { createSqliteCursorStore } from "../database/cursor-store";
-import * as ratingsRepository from "../repositories/osm/ratings";
-import * as commentsRepository from "../repositories/osm/comments";
-import * as bookmarksRepository from "../repositories/osm/bookmarks";
-import * as ticksRepository from "../repositories/osm/ticks";
+
+import * as ratingsRepository from "../repositories/osm/ratings.repository.ts";
+import * as commentsRepository from "../repositories/osm/comments.repository.ts";
+import * as bookmarksRepository from "../repositories/osm/bookmarks.repository.ts";
+import * as ticksRepository from "../repositories/osm/ticks.repository.ts";
 
 export async function startIndexer() {
   const js = new Jetstream({
-    service: process.env.JETSTREAM_URL,
-    apiKey: process.env.JETSTREAM_API_KEY,
+    service: env.JETSTREAM_URL,
+    apiKey: env.JETSTREAM_API_KEY,
   });
 
   const indexer = new LexIndexer()
@@ -67,7 +69,7 @@ export async function startIndexer() {
       },
     });
 
-  const cursor = createSqliteCursorStore(process.env.CURSOR_STORE_ID);
+  const cursor = createSqliteCursorStore(env.CURSOR_STORE_ID);
 
   await js.runner(indexer).replay({ afterSeq: 0, cursor });
 }

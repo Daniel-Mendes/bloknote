@@ -1,16 +1,27 @@
 {
   "name": "aggregator",
+  "version": "1.0.0",
   "scripts": {
     "dev": "bun run --hot src/index.ts",
+    "build": "bun build src/index.ts --outdir dist --target bun && cp -r src/database/migrations dist/migrations",
+    "start": "bun dist/index.js",
     "db:migrate": "bun run src/database/migrate.ts"
   },
   "dependencies": {
-    "hono": "^4.13.16"
-  },
-  "devDependencies": {
     "@atproto/lex": "catalog:",
+    "@asteasolutions/zod-to-openapi": "^9.1.0",
     "@bloknote/common": "workspace:*",
     "@bsky/jetstream": "catalog:",
+    "@hono/zod-openapi": "^1.6.4",
+    "@hono/zod-validator": "catalog:",
+    "@scalar/hono-api-reference": "^0.12.30",
+    "hono": "catalog:",
+    "hono-pino": "^0.10.3",
+    "pino": "^10.4.0",
+    "pino-pretty": "^13.2.0",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
     "@types/bun": "catalog:",
     "typescript": "catalog:"
   }

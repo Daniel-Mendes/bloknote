@@ -9,8 +9,10 @@ CREATE TABLE IF NOT EXISTS comments (
   osm_id INTEGER NOT NULL,
   text TEXT NOT NULL,
 
-  created_at TEXT,
-  indexed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  created_at TEXT NOT NULL,
+  indexed_at TEXT NOT NULL DEFAULT (
+    strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+  )
 );
 
 CREATE INDEX IF NOT EXISTS idx_comments_subject
