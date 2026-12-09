@@ -228,21 +228,39 @@
     unindentPx = Number.isFinite(minDepth) && minDepth > 0 ? minDepth * INDENT_STEP_PX : 0;
     // While the tree is unindented, the static path above the list shows where in the tree we
     // are: world › continent › sub › sub of the topmost visible row (issue #436). Every segment
-    // is a link, like the breadcrumb segments of the top navigation (issue #466).
+    // is a link, like the breadcrumb segments of the top navigation (issue #466). The path ends
+    // at the last unfolded item: folded rows (collapsed folders and leaves) must not show up
+    // (issue #458).
+    const minEl = minSlug
+      ? contentRef.querySelector<HTMLElement>(`[data-tree-slug="${CSS.escape(minSlug)}"]`)
+      : undefined;
+    const slugs =
+      minEl?.dataset.treeOpen === "true"
+        ? getParentSlugs(minSlug!).concat(minSlug!)
+        : minSlug
+          ? getParentSlugs(minSlug)
+          : [];
     pathSegments =
-      unindentPx > 0 && minSlug
-        ? getParentSlugs(minSlug)
-            .concat(minSlug)
-            .map((slug) => ({
-              slug,
-              name: getLocalizedName(appState.tree.getReactiveNode(slug)?.feature) ?? "…",
-            }))
+      unindentPx > 0 && slugs.length > 0
+        ? slugs.map((slug) => ({
+            slug,
+            name: getLocalizedName(appState.tree.getReactiveNode(slug)?.feature) ?? "…",
+          }))
         : undefined;
   }
 
   function scheduleUnindent() {
     if (unindentRaf !== undefined) return;
     unindentRaf = requestAnimationFrame(computeUnindent);
+  }
+
+  let scrollEndTimer: ReturnType<typeof setTimeout> | undefined;
+  function handleScroll() {
+    // The unindent and the floating path must not move while the user is still scrolling:
+    // they are only recomputed once scrolling has stopped (issue #458). Non-scroll changes
+    // (opening nodes, resizing) still recompute immediately via scheduleUnindent.
+    clearTimeout(scrollEndTimer);
+    scrollEndTimer = setTimeout(scheduleUnindent, 150);
   }
 
   $effect(() => {
@@ -256,6 +274,7 @@
     return () => {
       ro.disconnect();
       mo.disconnect();
+      clearTimeout(scrollEndTimer);
       if (unindentRaf !== undefined) {
         cancelAnimationFrame(unindentRaf);
         unindentRaf = undefined;
@@ -408,7 +427,7 @@
       {/each}
     </div>
   {/if}
-  <Sidebar.Content bind:ref={contentRef} onscroll={scheduleUnindent} class="overflow-x-hidden">
+  <Sidebar.Content bind:ref={contentRef} onscroll={handleScroll} class="overflow-x-hidden">
     {#if searchState.active}
       <div class="flex flex-col gap-2 border-b px-3 py-2">
         <div class="flex flex-wrap gap-1">
