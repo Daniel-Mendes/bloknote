@@ -321,22 +321,37 @@ fn peek_timestamp(file: &Path) -> String {
     }
 }
 
-/// Cap on the number of coordinates kept per cliff way, to bound the size of cliffs.json
-const MAX_GEOMETRY_POINTS: usize = 100;
-/// Budget of geometry coordinates per regional cliffs.json, to bound what the app downloads at zoom 18+ (issue #415)
+/// Cap on the coordinates of a regional cliffs.json: cliff-dense regions (Utah has ~50k cliff
+/// ways) would download tens of MB otherwise. When the region exceeds the budget, every cliff
+/// line is thinned proportionally, keeping its shape and the node ids of the kept points
+/// (issue #415).
 const MAX_REGION_GEOMETRY_POINTS: usize = 400_000;
+
+/// Keeps the indices of an even spread of `max_points` items in between the first and last one.
+pub fn decimate_indices(len: usize, max_points: usize) -> Option<Vec<usize>> {
+    if len < 2 {
+        return None;
+    }
+    if len <= max_points {
+        return Some((0..len).collect());
+    }
+    let step = (len - 1) as f64 / (max_points - 1) as f64;
+    Some((0..max_points).map(|i| (i as f64 * step).round() as usize).collect())
+}
 
 /// Keeps the first, last, and an even spread of `max_points` coordinates in between.
 pub fn decimate_geometry(points: &[[f64; 2]], max_points: usize) -> Option<Vec<[f64; 2]>> {
-    if points.len() < 2 {
-        return None;
-    }
-    if points.len() <= max_points {
-        return Some(points.to_vec());
-    }
-    let step = (points.len() - 1) as f64 / (max_points - 1) as f64;
-    Some((0..max_points).map(|i| points[(i as f64 * step).round() as usize]).collect())
+    Some(
+        decimate_indices(points.len(), max_points)?
+            .iter()
+            .map(|&i| points[i])
+            .collect(),
+    )
 }
+
+/// Cap on the coordinates kept for a tree cliff way in the climbing dataset (issue #441): the
+/// dataset only displays them, the cliffs.json files carry the full editable geometry.
+const MAX_DATASET_GEOMETRY_POINTS: usize = 100;
 
 /// Way id -> decimated geometry of every cliff way of the cliffs cache (issue #441). The climbing
 /// cache is downloaded with `out center` and lacks the way geometry, so the static API injects the
@@ -347,7 +362,7 @@ pub fn way_geometries(elements: &[Obj]) -> BTreeMap<i64, Vec<[f64; 2]>> {
         .filter(|el| el_type(el) == "way")
         .filter_map(|el| {
             let geometry = el.get("geometry").and_then(geometry_points)?;
-            let geometry = decimate_geometry(&geometry, MAX_GEOMETRY_POINTS)?;
+            let geometry = decimate_geometry(&geometry, MAX_DATASET_GEOMETRY_POINTS)?;
             Some((el_id(el), geometry))
         })
         .collect()
@@ -366,7 +381,8 @@ fn geometry_points(value: &serde_json::Value) -> Option<Vec<[f64; 2]>> {
 }
 
 /// Converts an Overpass element to a CliffPoint (cliffs.ts toCliffPoint): the representative point
-/// is the middle of the geometry, and cliff ways keep their decimated line geometry (issue #246).
+/// is the middle of the geometry, and cliff ways keep their full line geometry with the node ids
+/// so the app draws and edits them from the static files alone (issues #246, #473).
 pub(crate) fn to_cliff_point(el: &Obj) -> Option<CliffPoint> {
     let geometry: Option<Vec<[f64; 2]>> = match el_type(el) {
         "way" => el.get("geometry").and_then(geometry_points),
@@ -383,19 +399,27 @@ pub(crate) fn to_cliff_point(el: &Obj) -> Option<CliffPoint> {
     };
     let [lon, lat] = coordinates;
     let tags = crate::types::el_tags(el).unwrap_or_default();
-    // Cliff ways carry their geometry so the map can draw them as lines (issue #246); relations
-    // fall back to their representative point
-    let line = if el_type(el) == "way" {
-        geometry.and_then(|g| decimate_geometry(&g, MAX_GEOMETRY_POINTS))
-    } else {
-        None
-    };
+    // Cliff ways carry their full geometry and their node ids so the map can draw and edit them
+    // without downloading anything from the OSM API (issues #246, #473); relations fall back to
+    // their representative point
+    let mut line = None;
+    let mut nodes = None;
+    if el_type(el) == "way" {
+        if let Some(geometry) = geometry {
+            nodes = el
+                .get("nodes")
+                .and_then(|n| n.as_array())
+                .map(|a| a.iter().filter_map(|v| v.as_i64()).collect::<Vec<i64>>())
+                .filter(|ids| ids.len() == geometry.len());
+            line = Some(geometry);
+        }
+    }
     let name = tags.get("name").or_else(|| tags.get("official_name")).cloned();
     // Climbing boulders are keyed `rock/…` in the app, everything else `cliff/…` (issue #473)
     let natural = tags.get("natural").map(String::as_str);
     let boulder = tags.get("climbing").map(String::as_str) == Some("boulder")
         || (natural == Some("rock") && tags.get("sport").map(String::as_str) == Some("climbing"));
-    Some(CliffPoint { id: crate::types::el_ref(el), lon, lat, name, geometry: line, boulder })
+    Some(CliffPoint { id: crate::types::el_ref(el), lon, lat, name, geometry: line, nodes, boulder })
 }
 
 ///
@@ -454,14 +478,18 @@ pub fn generate_cliff_files(
         }
         // Cliff-dense regions (Utah has ~50k cliff ways) would download tens of MB at zoom 18+:
         // when the region exceeds the coordinate budget, every cliff line is thinned
-        // proportionally, keeping its shape (issue #415)
+        // proportionally, keeping its shape and the node ids of the kept points (issue #415)
         let mut cliffs = cliffs;
         let total_points: usize = cliffs.iter().map(|cliff| cliff.geometry.as_ref().map(Vec::len).unwrap_or(0)).sum();
         let thinning = total_points as f64 / MAX_REGION_GEOMETRY_POINTS as f64;
         if thinning > 1.0 {
             for cliff in cliffs.iter_mut() {
-                if let Some(geometry) = &cliff.geometry {
-                    cliff.geometry = decimate_geometry(geometry, ((geometry.len() as f64 / thinning).round() as usize).max(2));
+                let Some(geometry) = &cliff.geometry else { continue };
+                let max = ((geometry.len() as f64 / thinning).round() as usize).max(2);
+                let Some(indices) = decimate_indices(geometry.len(), max) else { continue };
+                cliff.geometry = Some(indices.iter().map(|&i| geometry[i]).collect());
+                if let Some(nodes) = &cliff.nodes {
+                    cliff.nodes = Some(indices.iter().map(|&i| nodes[i]).collect());
                 }
             }
         }

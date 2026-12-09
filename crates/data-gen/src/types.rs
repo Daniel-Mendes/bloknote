@@ -125,6 +125,10 @@ pub struct CliffPoint {
     pub name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub geometry: Option<Vec<[f64; 2]>>,
+    /// Way node ids in the same order as the geometry points: the app draws and edits cliff ways
+    /// from the static files alone, without downloading them from the OSM API (issue #473).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub nodes: Option<Vec<i64>>,
     /// True for climbing boulders: their app keys are `rock/…` instead of `cliff/…` (issue #473).
     /// Skipped when false, so the existing cliffs.json files stay unchanged.
     #[serde(skip_serializing_if = "is_false")]

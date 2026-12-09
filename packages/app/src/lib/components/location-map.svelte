@@ -56,8 +56,10 @@
     cliffWayEntry,
     createdCliffWays,
     editedCliffWays,
+    ensureCliffWayVersioned,
     fetchCliffWayGeometry,
     movedCliffWayNodes,
+    registerStaticCliffWay,
     type CliffWayGeometry,
   } from "#lib/data/cliff-ways.svelte.js";
   import { getFallbackCoordinates } from "#lib/data/route-location.js";
@@ -242,43 +244,6 @@
     }
   }
 
-  /** At most this many cliff ways of the view get their full geometry fetched at once */
-  const MAX_CLIFF_WAY_FETCH = 150;
-
-  /**
-   * Fetches the full node geometry of the cliff ways visible in the current view (issue #473):
-   * the static cliffs.json carries a decimated path — down to two points in dense regions —
-   * while editing needs every point. The fetched ways replace their decimated lines.
-   */
-  async function loadVisibleCliffWays(map: MapLibreMap) {
-    if (!cliffLayerEnabled || map.getZoom() < CLIFFS_MIN_ZOOM) return;
-    const bounds = map.getBounds();
-    const west = bounds.getWest();
-    const east = bounds.getEast();
-    const south = bounds.getSouth();
-    const north = bounds.getNorth();
-    // A cliff crossing the edge of the view has its center outside: pad the bounds
-    const marginLon = (east - west) * 0.25;
-    const marginLat = (north - south) * 0.25;
-    const ids: number[] = [];
-    for (const point of cliffs) {
-      if (!point.id.startsWith("w") || editedCliffWays.has(cliffPointKey(point))) continue;
-      if (
-        point.lon < west - marginLon ||
-        point.lon > east + marginLon ||
-        point.lat < south - marginLat ||
-        point.lat > north + marginLat
-      ) {
-        continue;
-      }
-      ids.push(Number(point.id.slice(1)));
-      if (ids.length >= MAX_CLIFF_WAY_FETCH) break;
-    }
-    if (ids.length === 0) return;
-    await Promise.all(ids.map((id) => fetchCliffWayGeometry(id)));
-    if (loadedRegion === cliffSlug) refreshCliffSource();
-  }
-
   /** Pushes the in-progress drawing (cliff line or boulder polygon) into the drawing source */
   function refreshDrawingSource(map: MapLibreMap) {
     const source = map.getSource<GeoJSONSource>("drawing");
@@ -364,16 +329,32 @@
     refreshSelectedCliffSource(map);
     const key = cliffSelection.key;
     if (!cliffEditingEnabled || !key || !key.includes("/w")) return;
-    const entry = createdCliffWays.get(key) ?? editedCliffWays.get(key);
+    const wayId = Number(key.slice(key.indexOf("/w") + 2));
+    let entry = createdCliffWays.get(key) ?? editedCliffWays.get(key);
+    if (!entry && wayId > 0) {
+      // Build the working copy from the static cliffs.json download: the geometry and the node
+      // ids are already there, the OSM API is never used to view cliffs (issue #473)
+      const point = cliffs.find((candidate) => candidate.id === key.slice(key.indexOf("/") + 1));
+      if (point) {
+        registerStaticCliffWay(key, point);
+        entry = cliffWayEntry(key);
+      }
+    }
     if (!entry) {
-      // The full geometry of an existing cliff way may not be fetched yet
-      const wayId = Number(key.slice(key.indexOf("/w") + 2));
+      // Legacy cliffs.json without node ids: the only way to get an editable copy is the OSM API
       if (wayId > 0) {
         void fetchCliffWayGeometry(wayId).then((fetched) => {
           if (cliffSelection.key === key && fetched) refreshCliffSelection(map);
         });
       }
       return;
+    }
+    if (entry.static && wayId > 0) {
+      // The static copy carries no OSM versions: fetch the way once, so the first edit records a
+      // change the changeset upload accepts. The markers rebuild from the fetched copy.
+      void fetchCliffWayGeometry(wayId).then((fetched) => {
+        if (cliffSelection.key === key && fetched) refreshCliffSelection(map);
+      });
     }
 
     const created = createdCliffWays.has(key);
@@ -1588,10 +1569,10 @@
         }
       });
 
-      // The cliffs are loaded at high zoom, and their full way geometry is fetched for the view
+      // The cliffs are loaded at high zoom from the static cliffs.json of the region: they are
+      // never downloaded from the OSM API (issue #473)
       map.on("moveend", () => {
         void loadRegionCliffs(map);
-        void loadVisibleCliffWays(map);
       });
 
       void loadMapElements(map);
@@ -2116,7 +2097,6 @@
     if (attached && shared?.map) {
       updateCliffLayerVisibility();
       void loadRegionCliffs(shared.map);
-      void loadVisibleCliffWays(shared.map);
     }
   });
 

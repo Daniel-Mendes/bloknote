@@ -3,15 +3,18 @@ import type { OsmNode, OsmWay } from "osm-api";
 import { OsmUser } from "./network/osm.svelte.js";
 import {
   cliffWayCoordinates,
+  cliffWayEntry,
   cliffWayKey,
   cliffWayKind,
   createdCliffWays,
   deleteCliffWayPoint,
   editedCliffWays,
+  ensureCliffWayVersioned,
   fetchCliffWayGeometry,
   insertCliffWayPoint,
   moveCliffWayNode,
   registerCreatedCliffWay,
+  registerStaticCliffWay,
   resetCliffWaysForTests,
   revertCliffWayChange,
   unregisterCreatedCliffWay,
@@ -231,5 +234,55 @@ describe("edited cliff ways", () => {
     expect(cliffWayKey(way)).toBe("cliff/w50");
     revertCliffWayChange(osmUser, "cliff/w50");
     expect(createdCliffWays.has("cliff/w50")).toBe(false);
+  });
+
+  it("registers a static working copy from the cliffs.json data and upgrades it on edit", async () => {
+    const key = "cliff/w80";
+    registerStaticCliffWay(key, {
+      id: "w80",
+      lon: 2.61,
+      lat: 48.41,
+      geometry: [
+        [2.6, 48.4],
+        [2.61, 48.41],
+        [2.62, 48.42],
+      ],
+      nodes: [801, 802, 803],
+    });
+    const entry = cliffWayEntry(key)!;
+    // The static copy is drawn and selectable offline, without any OSM API download
+    expect(entry.static).toBe(true);
+    expect(entry.way.nodes).toEqual([801, 802, 803]);
+    expect(cliffWayCoordinates(entry)[1]).toEqual([2.61, 48.41]);
+
+    // The first edit fetches the way from the OSM API once, to get the current versions
+    vi.mocked(getFeatures).mockImplementation((type, ids) =>
+      Promise.resolve(
+        type === "way"
+          ? [makeWay(80, [makeNode(801, 48.4, 2.6), makeNode(802, 48.41, 2.61), makeNode(803, 48.42, 2.62)])]
+          : (((ids as number[]).map((id) => makeNode(id, 48.4, 2.6))) as never),
+      ),
+    );
+    expect(await ensureCliffWayVersioned(key)).toBe(true);
+    expect(cliffWayEntry(key)!.static).toBeUndefined();
+    // The fetched node carries its OSM version, so the recorded change uploads
+    expect(cliffWayEntry(key)!.nodes[0]!.version).toBe(1);
+  });
+
+  it("keeps the static copy when the OSM API is unreachable", async () => {
+    const key = "cliff/w81";
+    registerStaticCliffWay(key, {
+      id: "w81",
+      lon: 2.6,
+      lat: 48.4,
+      geometry: [
+        [2.6, 48.4],
+        [2.61, 48.41],
+      ],
+      nodes: [811, 812],
+    });
+    vi.mocked(getFeatures).mockRejectedValue(new Error("offline"));
+    expect(await ensureCliffWayVersioned(key)).toBe(false);
+    expect(cliffWayEntry(key)!.static).toBe(true);
   });
 });

@@ -282,9 +282,9 @@ fn matches_cliffs_query_includes_climbing_boulders() {
 
 #[test]
 fn marks_climbing_boulders_in_cliff_points() {
-    let way_with_tags = |id: i64, tags: &[(&str, &str)]| {
+    let way_with_tags = |id: i64, nodes: &[i64], tags: &[(&str, &str)]| {
         let mut el = json!({
-            "type": "way", "id": id,
+            "type": "way", "id": id, "nodes": nodes,
             "geometry": [
                 { "lon": 2.6, "lat": 48.4 },
                 { "lon": 2.61, "lat": 48.41 },
@@ -297,15 +297,22 @@ fn marks_climbing_boulders_in_cliff_points() {
         el.as_object_mut().unwrap().insert("tags".into(), tags.into());
         el.as_object().cloned().unwrap()
     };
-    let point = crate::cliffs::to_cliff_point(&way_with_tags(70, &[("natural", "stone"), ("sport", "climbing"), ("climbing", "boulder")])).unwrap();
+    let point = crate::cliffs::to_cliff_point(&way_with_tags(
+        70,
+        &[11, 12, 13, 11],
+        &[("natural", "stone"), ("sport", "climbing"), ("climbing", "boulder")],
+    ))
+    .unwrap();
     assert!(point.boulder);
-    assert!(point.geometry.is_some());
+    // The full geometry and the node ids are kept: the app edits from the static files alone
+    assert_eq!(point.geometry.unwrap().len(), 4);
+    assert_eq!(point.nodes.unwrap(), vec![11, 12, 13, 11]);
 
     // The legacy boulder tagging is recognized too
-    let legacy = crate::cliffs::to_cliff_point(&way_with_tags(71, &[("natural", "rock"), ("sport", "climbing")])).unwrap();
+    let legacy = crate::cliffs::to_cliff_point(&way_with_tags(71, &[11, 12], &[("natural", "rock"), ("sport", "climbing")])).unwrap();
     assert!(legacy.boulder);
 
-    let point = crate::cliffs::to_cliff_point(&way_with_tags(72, &[("natural", "cliff")])).unwrap();
+    let point = crate::cliffs::to_cliff_point(&way_with_tags(72, &[11, 12], &[("natural", "cliff")])).unwrap();
     assert!(!point.boulder);
 }
 

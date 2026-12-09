@@ -1,14 +1,14 @@
 import { getFeatures, type OsmNode, type OsmWay } from "osm-api";
 import { SvelteMap } from "svelte/reactivity";
-import type { Coordinates } from "@bloknote/common";
+import type { CliffPoint, Coordinates } from "@bloknote/common";
 import { createTempOsmId } from "./undo/actions.js";
 import type { OsmUser } from "./network/osm.svelte.js";
 
 /**
  * Cliffs and boulders mapped as OSM ways, drawn and edited on the map (issue #473). Their full
- * geometry never reaches the static cliffs.json (it is decimated there, down to two points in
- * dense regions): it is fetched here from the OSM API like the route ways (issue #375), so every
- * point of the line is drawn and editable.
+ * geometry with the node ids lives in the static cliffs.json files (issues #246, #473): the app
+ * never downloads cliffs from the OSM API — the ways are only fetched there when an edit needs
+ * their current versions, and for the changeset upload itself.
  */
 export type CliffWayKind = "cliff" | "boulder";
 
@@ -16,6 +16,11 @@ export interface CliffWayGeometry {
   way: OsmWay;
   /** The nodes of the way, carrying lat/lon and the version needed for edits */
   nodes: OsmNode[];
+  /**
+   * True when the copy was built from the static cliffs.json: it carries the geometry and the
+   * node ids but no OSM versions, so an edit first fetches the way from the OSM API.
+   */
+  static?: boolean;
 }
 
 /** Cliff or boulder ways drawn on the map but not uploaded to OSM yet, by slug (`cliff/w<temp id>`) */
@@ -85,6 +90,45 @@ export function unregisterCreatedCliffWay(entry: CliffWayGeometry): void {
   }
 }
 
+/**
+ * Registers a working copy of a cliff way from the static cliffs.json data (issue #473): the
+ * geometry and the node ids come from the downloaded file, so the way is drawn and selectable
+ * offline. The copy carries no OSM versions: {@link ensureCliffWayVersioned} fetches them from
+ * the OSM API the first time the way is edited.
+ */
+export function registerStaticCliffWay(key: string, point: CliffPoint): void {
+  if (!point.geometry || !point.nodes || point.geometry.length !== point.nodes.length) return;
+  if (createdCliffWays.has(key) || editedCliffWays.has(key)) return;
+  const wayId = Number(key.slice(key.indexOf("/w") + 2));
+  if (!Number.isInteger(wayId)) return;
+  const nodes: OsmNode[] = point.geometry.map((coords, index) => ({
+    type: "node",
+    id: point.nodes![index]!,
+    version: 0,
+    tags: {},
+    changeset: 0,
+    lat: coords[1]!,
+    lon: coords[0]!,
+    timestamp: "-1",
+    uid: -1,
+    user: "",
+  }));
+  const way: OsmWay = {
+    type: "way",
+    id: wayId,
+    version: 0,
+    tags: point.name ? { name: point.name } : {},
+    changeset: 0,
+    nodes: point.nodes,
+    timestamp: "-1",
+    uid: -1,
+    user: "",
+  };
+  // The static geometry is the revert baseline: it matches the OSM state of the last data build
+  initialCliffWays.set(key, { way: { ...way, nodes: [...way.nodes] }, nodes: nodes.map((node) => ({ ...node })) });
+  editedCliffWays.set(key, { way, nodes, static: true });
+}
+
 /** Fetches a cliff way with its full node geometry from the OSM API, memoized per way */
 export function fetchCliffWayGeometry(wayId: number): Promise<CliffWayGeometry | undefined> {
   let pending = geometryCache.get(wayId);
@@ -98,8 +142,13 @@ export function fetchCliffWayGeometry(wayId: number): Promise<CliffWayGeometry |
         const byId = new Map(nodes.map((node) => [node.id, node]));
         const ordered = way.nodes.map((id) => byId.get(id)).filter((node): node is OsmNode => node !== undefined);
         const key = cliffWayKey(way);
-        if (!editedCliffWays.has(key) && !createdCliffWays.has(key)) {
-          initialCliffWays.set(key, { way: { ...way, nodes: [...way.nodes] }, nodes: ordered.map((node) => ({ ...node })) });
+        const existing = editedCliffWays.get(key);
+        if (!createdCliffWays.has(key) && (!existing || existing.static)) {
+          // First copy wins as the revert baseline: a static copy already holds it
+          if (!existing) {
+            initialCliffWays.set(key, { way: { ...way, nodes: [...way.nodes] }, nodes: ordered.map((node) => ({ ...node })) });
+          }
+          // A static copy is upgraded in place: it gains the current OSM versions
           editedCliffWays.set(key, { way, nodes: ordered });
         }
         return editedCliffWays.get(key);
@@ -112,6 +161,20 @@ export function fetchCliffWayGeometry(wayId: number): Promise<CliffWayGeometry |
     geometryCache.set(wayId, pending);
   }
   return pending;
+}
+
+/**
+ * Makes sure the working copy of a cliff way carries the current OSM versions, which an edit
+ * needs: static copies (built from the cliffs.json download) fetch the way from the OSM API once,
+ * the first time it is edited. Created ways and already fetched ones resolve immediately.
+ */
+export async function ensureCliffWayVersioned(key: string): Promise<boolean> {
+  const entry = cliffWayEntry(key);
+  if (!entry || !entry.static) return true;
+  const wayId = Number(key.slice(key.indexOf("/w") + 2));
+  if (!Number.isInteger(wayId) || wayId <= 0) return false;
+  const fetched = await fetchCliffWayGeometry(wayId);
+  return !!fetched && !cliffWayEntry(key)?.static;
 }
 
 /** Current position of a cliff way node: the pending moves win over OSM */

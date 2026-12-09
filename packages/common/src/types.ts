@@ -36,11 +36,15 @@ export interface CliffPoint {
   lat: number;
   name?: string;
   /**
-   * Coordinates of the cliff mapped as a way, in [lon, lat] pairs (issue #246). Decimated to a
-   * point cap at generation time. Absent for nodes and for relations, which only carry their
-   * center.
+   * Coordinates of the cliff mapped as a way, in [lon, lat] pairs (issue #246). Absent for nodes
+   * and for relations, which only carry their center.
    */
   geometry?: [number, number][];
+  /**
+   * Way node ids in the same order as the geometry points (issue #473): they let the app draw and
+   * edit cliff ways from the static files alone, without downloading them from the OSM API.
+   */
+  nodes?: number[];
   /**
    * True for climbing boulders (issue #473): their app keys are `rock/…` instead of `cliff/…`.
    * Absent for cliffs, so the existing cliffs.json files stay unchanged.

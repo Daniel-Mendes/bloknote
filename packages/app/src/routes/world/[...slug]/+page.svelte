@@ -48,7 +48,12 @@
   import { getParentSlug } from "#lib/helpers/slug.js";
   import { findRoutePartPairs, isRouteBottom, isRouteTop, routeCompanionsBySlug } from "#lib/data/parse/route-parts.js";
   import { moveCliffNode } from "#lib/data/cliffs.svelte.js";
-  import { insertCliffWayPoint, moveCliffWayNode, createdCliffWays, editedCliffWays } from "#lib/data/cliff-ways.svelte.js";
+  import {
+    cliffWayEntry,
+    ensureCliffWayVersioned,
+    insertCliffWayPoint,
+    moveCliffWayNode,
+  } from "#lib/data/cliff-ways.svelte.js";
   import { moveWayNode } from "#lib/data/route-ways.svelte.js";
   import type { OsmNode } from "osm-api";
   import AreaKindPicker from "./area-kind-picker.svelte";
@@ -348,17 +353,30 @@
     void moveCliffNode(appState.osmUser, ref, position);
   }
 
-  function onCliffWayMove(key: string, nodeId: number, position: { lat: number; lon: number }) {
-    const entry = createdCliffWays.get(key) ?? editedCliffWays.get(key);
-    const node = entry?.nodes.find((n) => n.id === nodeId);
+  /** Editing an existing way needs its current OSM versions: static copies (built from the
+   * cliffs.json download) fetch the way once, the first time it is edited (issue #473) */
+  async function onCliffWayMove(key: string, nodeId: number, position: { lat: number; lon: number }) {
+    if (!(await ensureCliffWayVersioned(key))) {
+      console.warn(`Could not fetch the current state of ${key} from the OSM API: the move was not recorded`);
+      return;
+    }
+    const node = cliffWayEntry(key)?.nodes.find((n) => n.id === nodeId);
     if (node) moveCliffWayNode(appState.osmUser, key, node, position);
   }
 
-  function onCliffWayAddPoint(key: string, index: number, position: { lat: number; lon: number }) {
+  async function onCliffWayAddPoint(key: string, index: number, position: { lat: number; lon: number }) {
+    if (!(await ensureCliffWayVersioned(key))) {
+      console.warn(`Could not fetch the current state of ${key} from the OSM API: the point was not added`);
+      return;
+    }
     insertCliffWayPoint(appState.osmUser, key, index, position);
   }
 
-  function onCliffWayDeletePoint(key: string, nodeId: number) {
+  async function onCliffWayDeletePoint(key: string, nodeId: number) {
+    if (!(await ensureCliffWayVersioned(key))) {
+      console.warn(`Could not fetch the current state of ${key} from the OSM API: the point was not removed`);
+      return;
+    }
     appState.deleteCliffWayPoint(key, nodeId);
   }
 
