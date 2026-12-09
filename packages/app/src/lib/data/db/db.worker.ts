@@ -18,7 +18,6 @@ import { buildSectorContour, extractRouteStyle, FEATURE_COLORS, ROUTE_STYLE_COLO
 import type { DbRequest, DbResponse, MapElementFeature, NearbyCandidate, OsmRefEntry, TickRouteMatch } from "./types";
 import { getSubtreeDiagnosticStatus, type DiagnosticStatus } from "#lib/data/parse/diagnostics.js";
 import { buildFilterQuery, toMatchQuery } from "./filter-query.js";
-import { isRoutePartOf } from "#lib/data/parse/route-parts.js";
 
 /** Bump when the tables change: the database is then downloaded again */
 const SCHEMA = 8;
@@ -286,6 +285,11 @@ async function computeSubtreeStats(
   // The whole subtree is already cached (a previous identical run): only the direct children
   // need resolving, from the cache or from their own row for the leaves.
   if (subtreeStatsCache.has(rootSlug)) {
+    // Children of a route element are parts of it: they carry no stats of their own
+    const parent = db.selectValue("SELECT data FROM elements WHERE slug = ?", [rootSlug]) as string | undefined;
+    if (parent && featureToType(JSON.parse(parent)) === "route") {
+      return { stats: subtreeStatsCache.get(rootSlug)!, children: {} };
+    }
     const children: Record<string, SectorStats> = {};
     for (const [slug, data] of db.selectArrays("SELECT slug, data FROM elements WHERE parent_slug = ?", [rootSlug])) {
       const cached = subtreeStatsCache.get(slug as string);
@@ -304,8 +308,15 @@ async function computeSubtreeStats(
   // dropped as soon as its stats are computed, so only the (small) stats stay in memory.
   const ownStats = new Map<string, SectorStats>();
   const childSlugs = new Map<string, string[]>();
+  // Slugs of the route elements of the subtree: their children are parts of the route, skipped
+  // entirely so they do not inflate the stats (parents sort before their children in the walk)
+  const routeParents = new Set<string>();
   let rows = 0;
   for (const { slug, parentSlug, feature } of iterateSubtreeRows(db, rootSlug)) {
+    // Registered before the skip: a skipped segment way is itself a route element, its own
+    // points must be skipped as well
+    if (feature.type !== "geographic" && featureToType(feature) === "route") routeParents.add(slug);
+    if (routeParents.has(parentSlug)) continue;
     childSlugs.set(parentSlug, (childSlugs.get(parentSlug) ?? []).concat(slug));
     ownStats.set(slug, feature.type === "geographic" ? emptySectorStats() : computeClimbStats(feature as OsmFeature));
     if (++rows % 500 === 0) await new Promise((resolve) => setTimeout(resolve));
@@ -674,6 +685,13 @@ async function handle(req: DbRequest): Promise<DbResponse> {
       return { id: req.id, type: "node", data: data === undefined ? undefined : JSON.parse(data) };
     }
     case "getChildren": {
+      // Children of a route element (a route way, a via ferrata relation) are parts of it:
+      // bottom/top points, split segments and their own points. They stay in the dataset but are
+      // omitted from the tree: the route is the single sidebar entry, and its OSM data shows them.
+      const parent = db.selectValue("SELECT data FROM elements WHERE slug = ?", [req.slug]) as string | undefined;
+      if (parent && featureToType(JSON.parse(parent)) === "route") {
+        return { id: req.id, type: "children", data: {} };
+      }
       const rows = db.selectArrays("SELECT slug, data FROM elements WHERE parent_slug = ?", [req.slug]);
       const data = Object.fromEntries(rows.map(([slug, json]) => [slug as string, JSON.parse(json as string)]));
       return { id: req.id, type: "children", data };
@@ -702,8 +720,18 @@ async function handle(req: DbRequest): Promise<DbResponse> {
             [req.slug, req.slug.length + 1, `${req.slug}/`, 2001],
           )
         : db.selectArrays("SELECT slug, data FROM elements WHERE type != 'geographic' LIMIT 2001");
+      const parsed = rows
+        .slice(0, 2000)
+        .map(([slug, json]) => [slug as string, JSON.parse(json as string) as DataJSON] as const);
+      const bySlug = new Map(parsed);
+      // Children of a route element are parts of it: excluded from the subtree diagnostics, they
+      // would report the bottom/top points of a way route as duplicates of the route itself
       const features = Object.fromEntries(
-        rows.slice(0, 2000).map(([slug, json]) => [slug as string, JSON.parse(json as string) as DataJSON]),
+        parsed.filter(([slug, feature]) => {
+          if (feature.type === "geographic") return true;
+          const parent = bySlug.get(getParentSlug(slug) ?? "");
+          return !parent || parent.type === "geographic" || featureToType(parent) !== "route";
+        }),
       );
       const status = getSubtreeDiagnosticStatus(features);
       const cached = rows.length <= 2000 || status !== "clean" ? status : undefined;
@@ -819,7 +847,11 @@ async function handle(req: DbRequest): Promise<DbResponse> {
       const features: MapElementFeature[] = [];
 
       for (const { slug, type, parentSlug, lat, lon, item } of parsedItems) {
-        if (isRoutePartOf(item, parsedBySlug.get(parentSlug))) continue;
+        // Children of a route element (a route way, a via ferrata relation) are parts of it:
+        // bottom/top points, split segments and their own points. The route is the single map
+        // entry, drawn as a line by the way-line layer.
+        const parent = parsedBySlug.get(parentSlug);
+        if (parent && parent.type !== "geographic" && featureToType(parent) === "route") continue;
         const tags = item.tags ?? {};
         const isCliff = tags.natural === "cliff";
 

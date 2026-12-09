@@ -90,9 +90,8 @@ export const load: LayoutLoad<LayoutLoadType> = async ({ params, fetch, url }) =
     const response = await fetch(`${base}/api/${osmIndexFile(osm.type, osm.id)}`);
     if (!response.ok) return undefined;
     const index: Record<string, string> = await response.json();
-    // Route parts (bottom/top points, split via ferrata segments) carry no page of their own:
-    // the pipeline indexes them at the nearest ancestor page, the parent route, whose OSM data
-    // shows the parts.
+    // Route parts (bottom/top points, split via ferrata segments) are not indexed at all: an OSM
+    // id never resolves to a part, they are shown by the OSM data of their parent route page.
     return index[osm.id];
   }
 };

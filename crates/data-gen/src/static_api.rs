@@ -298,9 +298,6 @@ pub fn write_static_api(options: &StaticApiOptions, elements: &Elements, cliff_g
     let mut geographic_tree = TreeNode::default();
     // Current slug of every OSM feature, by index file
     let mut osm_index: HashMap<String, BTreeMap<i64, String>> = HashMap::new();
-    // Slug paths (relative to the world directory) of the route parts, excluded from
-    // children.json, download.json and the RSS feeds: the route is the single sidebar entry
-    let mut parts: BTreeSet<String> = BTreeSet::new();
     let mut no_tags = 0usize;
     let mut empty_tags = 0usize;
     let mut cliffs = 0usize;
@@ -356,25 +353,9 @@ pub fn write_static_api(options: &StaticApiOptions, elements: &Elements, cliff_g
             // Route parts (bottom/top points, split via ferrata segments, ...) carry no page of
             // their own: the parent route is the single sidebar entry, and its OSM data shows the
             // parts. They still get a data.json at their positional slug so the app can download
-            // their data, and their OSM id resolves to the nearest ancestor page, the parent route.
-            let index_path = match entries.iter().rposition(|entry| !entry.part) {
-                Some(last_page) => {
-                    let page: Vec<String> = location
-                        .iter()
-                        .cloned()
-                        .chain(entries[..=last_page].iter().map(|entry| entry.slug.clone()))
-                        .collect();
-                    page.join("/")
-                }
-                None => unreachable!("the root element always carries a page"),
-            };
-            let index_path = index_path["world/".len()..].to_string();
-
+            // their data, but no osm-index entry: an OSM id never resolves to a part.
             if walk.part {
-                parts.insert(path_string.strip_prefix("world/").unwrap_or(&path_string).to_string());
                 write_json(&options.out_api_directory.join(&path_string).join("data.json"), &Value::Object(el.clone()));
-                let index_file = crate::types::osm_index_file(el_type(el), el_id(el));
-                osm_index.entry(index_file).or_default().insert(el_id(el), index_path);
                 continue;
             }
 
@@ -422,7 +403,7 @@ pub fn write_static_api(options: &StaticApiOptions, elements: &Elements, cliff_g
 
             write_json(&options.out_api_directory.join(&path_string).join("data.json"), &Value::Object(el.clone()));
             let index_file = crate::types::osm_index_file(el_type(&el), el_id(&el));
-            osm_index.entry(index_file).or_default().insert(el_id(&el), index_path);
+            osm_index.entry(index_file).or_default().insert(el_id(&el), path_string["world/".len()..].to_string());
         }
     }
     println!("no tags: {no_tags}");
@@ -472,7 +453,7 @@ pub fn write_static_api(options: &StaticApiOptions, elements: &Elements, cliff_g
     }
 
     println!("Writing static child and download endpoints");
-    write_static_api_metadata(&options.out_api_directory.join("world"), options.rss_previous_versions_cache, &parts);
+    write_static_api_metadata(&options.out_api_directory.join("world"), options.rss_previous_versions_cache);
 }
 
 /// Writes the data.json of a geographic folder, then recurses into its children.
@@ -504,9 +485,8 @@ struct RecentFeature {
 }
 
 /// Gathers every recent OSM feature of the built tree with its full display path
-/// (collectRecentFeatures). Directories are walked in sorted order. Route parts (`parts`) are
-/// skipped: they carry a data.json but are not sidebar features.
-fn collect_recent_features(directory: &Path, slug: &str, path: &mut Vec<String>, parts: &BTreeSet<String>, entries: &mut Vec<RecentFeature>) {
+/// (collectRecentFeatures). Directories are walked in sorted order.
+fn collect_recent_features(directory: &Path, slug: &str, path: &mut Vec<String>, entries: &mut Vec<RecentFeature>) {
     let mut child_dirs: Vec<String> = Vec::new();
     let data_path = directory.join("data.json");
     let data = std::fs::read(&data_path).ok().and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok());
@@ -547,10 +527,7 @@ fn collect_recent_features(directory: &Path, slug: &str, path: &mut Vec<String>,
     child_dirs.sort();
     for child in child_dirs {
         let child_slug = if slug.is_empty() { child.clone() } else { format!("{slug}/{child}") };
-        if parts.contains(&child_slug) {
-            continue;
-        }
-        collect_recent_features(&directory.join(&child), &child_slug, path, parts, entries);
+        collect_recent_features(&directory.join(&child), &child_slug, path, entries);
     }
 }
 
@@ -662,10 +639,9 @@ fn fetch_previous_versions(features: Vec<&Obj>, cache: &mut PreviousVersionsCach
 }
 
 /// Writes children.json, feed.xml, download.json and data-version.json (writeStaticApiMetadata).
-/// Route parts (`parts`) are skipped: they carry a data.json but are not sidebar entries.
-fn write_static_api_metadata(world_directory: &Path, cache_file: &Path, parts: &BTreeSet<String>) {
+fn write_static_api_metadata(world_directory: &Path, cache_file: &Path) {
     let mut entries: Vec<RecentFeature> = Vec::new();
-    collect_recent_features(world_directory, "", &mut Vec::new(), parts, &mut entries);
+    collect_recent_features(world_directory, "", &mut Vec::new(), &mut entries);
     entries.sort_by(|a, b| {
         let timestamp = |feature: &Obj| feature.get("timestamp").and_then(|t| t.as_str()).and_then(crate::util::parse_iso_ms).unwrap_or(0);
         timestamp(&b.feature).cmp(&timestamp(&a.feature))
@@ -708,7 +684,7 @@ fn write_static_api_metadata(world_directory: &Path, cache_file: &Path, parts: &
 
     // Every node of the world, written once at the root for the app to download
     let mut download: serde_json::Map<String, Value> = serde_json::Map::new();
-    visit(world_directory, "", &groups, &mut download, parts);
+    visit(world_directory, "", &groups, &mut download);
     let download_json = serde_json::to_string(&Value::Object(download)).expect("download.json serialization failed");
     let _ = std::fs::write(world_directory.join("download.json"), &download_json);
     // The version is the generation date, so clients can show how old their downloaded data is.
@@ -728,8 +704,7 @@ fn write_static_api_metadata(world_directory: &Path, cache_file: &Path, parts: &
 }
 
 /// Recursive walk writing children.json and feed.xml in every directory (the `visit` closure).
-/// Route parts (`parts`) are skipped: they carry a data.json but are not sidebar entries.
-fn visit(directory: &Path, slug: &str, groups: &[(String, Vec<rss::ChangesetEntry>)], download: &mut serde_json::Map<String, Value>, parts: &BTreeSet<String>) -> Option<Value> {
+fn visit(directory: &Path, slug: &str, groups: &[(String, Vec<rss::ChangesetEntry>)], download: &mut serde_json::Map<String, Value>) -> Option<Value> {
     let data_path = directory.join("data.json");
     let data = std::fs::read(&data_path).ok().and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok());
     let mut child_dirs: Vec<String> = Vec::new();
@@ -745,10 +720,7 @@ fn visit(directory: &Path, slug: &str, groups: &[(String, Vec<rss::ChangesetEntr
     let mut children: serde_json::Map<String, Value> = serde_json::Map::new();
     for name in child_dirs {
         let child_slug = if slug.is_empty() { name.clone() } else { format!("{slug}/{name}") };
-        if parts.contains(&child_slug) {
-            continue;
-        }
-        if let Some(child_data) = visit(&directory.join(&name), &child_slug, groups, download, parts) {
+        if let Some(child_data) = visit(&directory.join(&name), &child_slug, groups, download) {
             children.insert(child_slug.clone(), child_data.clone());
             download.insert(child_slug, child_data);
         }

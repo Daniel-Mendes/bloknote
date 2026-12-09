@@ -5,6 +5,7 @@ import type { DataJSONRecord } from "#lib/types.js";
 import { localDb } from "../db/local-db.svelte";
 import type { MapElementFeatureCollection, TopLevelPoint } from "../db/types";
 import { settings } from "../settings.svelte";
+import { featureToType } from "../parse/data.js";
 import type { DataTree } from "#lib/types.js";
 import type { OsmFeature } from "osm-api";
 
@@ -142,7 +143,12 @@ class DataClient {
       );
     }
     if (await this.localReady()) return localDb.getChildren(slug);
-    return this.fetchJson<DataJSONRecord>(slug, "children.json", customFetch);
+    const children = await this.fetchJson<DataJSONRecord>(slug, "children.json", customFetch);
+    if (!children) return undefined;
+    // Children of a route element (a route way, a via ferrata relation) are parts of it: they are
+    // in the dataset, but the route is the single sidebar entry, so they are omitted from the tree
+    const parent = await this.getNode(slug, customFetch);
+    return parent && featureToType(parent) === "route" ? {} : children;
   }
 
   /** Only available once the whole dataset is downloaded */
