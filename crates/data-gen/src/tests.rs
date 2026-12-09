@@ -293,3 +293,41 @@ fn route_point_roles_come_from_the_climbing_tag() {
     assert_eq!(crate::static_api::route_point_role(&plain), None);
 }
 
+fn relation(id: i64, tags: &[(&str, &str)]) -> Obj {
+    let mut el = json!({ "type": "relation", "id": id });
+    let tags: serde_json::Map<String, serde_json::Value> =
+        tags.iter().map(|(k, v)| (k.to_string(), json!(v))).collect();
+    el.as_object_mut().unwrap().insert("tags".into(), tags.into());
+    el.as_object().cloned().unwrap()
+}
+
+#[test]
+fn route_grouping_relations_are_detected() {
+    let ferrata = relation(1, &[("type", "route"), ("route", "via_ferrata"), ("climbing", "route"), ("name", "Via")]);
+    let sector = relation(2, &[("type", "site"), ("climbing", "crag"), ("name", "Sector")]);
+    let multipitch = relation(3, &[("type", "route"), ("climbing", "route"), ("name", "Big wall")]);
+    assert!(crate::static_api::is_route_grouping_relation(&ferrata));
+    assert!(crate::static_api::is_route_grouping_relation(&multipitch));
+    assert!(!crate::static_api::is_route_grouping_relation(&sector));
+    assert!(!crate::static_api::is_route_grouping_relation(&way(4, &[], &[("highway", "via_ferrata")])));
+}
+
+#[test]
+fn colliding_route_siblings_get_a_free_slug_suffix() {
+    use crate::static_api::slug_suffix;
+    use std::collections::BTreeSet;
+    let bottom = feature(1, &[("climbing", "route_bottom"), ("name", "X")]);
+    let segment = way(2, &[5], &[("highway", "via_ferrata"), ("name", "X")]);
+    let route = relation(3, &[("type", "route"), ("climbing", "route"), ("name", "X")]);
+    let sector = relation(4, &[("type", "site"), ("climbing", "crag"), ("name", "S")]);
+    // Route points are suffixed with their role
+    assert_eq!(slug_suffix(None, &bottom, "p/x", &BTreeSet::new()), Some("-bottom".to_string()));
+    // Members of a route relation get a numeric suffix, skipping already taken slugs
+    assert_eq!(slug_suffix(Some(&route), &segment, "p/x", &BTreeSet::new()), Some("-2".to_string()));
+    let mut visited = BTreeSet::new();
+    visited.insert("p/x-2".to_string());
+    assert_eq!(slug_suffix(Some(&route), &segment, "p/x", &visited), Some("-3".to_string()));
+    // Same-named siblings of a sector are genuine duplicates: still reported
+    assert_eq!(slug_suffix(Some(&sector), &segment, "p/x", &BTreeSet::new()), None);
+}
+

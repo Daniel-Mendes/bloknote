@@ -198,6 +198,42 @@ pub(crate) fn route_point_role(el: &Obj) -> Option<&'static str> {
     }
 }
 
+/// True when the relation groups the segments of one climbing route (via ferrata, multipitch):
+/// its members legitimately share the relation's name, so same-named siblings are connected
+/// segments, not duplicates.
+pub(crate) fn is_route_grouping_relation(el: &Obj) -> bool {
+    el_type(el) == "relation"
+        && el_tag(el, "type") == Some("route")
+        && (el_tag(el, "climbing") == Some("route")
+            || el_tag(el, "route") == Some("via_ferrata")
+            || el_tag(el, "highway") == Some("via_ferrata"))
+}
+
+/// Slug suffix disambiguating a colliding element from a same-named sibling: route points
+/// (climbing=route_bottom / route_top) are suffixed with their role, other members of a route
+/// grouping relation (the split segments of a via ferrata) with a number. None when the collision
+/// is a genuine duplicate that must be reported (two distinct routes sharing a name in a sector).
+pub(crate) fn slug_suffix(
+    parent: Option<&Obj>,
+    el: &Obj,
+    path_string: &str,
+    visited: &BTreeSet<String>,
+) -> Option<String> {
+    if let Some(role) = route_point_role(el) {
+        let candidate = format!("{path_string}-{role}");
+        return (!visited.contains(&candidate)).then(|| format!("-{role}"));
+    }
+    if parent.map(is_route_grouping_relation).unwrap_or(false) {
+        for n in 2..1000 {
+            let candidate = format!("{path_string}-{n}");
+            if !visited.contains(&candidate) {
+                return Some(format!("-{n}"));
+            }
+        }
+    }
+    None
+}
+
 /// One entry of world/diagnostics.json (issue #420): the minimal description of an impacted place,
 /// enough for the app to re-query it from OSM and link to it.
 fn diagnostic_entry(el: &Obj, coordinates: Option<(f64, f64)>) -> Value {
@@ -308,13 +344,14 @@ pub fn write_static_api(options: &StaticApiOptions, elements: &Elements, cliff_g
             let mut complete_path: Vec<String> = location.iter().chain(osm_path.iter()).cloned().collect();
             let mut path_string = complete_path.join("/");
             if visited.contains(&path_string) {
-                // The route_bottom/route_top points of a route way (via ferratas, multipitches)
-                // share the way's name and are connected by it: their slugs would collide and one
-                // point would silently overwrite the other. Disambiguate with the point's role
-                // instead of reporting a build error (issue #135).
-                if let Some(role) = route_point_role(&el) {
+                // Sibling members of the same route often share its name: the bottom/top points
+                // of a route way or relation (via ferratas, multipitches) and the split segments
+                // of a route grouping relation. They are connected by their parent, so
+                // disambiguate the slug instead of reporting a build error where one element
+                // silently overwrites the other (issue #135).
+                if let Some(suffix) = slug_suffix(path.last(), &el, &path_string, &visited) {
                     if let Some(segment) = complete_path.last_mut() {
-                        *segment = format!("{segment}-{role}");
+                        segment.push_str(&suffix);
                     }
                     path_string = complete_path.join("/");
                 }
