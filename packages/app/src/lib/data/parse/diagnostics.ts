@@ -17,7 +17,7 @@ import { findDuplicatedRoutePartNames, isRoutePartOf } from "./route-parts.js";
 import { getName } from "./data.js";
 import { getParentSlug } from "#lib/helpers/slug.js";
 import { getDefaultGradingScales } from "./region-grading.js";
-import { getScale, type ScaleId } from "@bloknote/holy-grade";
+import { getScale, getReference, convertGrade, type ScaleId } from "@bloknote/holy-grade";
 
 export type DiagnosticSeverity = "error" | "warning";
 export type DiagnosticStatus = "clean" | DiagnosticSeverity;
@@ -407,6 +407,47 @@ export function getFeatureDiagnostics(
       tags: ["climbing"],
       fixes: [{ label: "Change to climbing=area", patch: { set: { climbing: "area" } } }],
     });
+  }
+
+  // Grade range tags (issue #467): a place advertising climbing:grade:<scale>:min/max must not
+  // have child routes graded below the min or above the max
+  if (children && featureType === "area") {
+    const routeRefs = new Map<OsmFeature, { ref: number; value: string; scale: ScaleId }>();
+    for (const child of children) {
+      if (featureToTypeOSM(child) !== "route") continue;
+      const grade = getGrade(child.tags ?? {});
+      const scaleId = grade?.v.scale;
+      const ref = grade && scaleId !== undefined && scaleId !== "unknown" ? getReference(grade.v.v, scaleId) : undefined;
+      if (grade && scaleId !== undefined && scaleId !== "unknown" && ref !== undefined) {
+        routeRefs.set(child, { ref, value: grade.v.v, scale: scaleId });
+      }
+    }
+    for (const [gradeTag, scale] of gradeTags) {
+      const minTag = `${gradeTag}:min` as Key;
+      const maxTag = `${gradeTag}:max` as Key;
+      const min = nonEmpty(tags[minTag]) ? getReference(tags[minTag]!, scale) : undefined;
+      const max = nonEmpty(tags[maxTag]) ? getReference(tags[maxTag]!, scale) : undefined;
+      if (min === undefined && max === undefined) continue;
+      for (const [child, childGrade] of routeRefs) {
+        const below = min !== undefined && childGrade.ref < min;
+        const above = max !== undefined && childGrade.ref > max;
+        if (!below && !above) continue;
+        const tag = below ? minTag : maxTag;
+        const childName = getName(child) ?? `route ${child.id}`;
+        // The fix expresses the child's grade in the scale of the range tag
+        const converted = convertGrade(childGrade.value, childGrade.scale, scale);
+        diagnostics.push({
+          id: `grade-range:${tag}:${child.type}-${child.id}`,
+          severity: "warning",
+          title: `Route "${childName}" is outside the ${tag}`,
+          description: `Route "${childName}" is graded ${childGrade.value} (${childGrade.scale}), which is ${
+            below ? "below" : "above"
+          } the ${tag} of ${tags[below ? minTag : maxTag]}. Update the range or fix the route's grade.`,
+          tags: [tag],
+          fixes: converted ? [{ label: `Set ${tag} to ${converted}`, patch: { set: { [tag]: converted } } }] : undefined,
+        });
+      }
+    }
   }
 
   // A multipitch route mapped with a bottom and a top point must only reference one of them in the

@@ -237,6 +237,59 @@ describe("getFeatureDiagnostics", () => {
     expect(diag!.fixes?.[0]?.patch).toEqual({ set: { climbing: "area" } });
   });
 
+  it("flags a child route graded below the grade min of its sector (issue #467)", () => {
+    const sector = {
+      type: "relation",
+      id: 10,
+      members: [],
+      tags: { sport: "climbing", climbing: "area", name: "Sector", "climbing:grade:french:min": "6a" },
+    } as unknown as OsmFeature;
+    const easyRoute = route({ sport: "climbing", climbing: "route_bottom", name: "Warmup", "climbing:grade:french": "5c" });
+    const inRange = route({ sport: "climbing", climbing: "route_bottom", name: "Normal", "climbing:grade:french": "6b" });
+    const diags = getFeatureDiagnostics(sector, [easyRoute, inRange]);
+    const diag = diags.find((d) => d.id === "grade-range:climbing:grade:french:min:node-1");
+    expect(diag).toBeDefined();
+    expect(diag!.severity).toBe("warning");
+    expect(diag!.title).toContain("Warmup");
+    expect(diag!.fixes?.[0]?.patch).toEqual({ set: { "climbing:grade:french:min": "5c" } });
+  });
+
+  it("flags a child route graded above the grade max of its sector, in any scale (issue #467)", () => {
+    const sector = {
+      type: "relation",
+      id: 10,
+      members: [],
+      tags: { sport: "climbing", climbing: "area", name: "Sector", "climbing:grade:french:max": "7a" },
+    } as unknown as OsmFeature;
+    // The child grade is in another scale: the comparison goes through the reference rankings
+    const hardRoute = route({ sport: "climbing", climbing: "route_bottom", name: "Hard", "climbing:grade:yds": "5.13a" });
+    const diags = getFeatureDiagnostics(sector, [hardRoute]);
+    const diag = diags.find((d) => d.id.startsWith("grade-range:climbing:grade:french:max:"));
+    expect(diag).toBeDefined();
+    // The fix expresses the child's grade in the scale of the range tag
+    expect(diag!.fixes?.[0]?.label).toBe("Set climbing:grade:french:max to 7c+");
+  });
+
+  it("does not flag routes inside the grade range (issue #467)", () => {
+    const sector = {
+      type: "relation",
+      id: 10,
+      members: [],
+      tags: {
+        sport: "climbing",
+        climbing: "area",
+        name: "Sector",
+        "climbing:grade:french:min": "5a",
+        "climbing:grade:french:max": "8a",
+      },
+    } as unknown as OsmFeature;
+    const routes = [
+      route({ sport: "climbing", climbing: "route_bottom", name: "A", "climbing:grade:french": "5a" }),
+      route({ sport: "climbing", climbing: "route_bottom", name: "B", "climbing:grade:french": "8a" }),
+    ];
+    expect(getFeatureDiagnostics(sector, routes).filter((d) => d.id.startsWith("grade-range:"))).toEqual([]);
+  });
+
   it("flags routes referencing both a bottom and a top point in the same parent (issue #135)", () => {
     const crag = {
       type: "relation",
