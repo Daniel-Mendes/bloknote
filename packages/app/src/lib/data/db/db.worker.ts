@@ -1,7 +1,7 @@
 import sqlite3InitModule, { type Database } from "@sqlite.org/sqlite-wasm";
 import type { DataJSON } from "@bloknote/common";
 import { featureToType, getName } from "#lib/data/parse/data.js";
-import { getParentSlug } from "#lib/helpers/slug.js";
+import { getParentSlug, isRoutePartSlug } from "#lib/helpers/slug.js";
 import {
   computeClimbStats,
   emptySectorStats,
@@ -231,7 +231,9 @@ async function doBuild(url: string, version: string, bytes: number | undefined) 
           ])
           .stepReset();
         const name = getName(feature);
-        if (name) insertPlace.bind([name, slugs[i]]).stepReset();
+        // Route parts (positional slugs under a route) are not searchable: they have no page of
+        // their own, and matching one by name (ticks, logbook areas) would link to nothing
+        if (name && !isRoutePartSlug(slugs[i]!)) insertPlace.bind([name, slugs[i]]).stepReset();
         // Parsing and inserting is slow: report progress so the UI can show how far along it is
         if (i % 2000 === 0) {
           postBuildProgress(i, slugs.length, "parsing");

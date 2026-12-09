@@ -239,10 +239,28 @@ fn commons_files(value: Option<&str>) -> Vec<(String, String)> {
         .collect()
 }
 
+/// The page a feed node links to: route parts of the tree carry positional slugs (`ferrata/0/1`)
+/// and have no page of their own, so their change links to the nearest ancestor page, the parent
+/// route (issue #280).
+fn page_slug(slug: &str) -> &str {
+    let mut slug = slug;
+    while slug
+        .rsplit('/')
+        .next()
+        .is_some_and(|segment| !segment.is_empty() && segment.bytes().all(|byte| byte.is_ascii_digit()))
+    {
+        slug = match slug.rfind('/') {
+            Some(position) => &slug[..position],
+            None => "",
+        };
+    }
+    slug
+}
+
 /// A clickable link to the Bloknote page of a tree node.
 fn node_link(segment: &str, slug: &str, name: Option<&str>) -> String {
     let name = name.map(String::from).unwrap_or_else(|| prettify_slug_segment(segment));
-    format!("<a href=\"{}\">{}</a>", escape_xml(&format!("{SITE_BASE_URL}/world/{slug}")), escape_xml(&name))
+    format!("<a href=\"{}\">{}</a>", escape_xml(&format!("{SITE_BASE_URL}/world/{}", page_slug(slug))), escape_xml(&name))
 }
 
 /// The details of one changed element, as a plain list (issue #390).
@@ -338,7 +356,8 @@ fn render_entry(entry: &ChangesetEntry) -> String {
     let created = crate::types::el_version(&entry.feature) == 1;
     let color = if created { RSS_ADDED_COLOR } else { RSS_MODIFIED_COLOR };
     let name = el_tag(&entry.feature, "name").unwrap_or("");
-    let link = format!("<a href=\"{}\">{}</a>", escape_xml(&format!("{SITE_BASE_URL}/world/{}", entry.slug)), escape_xml(name));
+    let link =
+        format!("<a href=\"{}\">{}</a>", escape_xml(&format!("{SITE_BASE_URL}/world/{}", page_slug(&entry.slug))), escape_xml(name));
     format!("<span style=\"color:{color}\">{}{link}</span> {}", if created { "+" } else { "" }, entry_details(entry))
 }
 

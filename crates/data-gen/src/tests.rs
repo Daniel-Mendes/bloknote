@@ -160,6 +160,23 @@ fn groups_the_elements_of_one_changeset_into_a_single_post() {
 }
 
 #[test]
+fn changes_of_route_parts_link_to_the_parent_route_page() {
+    let now = crate::util::parse_iso_ms("2026-11-23T12:00:00Z").unwrap();
+    // A via ferrata relation and its split segments: the parts carry positional slugs and have no
+    // page, so their entries link to the parent route page
+    let entries = [
+        entry(1, 4, "2026-11-20T10:00:00Z", &[("route", "via_ferrata"), ("name", "Via")], "world/europe/france/via", &["Europe", "France", "Via"]),
+        entry(2, 2, "2026-11-20T10:05:00Z", &[("highway", "via_ferrata"), ("name", "Via")], "world/europe/france/via/0", &["Europe", "France", "Via", "Via"]),
+        entry(3, 1, "2026-11-20T10:05:00Z", &[("climbing", "route_bottom"), ("name", "Via")], "world/europe/france/via/0/0", &["Europe", "France", "Via", "Via", "Via"]),
+    ];
+    let item = changeset_item_xml(Some(12345), &entries, now, "world/europe/france", Some("France")).unwrap();
+    let html = item.xml.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&amp;", "&");
+    // Every Bloknote link of the post resolves to the route page, never to a part slug
+    assert!(html.contains("<a href=\"https://ecstrema.github.io/bloknote/world/europe/france/via\">"));
+    assert!(!html.contains("/via/0"));
+}
+
+#[test]
 fn renders_the_changed_elements_as_a_tree_relative_to_the_subscribed_region() {
     let now = crate::util::parse_iso_ms("2026-11-23T12:00:00Z").unwrap();
     let entries = [

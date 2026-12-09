@@ -23,3 +23,13 @@ export function getParentSlug(slug: string): string | undefined {
 
   return slug.substring(0, lastSlashIndex);
 }
+
+/**
+ * A route part of the dataset: the pipeline nests the parts of a route element (a route way, a
+ * via ferrata relation) positionally under it (`route/0`, `ferrata/0/1`). Parts have no page of
+ * their own, so they are kept out of the search index and resolve to nothing by OSM id.
+ */
+export function isRoutePartSlug(slug: string): boolean {
+  const lastSegment = slug.slice(slug.lastIndexOf("/") + 1);
+  return lastSegment !== "" && /^\d+$/.test(lastSegment);
+}
