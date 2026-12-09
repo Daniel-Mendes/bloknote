@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { isLoggedIn } from "osm-api";
+  import { online } from "svelte/reactivity/window";
   import { sharedOsmUser } from "#lib/data/app-state.js";
   import { loginPrompt } from "#lib/data/login-prompt.svelte.js";
   import { Button } from "#components/ui/button/index.js";
@@ -17,10 +18,12 @@
     return () => clearTimeout(timeout);
   });
 
-  // Logging in from the shared dialog closes it, and it never renders while logged in (issue #265)
+  // Logging in from the shared dialog closes it, and it never renders while logged in (issue #265).
+  // Editing needs the OSM API, so it also stays hidden offline (issue #469).
   $effect(() => {
     if (sharedOsmUser.loggedIn) visible = false;
   });
+  const show = $derived(visible && online.current && !sharedOsmUser.loggedIn);
 
   function dismiss() {
     visible = false;
@@ -28,7 +31,7 @@
   }
 </script>
 
-{#if visible}
+{#if show}
   <div
     class="fixed bottom-5 left-5 z-10 flex max-w-72 flex-col gap-2 rounded-2xl bg-popover p-4 text-popover-foreground shadow"
     role="status"

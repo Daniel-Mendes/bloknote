@@ -30,6 +30,7 @@
   import SidebarStatus from "./sidebar-status.svelte";
   import { SidebarSelection, setSidebarSelection, sidebarEditMode } from "./selection.svelte";
   import { sidebarChartPreview } from "./chart-preview.svelte.js";
+  import { online } from "svelte/reactivity/window";
 
   /** Above this many matches, the tree isn't opened automatically to reveal them */
   const EXPAND_LIMIT = 1000;
@@ -60,6 +61,15 @@
     if (sidebar.isMobile) sidebar.setOpenMobile(true);
     else sidebar.setOpen(true);
   }
+
+  // Editing requires the OSM API: leave edit mode when the connection drops so rows go back to
+  // navigating and the selection can't pile up without a way to apply bulk changes (issue #469).
+  $effect(() => {
+    if (!online.current && sidebarEditMode.enabled) {
+      sidebarEditMode.enabled = false;
+      selection.clear();
+    }
+  });
 
   onMount(() => {
     restoreSidebarOrders();
@@ -472,21 +482,26 @@
       <Sidebar.Group>
         <Sidebar.GroupLabel class="gap-2">
           <a href={resolve("world")}>{getLocalizedName(appState.tree.root.feature)}</a>
-          <!-- iOS-style edit mode: tapping rows selects them for the bulk actions (issue #465) -->
-          <Button
-            class="ms-auto"
-            variant={sidebarEditMode.enabled ? "default" : "ghost"}
-            size="icon-xs"
-            aria-label="Edit items"
-            aria-pressed={sidebarEditMode.enabled}
-            title="Edit items"
-            onclick={() => {
-              sidebarEditMode.enabled = !sidebarEditMode.enabled;
-              if (!sidebarEditMode.enabled) selection.clear();
-            }}
-          >
-            <span class="icon-[lucide--pencil-line] size-3.5"></span>
-          </Button>
+          <!-- iOS-style edit mode: tapping rows selects them for the bulk actions (issue #465).
+               Editing needs the OSM API, so the edit button is hidden offline (issue #469). -->
+          {#if online.current}
+            <Button
+              class="ms-auto"
+              variant={sidebarEditMode.enabled ? "default" : "ghost"}
+              size="icon-xs"
+              aria-label="Edit items"
+              aria-pressed={sidebarEditMode.enabled}
+              title="Edit items"
+              onclick={() => {
+                sidebarEditMode.enabled = !sidebarEditMode.enabled;
+                if (!sidebarEditMode.enabled) selection.clear();
+              }}
+            >
+              <span class="icon-[lucide--pencil-line] size-3.5"></span>
+            </Button>
+          {:else}
+            <span class="ms-auto"></span>
+          {/if}
           <Button
             variant="ghost"
             size="icon-xs"
