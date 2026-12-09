@@ -31,6 +31,8 @@
   import { SidebarSelection, setSidebarSelection, sidebarEditMode } from "./selection.svelte";
   import { sidebarChartPreview } from "./chart-preview.svelte.js";
   import { online } from "svelte/reactivity/window";
+  import { cliffSelection, setSelectedCliff } from "#lib/components/selected-cliff.svelte.js";
+  import { cliffWayEntry, createdCliffWays, editedCliffWays } from "#lib/data/cliff-ways.svelte.js";
 
   /** Above this many matches, the tree isn't opened automatically to reveal them */
   const EXPAND_LIMIT = 1000;
@@ -206,6 +208,72 @@
 
   let bulkDialog = $state<BulkDialogKind>(null);
   const styleOptions = Object.entries(ROUTE_STYLE_LABELS).filter(([k]) => k !== "other" && k !== "viaferrata");
+
+  // -------------------------------------------------------------------------------------------
+  // Selected cliff actions (issue #473 feedback): clicking a cliff on the map offers a few
+  // options here, like attaching it to a sector relation ("move to ...")
+  // -------------------------------------------------------------------------------------------
+  /** The selected cliff resolved to its way: only ways can be attached to a sector relation */
+  const selectedCliff = $derived.by(() => {
+    const key = cliffSelection.key;
+    if (!key) return undefined;
+    let wayKey = key.includes("/w") ? key : undefined;
+    if (!wayKey) {
+      const nodeId = Number(key.slice(key.indexOf("/n") + 2));
+      for (const [candidate, entry] of [...createdCliffWays, ...editedCliffWays]) {
+        if (entry.nodes.some((node) => node.id === nodeId)) {
+          wayKey = candidate;
+          break;
+        }
+      }
+    }
+    if (!wayKey) return undefined;
+    return { key: wayKey, name: cliffWayEntry(wayKey)?.way.tags?.name ?? "Unnamed cliff" };
+  });
+
+  /** The currently open place: the cliff is attached to one of its sector relations */
+  const placeSlug = $derived(appState.breadcrumbs.slugs.at(-1));
+  const placeNode = $derived(placeSlug !== undefined ? appState.tree.getReactiveNode(placeSlug) : undefined);
+
+  /** The sector relations the cliff can be attached to: the place itself and its area children */
+  const sectorOptions = $derived.by(() => {
+    const sectors: { slug: string; name: string }[] = [];
+    if (placeNode?.feature.type === "relation" && featureToType(placeNode.feature) === "area" && placeSlug) {
+      sectors.push({ slug: placeSlug, name: getLocalizedName(placeNode.feature) ?? "Unnamed" });
+    }
+    for (const [slug, child] of Object.entries(placeNode?.children ?? {})) {
+      if (child.feature.type === "relation" && featureToType(child.feature) === "area") {
+        sectors.push({ slug, name: getLocalizedName(child.feature) ?? "Unnamed" });
+      }
+    }
+    return sectors;
+  });
+
+  /** The loaded sector relation currently holding the cliff way, if any */
+  const attachedSectorName = $derived.by(() => {
+    const way = selectedCliff;
+    if (!way) return undefined;
+    const wayId = Number(way.key.slice(way.key.indexOf("/w") + 2));
+    const holds = (node: DataTree | undefined): string | undefined =>
+      node?.feature.type === "relation" && node.feature.members.some((m) => m.type === "way" && m.ref === wayId)
+        ? (getLocalizedName(node.feature) ?? "the sector")
+        : undefined;
+    return (
+      holds(placeNode) ??
+      [...Object.values(placeNode?.children ?? {})].map(holds).find((name) => name !== undefined)
+    );
+  });
+
+  function moveToSector(slug: string) {
+    if (!selectedCliff) return;
+    appState.moveCliffWayToSector(selectedCliff.key, slug);
+  }
+
+  function detachFromSectors() {
+    if (!selectedCliff) return;
+    appState.detachCliffWayFromSectors(selectedCliff.key);
+  }
+
 
   const INDENT_STEP_PX = 15;
   let contentRef = $state<HTMLElement | null>(null);
@@ -602,6 +670,50 @@
       </div>
     {/if}
   </Sidebar.Content>
+  {#if selectedCliff}
+    <div class="border-t bg-sidebar p-2">
+      <div class="flex items-center justify-between gap-2 text-xs">
+        <span class="flex min-w-0 items-center gap-1.5 font-medium">
+          <span aria-hidden="true" class="icon-[lucide--mountain] size-3.5 shrink-0"></span>
+          <span class="truncate">{selectedCliff.name}</span>
+        </span>
+        <Button size="icon-xs" variant="ghost" aria-label="Deselect the cliff" onclick={() => setSelectedCliff(undefined)}>
+          <span class="icon-[lucide--x] size-3.5"></span>
+        </Button>
+      </div>
+      {#if appState.osmUser.loggedIn}
+        {#if attachedSectorName}
+          <Button size="sm" variant="outline" class="mt-1 w-full" onclick={detachFromSectors}>
+            <span aria-hidden="true" class="icon-[lucide--link-broken] size-4 shrink-0"></span>
+            Remove from {attachedSectorName}
+          </Button>
+        {/if}
+        <DropdownMenu.Root>
+          <DropdownMenu.Trigger>
+            {#snippet child({ props })}
+              <Button {...props} size="sm" class="mt-1 w-full">
+                <span aria-hidden="true" class="icon-[lucide--folder-input] size-4 shrink-0"></span>
+                Move to sector...
+              </Button>
+            {/snippet}
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Content align="end" class="max-h-64 overflow-y-auto">
+            {#each sectorOptions as sector (sector.slug)}
+              <DropdownMenu.Item onclick={() => moveToSector(sector.slug)}>{sector.name}</DropdownMenu.Item>
+            {/each}
+            {#if sectorOptions.length === 0}
+              <DropdownMenu.Item disabled>No sector relations in this place</DropdownMenu.Item>
+            {/if}
+          </DropdownMenu.Content>
+        </DropdownMenu.Root>
+      {:else}
+        <Button size="sm" class="mt-1 w-full" onclick={() => loginPrompt.open("osm")}>
+          <span aria-hidden="true" class="icon-[lucide--log-in] size-4 shrink-0"></span>
+          Log in with OpenStreetMap
+        </Button>
+      {/if}
+    </div>
+  {/if}
   {#if selection.size > 0}
     <Sidebar.Footer class="border-t bg-sidebar p-2">
       <div class="flex items-center justify-between gap-2 text-xs">

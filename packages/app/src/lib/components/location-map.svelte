@@ -52,6 +52,7 @@
   } from "#lib/data/cliffs.svelte.js";
   import {
     cliffWayCoordinates,
+    cliffWayEntry,
     createdCliffWays,
     editedCliffWays,
     fetchCliffWayGeometry,
@@ -59,6 +60,7 @@
     type CliffWayGeometry,
   } from "#lib/data/cliff-ways.svelte.js";
   import { getFallbackCoordinates } from "#lib/data/route-location.js";
+  import { cliffSelection, setSelectedCliff } from "./selected-cliff.svelte.js";
   import MapLegend from "./map-legend.svelte";
   import ClusterChartPreview from "./cluster-chart-preview.svelte";
 
@@ -138,7 +140,6 @@
   let currentOnCliffWayDeletePoint: ((key: string, nodeId: number) => void) | undefined;
 
   /** Key of the selected cliff (`cliff/n123` point, `cliff/w123` line or `rock/w-4` boulder) */
-  let selectedCliffKey: string | undefined = $state.raw();
   /** Node id of a cliff way node being dragged, with its live position */
   let draggingCliffWayNode: { nodeId: number; lon: number; lat: number } | undefined = $state.raw();
   /** DOM markers of the selected cliff: one draggable marker per point, plus point insertion buttons */
@@ -298,9 +299,7 @@
   function refreshSelectedCliffSource(map: MapLibreMap) {
     const source = map.getSource<GeoJSONSource>("cliff-selected");
     if (!source) return;
-    const entry = selectedCliffKey
-      ? (createdCliffWays.get(selectedCliffKey) ?? editedCliffWays.get(selectedCliffKey))
-      : undefined;
+    const entry = cliffSelection.key ? cliffWayEntry(cliffSelection.key) : undefined;
     if (!entry) {
       source.setData({ type: "FeatureCollection", features: [] });
       return;
@@ -362,7 +361,7 @@
   function refreshCliffSelection(map: MapLibreMap) {
     removeCliffEditMarkers();
     refreshSelectedCliffSource(map);
-    const key = selectedCliffKey;
+    const key = cliffSelection.key;
     if (!cliffEditingEnabled || !key || !key.includes("/w")) return;
     const entry = createdCliffWays.get(key) ?? editedCliffWays.get(key);
     if (!entry) {
@@ -370,7 +369,7 @@
       const wayId = Number(key.slice(key.indexOf("/w") + 2));
       if (wayId > 0) {
         void fetchCliffWayGeometry(wayId).then((fetched) => {
-          if (selectedCliffKey === key && fetched) refreshCliffSelection(map);
+          if (cliffSelection.key === key && fetched) refreshCliffSelection(map);
         });
       }
       return;
@@ -1539,7 +1538,7 @@
           const ref = cliffHit.properties?.ref as string | undefined;
           if (cliffEditingEnabled && ref) {
             popup.remove();
-            selectedCliffKey = ref;
+            setSelectedCliff(ref);
             refreshCliffSelection(map);
           } else {
             popup
@@ -1549,8 +1548,8 @@
           }
           return;
         }
-        if (selectedCliffKey) {
-          selectedCliffKey = undefined;
+        if (cliffSelection.key) {
+          setSelectedCliff(undefined);
           refreshCliffSelection(map);
         }
         // A plain click on the map dismisses the active selection
@@ -1626,7 +1625,7 @@
     activeDrawMode = null;
     currentDrawPoints = [];
     currentOnmapclick = undefined;
-    selectedCliffKey = undefined;
+    setSelectedCliff(undefined);
     removeCliffEditMarkers();
     map.getCanvas().style.cursor = "";
     syncAddFeaturesControl();
@@ -2109,8 +2108,8 @@
       loadedRegion = "";
       cliffs = [];
     }
-    if (!cliffsEditable && selectedCliffKey) {
-      selectedCliffKey = undefined;
+    if (!cliffsEditable && cliffSelection.key) {
+      setSelectedCliff(undefined);
       if (attached && shared?.map) refreshCliffSelection(shared.map);
     }
     if (attached && shared?.map) {
@@ -2134,7 +2133,7 @@
   // a live drag: rebuilding would destroy the marker being dragged.
   $effect(() => {
     if (draggingCliffWayNode) return;
-    selectedCliffKey;
+    cliffSelection.key;
     void createdCliffWays.size;
     void editedCliffWays.size;
     for (const entry of editedCliffWays.values()) void entry.way.nodes.length;

@@ -185,6 +185,8 @@ msgstr "Point"
 #: src/lib/components/diagnostics-panel.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/pulse-panel.svelte
+#: src/lib/components/shell/sidebar/app-sidebar.svelte
+#: src/lib/components/shell/sidebar/app-sidebar.svelte
 #: src/routes/explore/+page.svelte
 #: src/routes/print/+page.svelte
 #: src/routes/print/+page.svelte
@@ -2221,6 +2223,7 @@ msgstr ""
 
 #: src/lib/components/login-prompt-dialog.svelte
 #: src/lib/components/shell/edit-nudge.svelte
+#: src/lib/components/shell/sidebar/app-sidebar.svelte
 #: src/lib/components/shell/sidebar/app-sidebar.svelte
 #: src/lib/components/tick-osm-dialog.svelte
 msgid "<0/> Log in with OpenStreetMap"
@@ -5489,4 +5492,25 @@ msgstr ""
 
 #: src/lib/components/location-map.svelte
 msgid "Click or drag to add a point here"
+msgstr ""
+
+#: src/lib/components/shell/sidebar/app-sidebar.svelte
+msgid "Unnamed cliff"
+msgstr ""
+
+#: src/lib/components/shell/sidebar/app-sidebar.svelte
+msgid "Deselect the cliff"
+msgstr ""
+
+#. 0: attachedSectorName
+#: src/lib/components/shell/sidebar/app-sidebar.svelte
+msgid "<0/> Remove from {0}"
+msgstr ""
+
+#: src/lib/components/shell/sidebar/app-sidebar.svelte
+msgid "<0/> Move to sector..."
+msgstr ""
+
+#: src/lib/components/shell/sidebar/app-sidebar.svelte
+msgid "No sector relations in this place"
 msgstr ""

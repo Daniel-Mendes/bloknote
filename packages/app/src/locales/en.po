@@ -185,6 +185,8 @@ msgstr "Point"
 #: src/lib/components/diagnostics-panel.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/pulse-panel.svelte
+#: src/lib/components/shell/sidebar/app-sidebar.svelte
+#: src/lib/components/shell/sidebar/app-sidebar.svelte
 #: src/routes/explore/+page.svelte
 #: src/routes/print/+page.svelte
 #: src/routes/print/+page.svelte
@@ -2221,6 +2223,7 @@ msgstr "Bloknote is built on OpenStreetMap: fix a name, add a grade, or map a mi
 
 #: src/lib/components/login-prompt-dialog.svelte
 #: src/lib/components/shell/edit-nudge.svelte
+#: src/lib/components/shell/sidebar/app-sidebar.svelte
 #: src/lib/components/shell/sidebar/app-sidebar.svelte
 #: src/lib/components/tick-osm-dialog.svelte
 msgid "<0/> Log in with OpenStreetMap"
@@ -5490,3 +5493,24 @@ msgstr "Drag to move, right-click to remove"
 #: src/lib/components/location-map.svelte
 msgid "Click or drag to add a point here"
 msgstr "Click or drag to add a point here"
+
+#: src/lib/components/shell/sidebar/app-sidebar.svelte
+msgid "Unnamed cliff"
+msgstr "Unnamed cliff"
+
+#: src/lib/components/shell/sidebar/app-sidebar.svelte
+msgid "Deselect the cliff"
+msgstr "Deselect the cliff"
+
+#. 0: attachedSectorName
+#: src/lib/components/shell/sidebar/app-sidebar.svelte
+msgid "<0/> Remove from {0}"
+msgstr "<0/> Remove from {0}"
+
+#: src/lib/components/shell/sidebar/app-sidebar.svelte
+msgid "<0/> Move to sector..."
+msgstr "<0/> Move to sector..."
+
+#: src/lib/components/shell/sidebar/app-sidebar.svelte
+msgid "No sector relations in this place"
+msgstr "No sector relations in this place"

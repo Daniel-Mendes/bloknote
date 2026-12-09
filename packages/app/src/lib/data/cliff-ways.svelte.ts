@@ -52,6 +52,20 @@ export function cliffWayKeyForNode(nodeId: number): string | undefined {
   return createdWayByNodeId.get(nodeId);
 }
 
+/** The working copy of a cliff or boulder way, created or fetched */
+export function cliffWayEntry(key: string): CliffWayGeometry | undefined {
+  return createdCliffWays.get(key) ?? editedCliffWays.get(key);
+}
+
+/** The OSM id of a cliff or boulder way (`cliff/w123`, `rock/w-4`), even before its geometry is fetched */
+export function cliffWayId(key: string): number | undefined {
+  const entry = cliffWayEntry(key);
+  if (entry) return entry.way.id;
+  if (!key.includes("/w")) return undefined;
+  const id = Number(key.slice(key.indexOf("/w") + 2));
+  return Number.isInteger(id) ? id : undefined;
+}
+
 /** Registers a locally created cliff/boulder way (called by {@link UndoableCliffWayCreate}.do) */
 export function registerCreatedCliffWay(entry: CliffWayGeometry): string {
   const key = cliffWayKey(entry.way);

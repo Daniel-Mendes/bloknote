@@ -1,10 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, beforeEach } from "vitest";
 import type { OsmNode, OsmRelation, OsmWay } from "osm-api";
 import { AppDataTree } from "./app-data-tree.svelte.js";
 import { AppState, commonParentSlug } from "./app-state.js";
 import { UndoManager } from "./undo/undo-stack.svelte.js";
 import { OsmUser } from "./network/osm.svelte.js";
 import { getFeatureDiagnostics } from "./parse/diagnostics.js";
+import { registerCreatedCliffWay, resetCliffWaysForTests } from "./cliff-ways.svelte.js";
 
 function makeRoute(id: number, name: string): OsmNode {
   return {
@@ -335,5 +336,97 @@ describe("AppState.createSectorWithItems", () => {
 
     state.undoStack.redo();
     expect(node.tags.opening_hours).toBeUndefined();
+  });
+});
+
+describe("cliff way sector attachment", () => {
+  beforeEach(() => resetCliffWaysForTests());
+
+  function makeCliffState() {
+    const cliffWay: OsmWay = {
+      type: "way",
+      id: 55,
+      version: 1,
+      nodes: [1, 2],
+      changeset: 1,
+      timestamp: "",
+      uid: 1,
+      user: "tester",
+      tags: { natural: "cliff", name: "Big Cliff" },
+    };
+    registerCreatedCliffWay({ way: cliffWay, nodes: [] });
+
+    const crag = makeRelation(201, "Crag A");
+    const sectorA = makeRelation(202, "Sector A");
+    const sectorB = makeRelation(203, "Sector B", [{ type: "way", ref: 55, role: "" }]);
+
+    const tree = new AppDataTree({
+      feature: { type: "geographic", name: "world" },
+      childrenFetched: true,
+      children: {
+        "europe/france/fontainebleau": {
+          feature: { type: "geographic", name: "fontainebleau" },
+          childrenFetched: true,
+          children: {
+            "europe/france/fontainebleau/crag-a": {
+              feature: crag,
+              childrenFetched: true,
+              children: {
+                "europe/france/fontainebleau/crag-a/sector-a": { feature: sectorA },
+                "europe/france/fontainebleau/crag-a/sector-b": { feature: sectorB },
+              },
+            },
+          },
+        },
+      },
+    });
+    const region = tree.root.children!["europe/france/fontainebleau"]!;
+    tree.integrateNodeIntoTree(region, "europe/france/fontainebleau", "");
+    const cragSlug = "europe/france/fontainebleau/crag-a";
+    tree.integrateNodeIntoTree(region.children![cragSlug]!, cragSlug, "europe/france/fontainebleau");
+
+    const state = new AppState(
+      tree,
+      { slugs: [cragSlug], items: [] },
+      { current: tree.root },
+      new OsmUser(),
+      new UndoManager(),
+    );
+    return {
+      state,
+      cragSlug,
+      sectorASlug: `${cragSlug}/sector-a`,
+      sectorBSlug: `${cragSlug}/sector-b`,
+      sectorA,
+      sectorB,
+      cliffWay,
+    };
+  }
+
+  it("moves the cliff way to a sector, detaching it from the other sector in one undo step", () => {
+    const { state, sectorASlug, sectorBSlug, sectorA, sectorB } = makeCliffState();
+    state.moveCliffWayToSector("cliff/w55", sectorASlug);
+
+    expect(sectorA.members.some((m) => m.type === "way" && m.ref === 55)).toBe(true);
+    expect(sectorB.members.some((m) => m.type === "way" && m.ref === 55)).toBe(false);
+    expect(state.osmUser.changes.has(sectorASlug)).toBe(true);
+    expect(state.osmUser.changes.has(sectorBSlug)).toBe(true);
+
+    state.undoStack.undo();
+    expect(sectorA.members.some((m) => m.type === "way" && m.ref === 55)).toBe(false);
+    expect(sectorB.members.some((m) => m.type === "way" && m.ref === 55)).toBe(true);
+    expect(state.osmUser.changes.size).toBe(0);
+  });
+
+  it("detaches the cliff way from every sector of the place", () => {
+    const { state, sectorB, sectorBSlug } = makeCliffState();
+    state.detachCliffWayFromSectors("cliff/w55");
+
+    expect(sectorB.members).toHaveLength(0);
+    // Detaching modifies the sector relation: its member list is a pending change
+    expect(state.osmUser.changes.has(sectorBSlug)).toBe(true);
+    state.undoStack.undo();
+    expect(sectorB.members).toEqual([{ type: "way", ref: 55, role: "" }]);
+    expect(state.osmUser.changes.size).toBe(0);
   });
 });

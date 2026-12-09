@@ -27,7 +27,12 @@ import type { Key, OsmFeature, OsmRelation } from "osm-api";
 import { getStaticIdentifier, type BasicOsmType } from "@bloknote/common";
 import { featureToType } from "./parse/data.js";
 import type { RelationMemberRef } from "./parse/diagnostics.js";
-import { cliffWayKeyForNode, deleteCliffWayPoint, revertCliffWayChange } from "./cliff-ways.svelte.js";
+import {
+  cliffWayId,
+  cliffWayKeyForNode,
+  deleteCliffWayPoint,
+  revertCliffWayChange,
+} from "./cliff-ways.svelte.js";
 import { revertCliffNodeChange } from "./cliffs.svelte.js";
 
 export interface Breadcrumbs {
@@ -242,6 +247,69 @@ export class AppState {
   /** Removes a point of a cliff or boulder way as a pending OSM edit (issue #473 feedback) */
   deleteCliffWayPoint(key: string, nodeId: number) {
     deleteCliffWayPoint(this.osmUser, key, nodeId);
+  }
+
+  /**
+   * Attaches a cliff or boulder way to a sector relation (issue #473 feedback): the way becomes a
+   * member of the sector, and is detached from every other relation of the same place in the same
+   * undo step. Both sector and place must be loaded relations.
+   */
+  moveCliffWayToSector(wayKey: string, sectorSlug: string) {
+    const wayId = cliffWayId(wayKey);
+    if (wayId === undefined) return;
+    const sector = this.tree.getReactiveNode(sectorSlug);
+    if (!sector || sector.feature.type !== "relation") return;
+    this.undoStack.beginGroup();
+    try {
+      this.#detachCliffWay(wayId, sectorSlug);
+      if (!sector.feature.members.some((m) => m.type === "way" && m.ref === wayId)) {
+        this.undoStack.do(
+          new UndoableRelationMembersSet(this.osmUser, sector as DataTree<OsmRelation>, sectorSlug, [
+            ...sector.feature.members,
+            { type: "way", ref: wayId, role: "" },
+          ]),
+        );
+      }
+    } finally {
+      this.undoStack.endGroup();
+    }
+  }
+
+  /** Detaches a cliff or boulder way from every relation of the currently open place holding it */
+  detachCliffWayFromSectors(wayKey: string) {
+    const wayId = cliffWayId(wayKey);
+    if (wayId === undefined) return;
+    this.undoStack.beginGroup();
+    try {
+      this.#detachCliffWay(wayId);
+    } finally {
+      this.undoStack.endGroup();
+    }
+  }
+
+  /**
+   * Removes the way from every loaded relation around the current place (the place itself and its
+   * children), except `exceptSlug`. Undoables are only created for the relations holding it.
+   */
+  #detachCliffWay(wayId: number, exceptSlug?: string) {
+    const placeSlug = this.breadcrumbs.slugs.at(-1);
+    const place = placeSlug !== undefined ? this.tree.getReactiveNode(placeSlug) : undefined;
+    const detach = (relation: DataTree<OsmRelation>, slug: string) => {
+      if (slug === exceptSlug) return;
+      if (!relation.feature.members.some((m) => m.type === "way" && m.ref === wayId)) return;
+      this.undoStack.do(
+        new UndoableRelationMembersSet(
+          this.osmUser,
+          relation,
+          slug,
+          relation.feature.members.filter((m) => !(m.type === "way" && m.ref === wayId)),
+        ),
+      );
+    };
+    if (place?.feature.type === "relation" && placeSlug !== undefined) detach(place as DataTree<OsmRelation>, placeSlug);
+    for (const [slug, child] of Object.entries(place?.children ?? {})) {
+      if (child.feature.type === "relation") detach(child as DataTree<OsmRelation>, slug);
+    }
   }
 
   /**
