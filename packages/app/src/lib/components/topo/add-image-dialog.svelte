@@ -18,17 +18,19 @@
     CommonsApiError,
   } from "#lib/data/network/commons.js";
   import { onMount } from "svelte";
-  import { directCommonsImage, type CommonsImage, type ResolvedImage } from "./topo-helpers.js";
+  import { commonsTitleFromUrl, directCommonsImage, type CommonsImage, type ResolvedImage } from "./topo-helpers.js";
 
   let {
     open = $bindable(false),
     reusableImages = [],
     resolvedCategories = {},
+    ownImages = [],
     onadd,
   }: {
     open: boolean;
     reusableImages?: CommonsImage[];
     resolvedCategories?: Record<string, ResolvedImage | undefined>;
+    ownImages?: CommonsImage[];
     onadd: (title: string) => void;
   } = $props();
 
@@ -51,6 +53,31 @@
   /** Failures are shown in the error dialog, with a plain-language explanation (issue #271) */
   let errorOpen = $state(false);
   let errorDialog = $state<{ title: string; description: string; details?: string }>();
+
+  // Linking an existing Commons image by URL needs no Wikimedia account (issue #460)
+  let urlInput = $state("");
+  let urlError = $state("");
+  const urlTitle = $derived(commonsTitleFromUrl(urlInput));
+  const urlAlreadyAttached = $derived(
+    urlTitle !== undefined && ownImages.some((img) => img.normalizedTitle.toLowerCase() === urlTitle.toLowerCase()),
+  );
+  function submitUrl(event: SubmitEvent) {
+    event.preventDefault();
+    const title = commonsTitleFromUrl(urlInput);
+    if (!title) {
+      urlError =
+        "Paste a Commons file page or image URL, like https://commons.wikimedia.org/wiki/File:Crag.jpg.";
+      return;
+    }
+    if (ownImages.some((img) => img.normalizedTitle.toLowerCase() === title.toLowerCase())) {
+      urlError = "This image is already attached to this feature.";
+      return;
+    }
+    urlInput = "";
+    urlError = "";
+    onadd(title);
+    open = false;
+  }
 
   function showError(error: unknown) {
     errorDialog = explainCommonsError(error);
@@ -182,6 +209,28 @@
           </div>
         </div>
       {/if}
+
+      <!-- Linking an existing Commons image by URL needs no Wikimedia account (issue #460) -->
+      <div class="flex flex-col gap-2 border-t pt-3">
+        <p class="text-xs font-medium text-muted-foreground">Add an existing image from Wikimedia Commons</p>
+        <form class="flex gap-2" onsubmit={submitUrl}>
+          <Input
+            bind:value={urlInput}
+            placeholder="https://commons.wikimedia.org/wiki/File:..."
+            autocomplete="off"
+            name="commons-image-url"
+            class="grow"
+          />
+          <Button size="sm" variant="outline" type="submit" disabled={urlInput.trim() !== "" && urlAlreadyAttached}>
+            Add
+          </Button>
+        </form>
+        {#if urlError}
+          <p class="text-xs text-destructive">{urlError}</p>
+        {:else if urlAlreadyAttached}
+          <p class="text-xs text-muted-foreground">This image is already attached to this feature.</p>
+        {/if}
+      </div>
 
       {#if !commonsLoggedIn}
         <div class="flex flex-col gap-2 border-t pt-3">

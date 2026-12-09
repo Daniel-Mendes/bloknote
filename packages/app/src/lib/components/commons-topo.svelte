@@ -248,4 +248,10 @@
   }}
 />
 
-<AddImageDialog bind:open={addOpen} {reusableImages} {resolvedCategories} onadd={attachImageToFeature} />
+<AddImageDialog
+  bind:open={addOpen}
+  {reusableImages}
+  {resolvedCategories}
+  {ownImages}
+  onadd={attachImageToFeature}
+/>

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   commonsImageKey,
+  commonsTitleFromUrl,
   findMatchingImageTag,
   findNextImageTagKey,
   formatPath,
@@ -14,6 +15,30 @@ describe("topo-helpers", () => {
   it("normalizes commons titles and URLs", () => {
     expect(normalizeCommonsTitle("https://commons.wikimedia.org/wiki/File:My_Crag.jpg")).toBe("File:My Crag.jpg");
     expect(commonsImageKey("File:My_Crag.jpg")).toBe(commonsImageKey("file:My Crag.jpg"));
+  });
+
+  it("extracts the Commons title from pasted URLs and titles (issue #460)", () => {
+    expect(commonsTitleFromUrl("https://commons.wikimedia.org/wiki/File:My_Crag.jpg")).toBe("File:My Crag.jpg");
+    expect(commonsTitleFromUrl("https://commons.m.wikimedia.org/wiki/File:My_Crag.jpg")).toBe("File:My Crag.jpg");
+    expect(commonsTitleFromUrl("https://commons.wikimedia.org/wiki/Special:FilePath/My_Crag.jpg")).toBe(
+      "File:My Crag.jpg",
+    );
+    expect(
+      commonsTitleFromUrl(
+        "https://upload.wikimedia.org/wikipedia/commons/3/3f/My_Crag.jpg",
+      ),
+    ).toBe("File:My Crag.jpg");
+    expect(
+      commonsTitleFromUrl(
+        "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3f/My_Crag.jpg/800px-My_Crag.jpg",
+      ),
+    ).toBe("File:My Crag.jpg");
+    expect(commonsTitleFromUrl("File:My_Crag.jpg")).toBe("File:My Crag.jpg");
+    expect(commonsTitleFromUrl("  file:My Crag.jpg  ")).toBe("file:My Crag.jpg");
+    expect(commonsTitleFromUrl("https://example.com/crag.jpg")).toBeUndefined();
+    expect(commonsTitleFromUrl("https://commons.wikimedia.org/wiki/Category:Crags")).toBeUndefined();
+    expect(commonsTitleFromUrl("Crag.jpg")).toBeUndefined();
+    expect(commonsTitleFromUrl("")).toBeUndefined();
   });
 
   it("extracts, matches, and increments image keys", () => {

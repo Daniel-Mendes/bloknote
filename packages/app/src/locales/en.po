@@ -424,6 +424,7 @@ msgstr "Key"
 
 #: src/lib/components/editable/editable-tags.svelte
 #: src/lib/components/map-add-dialog.svelte
+#: src/lib/components/topo/add-image-dialog.svelte
 msgid "Add"
 msgstr "Add"
 
@@ -5326,3 +5327,16 @@ msgstr "Log in to delete"
 #: src/routes/diagnostics/+page.svelte
 msgid "Deletion failed: {0}"
 msgstr "Deletion failed: {0}"
+
+#: src/lib/components/topo/add-image-dialog.svelte
+msgid "Paste a Commons file page or image URL, like https://commons.wikimedia.org/wiki/File:Crag.jpg."
+msgstr "Paste a Commons file page or image URL, like https://commons.wikimedia.org/wiki/File:Crag.jpg."
+
+#: src/lib/components/topo/add-image-dialog.svelte
+#: src/lib/components/topo/add-image-dialog.svelte
+msgid "This image is already attached to this feature."
+msgstr "This image is already attached to this feature."
+
+#: src/lib/components/topo/add-image-dialog.svelte
+msgid "Add an existing image from Wikimedia Commons"
+msgstr "Add an existing image from Wikimedia Commons"

@@ -48,6 +48,53 @@ export function normalizeCommonsTitle(value: string): string {
     .replaceAll("_", " ");
 }
 
+/**
+ * Extracts the `File:...` Commons title from a pasted URL or title (issue #460): accepts the file
+ * page URL (`commons.wikimedia.org/wiki/File:Crag.jpg`), `Special:FilePath` links, direct
+ * `upload.wikimedia.org` URLs (including `/thumb/` ones), or a bare `File:` title. Returns
+ * undefined for anything else.
+ */
+export function commonsTitleFromUrl(value: string): string | undefined {
+  const input = value.trim();
+  if (!input) return undefined;
+  // A bare title, or the file page URL: normalizeCommonsTitle strips the wiki prefix of both
+  const title = normalizeCommonsTitle(input);
+  if (/^(file|image):/i.test(title)) return title;
+  if (!/^https?:\/\//i.test(input)) return undefined;
+  let url: URL;
+  try {
+    url = new URL(input);
+  } catch {
+    return undefined;
+  }
+  const decoded = (segment: string) => {
+    try {
+      return decodeURIComponent(segment).replaceAll("_", " ");
+    } catch {
+      return undefined;
+    }
+  };
+  if (url.hostname === "commons.wikimedia.org" || url.hostname === "commons.m.wikimedia.org") {
+    const filePath = /\/Special:FilePath\/([^/?#]+)/i.exec(url.pathname)?.[1];
+    if (filePath) {
+      const file = decoded(filePath);
+      return file ? `File:${file}` : undefined;
+    }
+    const page = decoded(url.pathname.split("/wiki/")[1] ?? "");
+    return page && /^(file|image):/i.test(page) ? page : undefined;
+  }
+  if (url.hostname === "upload.wikimedia.org") {
+    // .../wikipedia/commons/<h1>/<h2>/<file> and thumbnails
+    // .../wikipedia/commons/thumb/<h1>/<h2>/<file>/<thumbname>: the Commons file name is the
+    // segment before the thumbnail name
+    const segments = url.pathname.split("/").filter(Boolean);
+    const fileName = segments[2]?.toLowerCase() === "thumb" ? segments.at(-2) : segments.at(-1);
+    const file = fileName ? decoded(fileName) : undefined;
+    return file ? `File:${file}` : undefined;
+  }
+  return undefined;
+}
+
 export function commonsImageKey(value: string): string {
   return normalizeCommonsTitle(value).toLowerCase();
 }
