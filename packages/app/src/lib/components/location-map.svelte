@@ -135,6 +135,7 @@
   let currentOnCliffWayAddPoint:
     | ((key: string, index: number, position: { lat: number; lon: number }) => void)
     | undefined;
+  let currentOnCliffWayDeletePoint: ((key: string, nodeId: number) => void) | undefined;
 
   /** Key of the selected cliff (`cliff/n123` point, `cliff/w123` line or `rock/w-4` boulder) */
   let selectedCliffKey: string | undefined = $state.raw();
@@ -142,6 +143,9 @@
   let draggingCliffWayNode: { nodeId: number; lon: number; lat: number } | undefined = $state.raw();
   /** DOM markers of the selected cliff: one draggable marker per point, plus point insertion buttons */
   let cliffEditMarkers: Marker[] = [];
+  /** The two insertion markers of the open ends: kept a few pixels beyond the endpoint in screen
+   * space, so they neither fall off the window nor sit a whole segment away (issue #473 feedback) */
+  let cliffEndInsertMarkers: { marker: Marker; end: [number, number]; neighbor: [number, number] }[] = [];
 
   /** Live in-progress drawing state (cliff line or boulder polygon), synced from the instance */
   let activeDrawMode: "cliff" | "boulder" | null = null;
@@ -316,6 +320,7 @@
   function removeCliffEditMarkers() {
     for (const marker of cliffEditMarkers) marker.remove();
     cliffEditMarkers = [];
+    cliffEndInsertMarkers = [];
   }
 
   function cliffVertexElement(created: boolean) {
@@ -329,13 +334,28 @@
     element.type = "button";
     element.className = "cliff-insert-marker";
     element.textContent = "+";
-    element.title = "Add a point here";
+    element.title = "Click or drag to add a point here";
     return element;
   }
 
-  /** Mirrored position of `a` through `b`: where a new point before/after the ends sits */
-  function extensionPoint(a: [number, number], b: [number, number]): [number, number] {
-    return [2 * a[0] - b[0], 2 * a[1] - b[1]];
+  /** A few pixels beyond `end`, away from `neighbor` in screen space: the offset stays constant
+   * at every zoom, unlike the world-space extension that could leave the window entirely */
+  function endInsertPosition(map: MapLibreMap, end: [number, number], neighbor: [number, number]): [number, number] {
+    const endPx = map.project(end);
+    const neighborPx = map.project(neighbor);
+    const dx = endPx.x - neighborPx.x;
+    const dy = endPx.y - neighborPx.y;
+    const length = Math.hypot(dx, dy) || 1;
+    const offset = 16; // px past the vertex marker, about its own diameter
+    const lngLat = map.unproject([endPx.x + (dx / length) * offset, endPx.y + (dy / length) * offset]);
+    return [lngLat.lng, lngLat.lat];
+  }
+
+  /** Re-anchors the end insertion markers while the map moves, keeping the pixel offset constant */
+  function syncCliffEndInsertMarkers() {
+    const map = shared?.map;
+    if (!map) return;
+    for (const entry of cliffEndInsertMarkers) entry.marker.setLngLat(endInsertPosition(map, entry.end, entry.neighbor));
   }
 
   /** Builds the editing markers of the selected cliff way (issue #473) */
@@ -362,7 +382,17 @@
     const unique = closed ? coordinates.slice(0, -1) : coordinates;
 
     const addVertexMarker = (position: [number, number], nodeId: number) => {
-      const marker = new Marker({ element: cliffVertexElement(created), draggable: true })
+      const element = cliffVertexElement(created);
+      element.title = "Drag to move, right-click to remove";
+      element.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        currentOnCliffWayDeletePoint?.(key, nodeId);
+        refreshCliffSelection(map);
+        refreshCliffSource();
+        refreshSelectedCliffSource(map);
+      });
+      const marker = new Marker({ element, draggable: true })
         .setLngLat(position)
         .addTo(map);
       marker.on("drag", () => {
@@ -385,17 +415,26 @@
     };
     unique.forEach((position, index) => addVertexMarker(position, entry.way.nodes[index]!));
 
+    /** The + markers insert a point on click, or can be dragged directly to create it in place */
     const addInsertMarker = (position: [number, number], index: number) => {
       const element = cliffInsertElement();
-      element.addEventListener("click", (e) => {
-        e.stopPropagation();
-        currentOnCliffWayAddPoint?.(key, index, { lat: position[1], lon: position[0] });
+      const marker = new Marker({ element, draggable: true }).setLngLat(position).addTo(map);
+      const insert = () => {
+        const lngLat = marker.getLngLat();
+        currentOnCliffWayAddPoint?.(key, index, { lat: lngLat.lat, lon: lngLat.lng });
         refreshCliffSelection(map);
         refreshCliffSource();
         refreshSelectedCliffSource(map);
+      };
+      element.addEventListener("click", (e) => {
+        e.stopPropagation();
+        insert();
       });
-      const marker = new Marker({ element }).setLngLat(position).addTo(map);
+      // During an active drag the marker element gets pointer-events: none, so the click listener
+      // cannot fire afterwards; the insertion happens once on drop
+      marker.on("dragend", insert);
       cliffEditMarkers.push(marker);
+      return marker;
     };
 
     if (closed) {
@@ -411,8 +450,16 @@
         const b = coordinates[i + 1]!;
         addInsertMarker([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], i + 1);
       }
-      addInsertMarker(extensionPoint(coordinates[0]!, coordinates[1]!), 0);
-      addInsertMarker(extensionPoint(coordinates.at(-1)!, coordinates.at(-2)!), coordinates.length);
+      const first = coordinates[0]!;
+      const second = coordinates[1]!;
+      const last = coordinates.at(-1)!;
+      const beforeLast = coordinates.at(-2)!;
+      cliffEndInsertMarkers.push({ marker: addInsertMarker(endInsertPosition(map, first, second), 0), end: first, neighbor: second });
+      cliffEndInsertMarkers.push({
+        marker: addInsertMarker(endInsertPosition(map, last, beforeLast), coordinates.length),
+        end: last,
+        neighbor: beforeLast,
+      });
     }
   }
 
@@ -1072,13 +1119,39 @@
    * and loadMapElements skips everything once allElementsLoaded, so they would never show up
    * until a reload (issue #389).
    */
+  /** Slugs pushed into the map cache from the data client's local creations: they are pruned when
+   * the creation is undone, since the cache would otherwise keep drawing the ghost (issue #474) */
+  const localMapSlugs = new Set<string>();
+
   function syncLocalNodes(map: MapLibreMap) {
     for (const [slug, node] of dataClient.getLocalNodes()) {
-      if (loadedSlugs.has(slug)) continue;
+      if (localMapSlugs.has(slug)) continue;
       const feature = node.feature;
       if (feature.type === "geographic") continue;
+      localMapSlugs.add(slug);
+      if (loadedSlugs.has(slug)) continue;
       updateOrAddElement(map, slug, feature as OsmFeature, getFallbackCoordinates(slug));
     }
+    // Also prune ghosts of creations undone while this map was not mounted: the caches are
+    // module-level and survive across pages
+    pruneRemovedLocalNodes(map);
+  }
+
+  /** Removes undone local creations from the map cache: the undo unregisters them from the data
+   * client, but the cache loaded earlier kept drawing them until a reload (issue #474 feedback) */
+  function pruneRemovedLocalNodes(map: MapLibreMap) {
+    let pruned = false;
+    for (const slug of [...localMapSlugs]) {
+      if (dataClient.getLocalNodeBySlug(slug)) continue;
+      localMapSlugs.delete(slug);
+      const index = cachedCollection.features.findIndex((f) => f.properties.slug === slug);
+      if (index >= 0) {
+        cachedCollection.features.splice(index, 1);
+        loadedSlugs.delete(slug);
+        pruned = true;
+      }
+    }
+    if (pruned) setElementsSourceData(map, cachedCollection);
   }
 
   function updateOrAddElement(
@@ -1607,6 +1680,7 @@
     oncliffmove,
     oncliffwaymove,
     oncliffwayaddpoint,
+    oncliffwaydeletepoint,
     routeWays = [],
     wayEditable = false,
     onwaynodemove,
@@ -1641,6 +1715,8 @@
     oncliffwaymove?: (key: string, nodeId: number, position: { lat: number; lon: number }) => void;
     /** Records the insertion of a new point in a cliff way (issue #473) */
     oncliffwayaddpoint?: (key: string, index: number, position: { lat: number; lon: number }) => void;
+    /** Records the removal of a point from a cliff way (issue #473 feedback) */
+    oncliffwaydeletepoint?: (key: string, nodeId: number) => void;
     /** Ids of the route ways (children of the current item) drawn as lines on the map (issue #375) */
     routeWays?: number[];
     /** When set, the nodes of the currently open route way can be dragged (issue #375) */
@@ -1813,6 +1889,15 @@
     const detach = attachSharedMap(host);
     attached = true;
 
+    // Local creations appearing or disappearing (create, undo, redo) must be reflected in the
+    // map cache right away: the cache is a plain snapshot that nothing else updates (issue #474)
+    const unsyncLocalNodes = dataClient.onLocalNodesChanged(() => {
+      if (!attached || !shared) return;
+      syncLocalNodes(shared.map);
+    });
+    // The end insertion markers of the selected cliff stay a fixed pixel distance from the endpoint
+    map.on("move", syncCliffEndInsertMarkers);
+
     const onMapReady = () => {
       void loadMapElements(map);
       syncLocalNodes(map);
@@ -1846,6 +1931,8 @@
       detach();
       attached = false;
       ro.disconnect();
+      unsyncLocalNodes();
+      map.off("move", syncCliffEndInsertMarkers);
       map.off("zoom", updateDraggableMarker);
       // When the placement dialog closes (or any host unmounts), the pin is dropped with it
       placementMarker?.remove();
@@ -2016,6 +2103,7 @@
     currentOnCliffMove = oncliffmove;
     currentOnCliffWayMove = oncliffwaymove;
     currentOnCliffWayAddPoint = oncliffwayaddpoint;
+    currentOnCliffWayDeletePoint = oncliffwaydeletepoint;
     if (currentSlug !== cliffSlug) {
       cliffSlug = currentSlug;
       loadedRegion = "";

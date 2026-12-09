@@ -358,6 +358,10 @@
     insertCliffWayPoint(appState.osmUser, key, index, position);
   }
 
+  function onCliffWayDeletePoint(key: string, nodeId: number) {
+    appState.deleteCliffWayPoint(key, nodeId);
+  }
+
   // Route ways mapped as lines (issue #375): the way children of the current item are drawn on
   // the map even when they are not selected, and the nodes of the open way route are draggable.
   const routeWayIds = $derived.by(() => {
@@ -552,6 +556,7 @@
           oncliffmove={cliffsEditable ? onCliffMove : undefined}
           oncliffwaymove={cliffsEditable ? onCliffWayMove : undefined}
           oncliffwayaddpoint={cliffsEditable ? onCliffWayAddPoint : undefined}
+          oncliffwaydeletepoint={cliffsEditable ? onCliffWayDeletePoint : undefined}
           routeWays={routeWayIds}
           wayEditable={wayNodesEditable}
           onwaynodemove={wayNodesEditable ? onWayNodeMove : undefined}

@@ -27,7 +27,7 @@ import type { Key, OsmFeature, OsmRelation } from "osm-api";
 import { getStaticIdentifier, type BasicOsmType } from "@bloknote/common";
 import { featureToType } from "./parse/data.js";
 import type { RelationMemberRef } from "./parse/diagnostics.js";
-import { cliffWayKeyForNode, revertCliffWayChange } from "./cliff-ways.svelte.js";
+import { cliffWayKeyForNode, deleteCliffWayPoint, revertCliffWayChange } from "./cliff-ways.svelte.js";
 import { revertCliffNodeChange } from "./cliffs.svelte.js";
 
 export interface Breadcrumbs {
@@ -237,6 +237,11 @@ export class AppState {
     );
     this.undoStack.do(action);
     return action.key;
+  }
+
+  /** Removes a point of a cliff or boulder way as a pending OSM edit (issue #473 feedback) */
+  deleteCliffWayPoint(key: string, nodeId: number) {
+    deleteCliffWayPoint(this.osmUser, key, nodeId);
   }
 
   /**

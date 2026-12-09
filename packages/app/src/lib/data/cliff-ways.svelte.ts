@@ -170,6 +170,32 @@ export function insertCliffWayPoint(
 }
 
 /**
+ * Removes the point `nodeId` from the way node list: the node reference is dropped and the way is
+ * marked dirty with its new member list (issue #473 feedback). An existing node stays in OSM
+ * unreferenced (it may be shared with other ways), while a locally added point has its pending
+ * creation cancelled. The shape is kept valid: at least two points for a line, three for a ring.
+ */
+export function deleteCliffWayPoint(osmUser: OsmUser, key: string, nodeId: number): void {
+  const entry = createdCliffWays.get(key) ?? editedCliffWays.get(key);
+  if (!entry) return;
+  const closed = entry.way.nodes.length > 2 && entry.way.nodes[0] === entry.way.nodes.at(-1);
+  const ids = closed ? entry.way.nodes.slice(0, -1) : [...entry.way.nodes];
+  const at = ids.indexOf(nodeId);
+  if (at === -1 || ids.length <= (closed ? 3 : 2)) return;
+  ids.splice(at, 1);
+  entry.way.nodes = closed ? [...ids, ids[0]!] : ids;
+  const removed = entry.nodes.find((node) => node.id === nodeId);
+  entry.nodes = entry.nodes.filter((node) => node.id !== nodeId);
+  if (removed && removed.id < 0) {
+    // Cancel the pending creation of a locally added point, like the whole-way revert does
+    const nodeChange = osmUser.changes.get(cliffNodeKey(key, removed.id));
+    if (nodeChange?.final) osmUser.markAsDirty(nodeChange.final, cliffNodeKey(key, removed.id), undefined);
+  }
+  const initialWay = createdCliffWays.has(key) ? undefined : initialCliffWays.get(key)?.way;
+  osmUser.markAsDirty(initialWay, key, entry.way);
+}
+
+/**
  * Reverts every pending change of a cliff or boulder way and its points: created ways disappear
  * entirely, edited ways restore the geometry fetched from OSM. Also works after a reload, when
  * the working copies are gone and only the change entries remain (issue #473).

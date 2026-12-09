@@ -18,9 +18,23 @@ import type { OsmFeature } from "osm-api";
 class DataClient {
   private autoDownloadStarted = false;
   #localNodes = new Map<string, DataTree>();
+  /** Listeners notified when local creations appear or disappear: the shared map cache prunes
+   * undone creations this way, since nothing reactive connects the plain map to the undo stack */
+  #localNodeListeners = new Set<() => void>();
+
+  /** Subscribes to local creation changes; returns the unsubscribe function */
+  onLocalNodesChanged(listener: () => void): () => void {
+    this.#localNodeListeners.add(listener);
+    return () => this.#localNodeListeners.delete(listener);
+  }
+
+  #notifyLocalNodeListeners() {
+    for (const listener of this.#localNodeListeners) listener();
+  }
 
   registerLocalNode(slug: string, node: DataTree) {
     this.#localNodes.set(slug, node);
+    this.#notifyLocalNodeListeners();
     // Mirror the element into the local database once it is ready: the ticks list can already
     // place it under its parent, before it is pushed to OSM (issue #154). The wait also starts
     // the dataset download when the database is still empty.
@@ -31,6 +45,7 @@ class DataClient {
 
   unregisterLocalNode(slug: string) {
     this.#localNodes.delete(slug);
+    this.#notifyLocalNodeListeners();
     void localDb.deleteElement(slug);
   }
 

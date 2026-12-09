@@ -5,6 +5,7 @@ import {
   cliffWayCoordinates,
   cliffWayKey,
   createdCliffWays,
+  deleteCliffWayPoint,
   editedCliffWays,
   fetchCliffWayGeometry,
   insertCliffWayPoint,
@@ -149,6 +150,55 @@ describe("edited cliff ways", () => {
     revertCliffWayChange(osmUser, "cliff/w50");
     expect(entry.way.nodes).toEqual([1, 2, 3]);
     expect(osmUser.changes.size).toBe(0);
+  });
+
+  it("deletes a point, dropping its reference without deleting the shared OSM node", async () => {
+    mockWayFetch();
+    const osmUser = new OsmUser();
+    const entry = (await fetchCliffWayGeometry(50))!;
+    deleteCliffWayPoint(osmUser, "cliff/w50", 2);
+
+    expect(entry.way.nodes).toEqual([1, 3]);
+    // Only the way is a pending change: the node itself may be referenced by other OSM ways
+    expect(osmUser.changes.has("cliff/w50")).toBe(true);
+    expect(osmUser.changes.has("cliff/n2")).toBe(false);
+  });
+
+  it("deletes a locally added point and cancels its pending creation", async () => {
+    mockWayFetch();
+    const osmUser = new OsmUser();
+    const entry = (await fetchCliffWayGeometry(50))!;
+    insertCliffWayPoint(osmUser, "cliff/w50", 1, { lat: 48.405, lon: 2.605 });
+    const addedNode = entry.nodes.find((node) => node.id < 0)!;
+    expect(osmUser.changes.has(`cliff/n${addedNode.id}`)).toBe(true);
+
+    deleteCliffWayPoint(osmUser, "cliff/w50", addedNode.id);
+    expect(entry.way.nodes).toEqual([1, 2, 3]);
+    expect(osmUser.changes.size).toBe(0);
+  });
+
+  it("keeps a cliff line at two points and a boulder ring at three", async () => {
+    mockWayFetch();
+    const osmUser = new OsmUser();
+    const entry = (await fetchCliffWayGeometry(50))!;
+    // A line cannot go below two points
+    deleteCliffWayPoint(osmUser, "cliff/w50", 1);
+    expect(entry.way.nodes).toEqual([2, 3]);
+    deleteCliffWayPoint(osmUser, "cliff/w50", 2);
+    expect(entry.way.nodes).toEqual([2, 3]);
+
+    // A closed ring cannot go below three unique points
+    const osmUser2 = new OsmUser();
+    const action = new UndoableCliffWayCreate(osmUser2, "boulder", [
+      { lat: 48.4, lon: 2.6 },
+      { lat: 48.41, lon: 2.61 },
+      { lat: 48.42, lon: 2.62 },
+    ]);
+    action.do();
+    const ring = createdCliffWays.get(action.key)!;
+    deleteCliffWayPoint(osmUser2, action.key, ring.nodes[0]!.id);
+    expect(ring.way.nodes).toHaveLength(4);
+    expect(ring.way.nodes[0]).toBe(ring.way.nodes.at(-1));
   });
 
   it("reverts a created way even after its working copy is gone", () => {

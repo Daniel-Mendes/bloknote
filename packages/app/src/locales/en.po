@@ -5434,9 +5434,8 @@ msgstr "Tagging diagnostics"
 msgid "Every tagging diagnostic the app runs, scanned over the whole downloaded dataset. The scan reads the static data, so pending local edits are not included. The per-place diagnostics of an area are in its Diagnostics tab."
 msgstr "Every tagging diagnostic the app runs, scanned over the whole downloaded dataset. The scan reads the static data, so pending local edits are not included. The per-place diagnostics of an area are in its Diagnostics tab."
 
-#: src/lib/components/location-map.svelte
-msgid "Add a point here"
-msgstr "Add a point here"
+#~ msgid "Add a point here"
+#~ msgstr "Add a point here"
 
 #: src/lib/components/location-map.svelte
 msgid "Add a route, crag, boulder or cliff"
@@ -5483,3 +5482,11 @@ msgstr "Click on the map to draw the {0} ({1} {2} so far, {3} needed), then pres
 #: src/lib/components/shell/osm-changes.svelte
 msgid "Points: {0} → {1}"
 msgstr "Points: {0} → {1}"
+
+#: src/lib/components/location-map.svelte
+msgid "Drag to move, right-click to remove"
+msgstr "Drag to move, right-click to remove"
+
+#: src/lib/components/location-map.svelte
+msgid "Click or drag to add a point here"
+msgstr "Click or drag to add a point here"
