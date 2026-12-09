@@ -23,6 +23,9 @@
     children: {},
     childrenFetched: true,
   });
+  // The tree root object never changes after construction, so capturing its current value here
+  // is intended
+  // svelte-ignore state_referenced_locally
   setAppState(new AppState(shellTree, { slugs: [], items: [] }, { current: shellTree.root }));
 
   type SettingsTab = "settings" | "logbook" | "account";

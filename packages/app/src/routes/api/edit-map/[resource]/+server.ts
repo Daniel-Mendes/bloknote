@@ -154,4 +154,7 @@ const post: RequestHandler = async ({ params, request }) => {
 // prerendered routes: PUT and POST only exist in development.
 export const PUT = import.meta.env.DEV ? put : undefined;
 export const POST = import.meta.env.DEV ? post : undefined;
-export const prerender = !import.meta.env.DEV;
+// Nothing links to these endpoints (the boundary editor fetches them from the client), so
+// marking them prerenderable only produced "unseen prerenderable route" warnings (issue #464).
+// The fallback page serves them (they answer 404 on the static hosting, where they are dev-only).
+export const prerender = false;
