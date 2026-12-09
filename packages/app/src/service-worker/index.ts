@@ -23,6 +23,7 @@ const CLIENT_METADATA_PATH = `${resolve("/").replace(/\/$/, "")}/client-metadata
 const ASSETS = [
   ...immutable.map((a) => resolve(a.path)), // the app itself
   ...assets.map((a) => resolve(a.path)), // everything in `static`
+  resolve("/404.html"), // the SPA fallback, served offline for pages never visited online (issue #459)
 ].filter((path) => path !== CLIENT_METADATA_PATH);
 
 self.addEventListener("install", (event) => {
@@ -165,6 +166,13 @@ async function handleAppFile(request: Request, pathname: string): Promise<Respon
   } catch {
     const cached = await cache.match(pathname);
     if (cached) return cached;
+    // A page never visited online is not in the cache: answer with the cached SPA fallback
+    // instead of failing, so the app boots client-side and renders the route from the local
+    // SQLite dataset (issue #459). Only real navigations: an <img> must not receive HTML.
+    if (request.mode === "navigate") {
+      const fallback = await cache.match(resolve("/404.html"));
+      if (fallback) return fallback;
+    }
     return new Response(undefined, { status: 504, statusText: "app file fetch failed" });
   }
 }
