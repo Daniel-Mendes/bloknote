@@ -60,7 +60,7 @@
   let integrated: Promise<unknown> | undefined;
 
   function integrate(): Promise<unknown> {
-    return (integrated ??= ensureNodeInTree(slug));
+    return (integrated ??= ensureNodeInTree(slug, appState));
   }
 
   /**

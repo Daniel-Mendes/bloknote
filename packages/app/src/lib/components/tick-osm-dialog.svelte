@@ -161,7 +161,7 @@
     error = undefined;
     try {
       const baseEntry = chain[baseIndex] as ChainEntry;
-      let routeParent = await ensureNodeInTree(baseEntry.slug);
+      let routeParent = await ensureNodeInTree(baseEntry.slug, appState);
       if (!routeParent) throw new Error(`Could not load "${baseName}" from the map data.`);
       let routeParentSlug = baseEntry.slug;
 
@@ -178,7 +178,7 @@
         if (!parentIsCreated) {
           const parentEntry = chain[parentIndex] as ChainEntry;
           if (parentEntry.slug !== routeParentSlug) {
-            routeParent = await ensureNodeInTree(parentEntry.slug);
+            routeParent = await ensureNodeInTree(parentEntry.slug, appState);
             if (!routeParent) throw new Error(`Could not load "${parentName}" from the map data.`);
             routeParentSlug = parentEntry.slug;
           }

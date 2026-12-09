@@ -23,7 +23,7 @@
     const value = input.trim().replace(",", ".");
     const match = value.match(/^(\d+(?:\.\d+)?)\s*m?$/);
     if (value && !match) return;
-    integrated ??= ensureNodeInTree(slug);
+    integrated ??= ensureNodeInTree(slug, appState);
     void integrated.then((node) => {
       if (!node) return;
       appState.setTag(slug, "climbing:length", match?.[1]);
