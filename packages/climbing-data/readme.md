@@ -38,10 +38,10 @@ fetches only the matching shard to resolve an old or shared OSM ID to its curren
 the shards to `build/api/osm-index/` when it builds the static site.
 
 Route parts — the bottom/top points of a route way, and the members of a route grouping relation
-(`type=route`, e.g. the split segments of a via ferrata) and their own points — carry no `data.json`
-and no page: the parent route is the single entry, and its OSM data view shows the parts. They are
-still indexed at positional slugs (`.../way0/node0`), so resolving their OSM id falls back to the
-parent route page.
+(`type=route`, e.g. the split segments of a via ferrata) and their own points — carry no page: the
+parent route is the single entry, and its OSM data view shows the parts. They still get a
+`data.json` at a positional slug nested under the route (`.../0`, `.../0/1`), so their data stays
+downloadable, and the osm-index resolves their OSM id to the parent route page.
 
 The reverse-geocoding package's source boundary files remain build inputs for data generation and
 the boundary editor. Only its generated `output/hierarchy-index.json` is included in the app build;

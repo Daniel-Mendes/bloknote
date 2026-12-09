@@ -312,7 +312,7 @@ fn route_elements_are_ways_and_route_grouping_relations() {
 }
 
 #[test]
-fn children_of_a_route_are_positional_parts_without_a_page() {
+fn children_of_a_route_get_positional_slugs() {
     use crate::static_api::{recursive_iterate, WalkEntry};
     // A route way named X with two route points named X: the points must not collide with the way
     // or each other; they are parts with positional slugs
@@ -330,7 +330,7 @@ fn children_of_a_route_are_positional_parts_without_a_page() {
         &mut out,
     );
     let entries: Vec<(&str, bool)> = out.iter().skip(1).map(|e| (e.last().unwrap().slug.as_str(), e.last().unwrap().part)).collect();
-    assert_eq!(entries, vec![("node0", true), ("node1", true)]);
+    assert_eq!(entries, vec![("0", true), ("1", true)]);
 }
 
 #[test]
@@ -355,7 +355,7 @@ fn segments_of_a_route_relation_and_their_points_get_positional_slugs() {
         .skip(1)
         .map(|entry| entry.iter().map(|walk| walk.slug.as_str()).collect::<Vec<_>>().join("/"))
         .collect();
-    assert_eq!(paths, vec!["via/way0", "via/way0/node0", "via/way1"]);
+    assert_eq!(paths, vec!["via/0", "via/0/0", "via/1"]);
     // Every walked element is a part: none of them carries a page
     assert!(out.iter().skip(1).all(|e| e.last().unwrap().part));
 }

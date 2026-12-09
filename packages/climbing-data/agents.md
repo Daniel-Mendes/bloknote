@@ -29,9 +29,8 @@ Overpass API (sport=climbing) + OSM replication diffs (issue #416)
     |-- world/data-version.json (date-based version number (YYYYMMDD) and generation timestamp, used for client change detection and data age display)
     |-- world/diagnostics.json (generation diagnostics (issue #420): places outside every region, duplicate paths and roots without coordinates; read by the /diagnostics page of the app, which re-queries every impacted place from OSM on open)
     |-- world/.../<region>/cliffs.json (natural=cliff points of the region; cliff ways carry their decimated line geometry so the map draws them as lines, thinned to a per-region coordinate budget; only written in regions holding climbing data; downloaded by the app at zoom 18+ on a selected crag, issue #55)
-    `-- osm-index/node-*.json   (sharded OSM node index for live OSM lookups; route parts are indexed
-                                at positional slugs (`node0`, `way0/node0`, ...) and fall back to the
-                                parent route page, which shows their data)
+    `-- osm-index/node-*.json   (sharded OSM node index for live OSM lookups; route parts resolve to
+                                the parent route page, which shows their data)
 ```
 
 `src/` also holds the raw cliff caches: the merged `src/cliffs.json` and one cache per download
