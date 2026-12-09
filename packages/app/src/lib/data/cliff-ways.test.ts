@@ -4,6 +4,7 @@ import { OsmUser } from "./network/osm.svelte.js";
 import {
   cliffWayCoordinates,
   cliffWayKey,
+  cliffWayKind,
   createdCliffWays,
   deleteCliffWayPoint,
   editedCliffWays,
@@ -91,7 +92,16 @@ describe("created cliff ways", () => {
     const entry = createdCliffWays.get(action.key)!;
     expect(entry.way.nodes).toHaveLength(4);
     expect(entry.way.nodes[0]).toBe(entry.way.nodes.at(-1));
-    expect(entry.way.tags).toEqual({ natural: "rock", sport: "climbing" });
+    expect(entry.way.tags).toEqual({ natural: "stone", sport: "climbing", climbing: "boulder" });
+  });
+
+  it("classifies boulders from the current and the legacy tagging", () => {
+    expect(cliffWayKind({ ...makeWay(60, [a, b]), tags: { natural: "stone", sport: "climbing", climbing: "boulder" } })).toBe(
+      "boulder",
+    );
+    // Pending edits created before the climbing=boulder tagging still classify as boulders
+    expect(cliffWayKind({ ...makeWay(61, [a, b]), tags: { natural: "rock", sport: "climbing" } })).toBe("boulder");
+    expect(cliffWayKind(makeWay(62, [a, b]))).toBe("cliff");
   });
 });
 

@@ -697,7 +697,8 @@ export class UndoableFeatureSet extends OsmUndoable implements Undoable {
 }
 
 /**
- * A cliff line (`natural=cliff`) or boulder polygon (`natural=rock` + `sport=climbing`) drawn on
+ * A cliff line (`natural=cliff`) or boulder polygon (`natural=stone` + `sport=climbing` +
+ * `climbing=boulder`) drawn on
  * the map from clicked points (issue #473), optionally added as a member of the climbing area or
  * crag relation it was placed in. Cliffs live outside of the data tree: the way and its nodes are
  * tracked in `createdCliffWays` so the map can draw them, and everything is uploaded with the
@@ -735,7 +736,7 @@ export class UndoableCliffWayCreate extends OsmUndoable implements Undoable {
       type: "way",
       id: createTempOsmId(),
       version: 0,
-      tags: kind === "boulder" ? { natural: "rock", sport: "climbing" } : { natural: "cliff" },
+      tags: kind === "boulder" ? { natural: "stone", sport: "climbing", climbing: "boulder" } : { natural: "cliff" },
       changeset: 0,
       nodes: kind === "boulder" && nodeIds.length > 0 ? [...nodeIds, nodeIds[0]!] : nodeIds,
       timestamp: "-1",

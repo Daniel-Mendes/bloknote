@@ -90,7 +90,7 @@
   function cliffDisplayName(slug: string, featureMeta: { tags?: Record<string, string>; type?: string } | undefined): string | undefined {
     if (!NON_REGIONAL_SLUG.test(slug) || slug.startsWith("way-node/")) return undefined;
     const natural = featureMeta?.tags?.natural;
-    const base = natural === "rock" ? "Boulder" : "Cliff";
+    const base = natural === "rock" || natural === "stone" || featureMeta?.tags?.climbing === "boulder" ? "Boulder" : "Cliff";
     const name = getNameOSM(featureMeta?.tags ?? {});
     if (name) return `${base}: ${name}`;
     return featureMeta?.type === "way" ? `${base} line` : `${base} point`;

@@ -35,7 +35,9 @@ const geometryCache = new Map<number, Promise<CliffWayGeometry | undefined>>();
 const initialCliffWays = new Map<string, CliffWayGeometry>();
 
 export function cliffWayKind(way: OsmWay): CliffWayKind {
-  return way.tags?.natural === "rock" ? "boulder" : "cliff";
+  // `climbing=boulder` is the current tagging; `natural=rock` keeps pending edits from before
+  // it classified as boulders
+  return way.tags?.climbing === "boulder" || way.tags?.natural === "rock" ? "boulder" : "cliff";
 }
 
 /** Slug of a cliff or boulder way change (`cliff/w123`, `rock/w-4`) */
