@@ -20,6 +20,11 @@
             "maxLength": 10000,
             "description": "Comment text"
           },
+          "reply": {
+            "type": "ref",
+            "ref": "com.atproto.repo.strongRef",
+            "description": "The comment being replied to"
+          },
           "createdAt": {
             "type": "string",
             "format": "datetime",

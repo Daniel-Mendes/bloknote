@@ -114,7 +114,7 @@
       </div>
     </header>
 
-    <main class="mx-auto w-full max-w-3xl px-5 py-10 sm:px-8 sm:py-14">
+    <main class="mx-auto w-full max-w-5xl px-5 py-10 sm:px-8 sm:py-14">
       <div class="mb-6 border-l-4 border-primary pl-5">
         <p class="text-xs font-semibold uppercase text-muted-foreground">Profile</p>
         <h1 class="mt-1 text-3xl font-semibold tracking-tight">

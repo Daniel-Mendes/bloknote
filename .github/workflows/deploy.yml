@@ -16,6 +16,12 @@ concurrency:
 jobs:
   build_site:
     runs-on: ubuntu-latest
+    # The overpass.ch API key (issue #285): Vite bakes it into the app bundle, and
+    # climbing-data-gen loads it so the fast worldwide climbing download runs on overpass.ch
+    # (29 s there vs. minutes on the official instance). The cliffs download opts out
+    # (`overpassCh: false`, too long for the free plan) and keeps using the official instance.
+    env:
+      VITE_OVERPASS_CH_API_KEY: ${{ secrets.VITE_OVERPASS_CH_API_KEY }}
     outputs:
       should_deploy: ${{ steps.check_data.outputs.should_deploy }}
     steps:
@@ -35,25 +41,39 @@ jobs:
 
       - run: bun install --frozen-lockfile
 
-      - name: Compute the cliffs cache key
-        id: cliffs_key
-        # Weekly expiry (issue #246): the cache key changes every ISO week, so the expensive
-        # Overpass query runs at most once a week. The restore-keys prefix reuses the previous
-        # week's cache as a fallback: a stale cache is always better than no cache.
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache the Rust build of the data pipeline
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates/data-gen
+
+      - name: Compute the OSM raw cache key
+        id: raw_key
+        # The raw caches are kept current with the OSM replication diffs (issue #416), so the
+        # weekly key only forces a full Overpass bootstrap once a week at worst: the restore-keys
+        # prefix reuses the previous week's cache and the diffs are applied on top of it.
         run: echo "week=$(date -u +'%G-W%V')" >> "$GITHUB_OUTPUT"
 
-      - name: Cache worldwide cliffs data
+      - name: Cache raw OSM data
         uses: actions/cache@v6
         with:
-          # Raw Overpass response holding every natural=cliff (~1M elements). Downloading it can
-          # take a long time, and a failed download must not break the build (issue #55), so the
-          # raw cache is persisted between runs and rebuilt every week (issue #246).
-          path: packages/climbing-data-gen/src/cliffs.json
-          key: ${{ runner.os }}-world-cliffs-${{ steps.cliffs_key.outputs.week }}
-          restore-keys: ${{ runner.os }}-world-cliffs-
+          # Raw Overpass responses: the worldwide climbing download plus every cliff zone and the
+          # merged cache (~2 GB together, issue #415/#416). Downloading them can take a long time,
+          # and a failed download must not break the build (issue #55), so the raw caches are
+          # persisted between runs and kept fresh with the OSM replication diffs (issue #416). A
+          # corrupt cache falls back to a fresh download; bump the key suffix to force a refresh
+          # (v3 added the climbing cache to the set).
+          path: |
+            packages/climbing-data/src/climbing.json
+            packages/climbing-data/src/cliffs.json
+            packages/climbing-data/src/cliffs-*.json
+          key: ${{ runner.os }}-raw-osm-v3-${{ steps.raw_key.outputs.week }}
+          restore-keys: ${{ runner.os }}-raw-osm-v3-
 
       - run: bun run build:reverse-geocoding-data
-      - run: bun run build:climbing-data-gen
+      - run: bun run build:climbing-data
 
       - name: Check if data changed
         id: check_data
@@ -62,7 +82,7 @@ jobs:
             echo "should_deploy=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          NEW_VER=$(bun -e "console.log(JSON.parse(await Bun.file('packages/climbing-data-gen/build/world/data-version.json').text()).version)")
+          NEW_VER=$(bun -e "console.log(JSON.parse(await Bun.file('packages/climbing-data/build/world/data-version.json').text()).version)")
           LIVE_URL="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/api/world/data-version.json"
           LIVE_VER=$(curl -fsSL "$LIVE_URL" | bun -e "console.log(JSON.parse(await Bun.stdin.text()).version)" 2>/dev/null || echo "")
           echo "New data version: $NEW_VER"

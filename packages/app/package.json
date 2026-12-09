@@ -26,11 +26,11 @@
     "@sqlite.org/sqlite-wasm": "catalog:",
     "d3-scale": "catalog:",
     "layerchart": "catalog:",
+    "marked": "catalog:",
     "opening_hours": "catalog:",
     "osm-api": "catalog:"
   },
   "devDependencies": {
-    "@bloknote/climbing-data-gen": "workspace:*",
     "@bloknote/common": "workspace:*",
     "@bloknote/reverse-geocoding-data": "workspace:*",
     "@fontsource-variable/inter": "catalog:",

@@ -15,10 +15,10 @@ import {
   husler,
   schall,
   sac,
+  frenchAlpinism,
   convertGrade,
   allScales,
   parseGrade,
-  parseGradeWithDanger,
   wi,
   mixed,
   dryTooling,
@@ -80,6 +80,21 @@ describe("French <-> YDS", () => {
     expect(yds.gradeMapping.get("5.11c")).toBe(73);
     expect(yds.gradeMapping.get("5.11c/d")).toBe(74);
     expect(yds.gradeMapping.get("5.11d")).toBe(75);
+  });
+});
+
+describe("Low YDS grades (issue #386)", () => {
+  it("supports 5.0-5.2 with unique ranks below 5.3", () => {
+    expect(yds.normalize("5.0")).toBe("5.0");
+    expect(yds.normalize("5.1")).toBe("5.1");
+    expect(yds.normalize("5.2")).toBe("5.2");
+    expect(yds.normalize("5.1/2")).toBe("5.1/5.2");
+    expect(yds.normalize("5.2/3")).toBe("5.2/5.3");
+    expect(yds.gradeMapping.get("5.1")).toBeLessThan(yds.gradeMapping.get("5.2")!);
+    expect(yds.gradeMapping.get("5.2")!).toBeLessThan(yds.gradeMapping.get("5.3")!);
+    // Low-end grades convert monotonically to French
+    expect(convertGrade("5.1", yds, french)).toBe("1c");
+    expect(convertGrade("5.2", yds, french)).toBe("1c+");
   });
 });
 
@@ -208,26 +223,73 @@ describe("French <-> UK Technical", () => {
 
 describe("Via ferrata: Hüsler <-> Schall", () => {
   it.each([
-    ["K1", "F"],
-    ["K1/K2", "F/PD"],
-    ["K2", "PD"],
-    ["K2/K3", "PD/AD"],
-    ["K3", "AD"],
-    ["K3/K4", "AD/D"],
-    ["K4", "D"],
-    ["K4/K5", "D/TD"],
-    ["K5", "TD"],
-    ["K5/K6", "TD/ED"],
-    ["K6", "ED"],
+    ["1", "F"],
+    ["1+/2", "F/PD"],
+    ["2", "PD"],
+    ["2+/3", "PD/AD"],
+    ["3", "AD"],
+    ["3+/4", "AD/D"],
+    ["4", "D"],
+    ["4+/5", "D/TD"],
+    ["5", "TD"],
+    ["5+/6", "TD/ED"],
+    ["6", "ED"],
   ])("Hüsler %s <-> Schall %s", (huslerGrade, schallGrade) => {
     expect(convertGrade(huslerGrade, husler, schall)).toBe(schallGrade);
     expect(convertGrade(schallGrade, schall, husler)).toBe(huslerGrade);
   });
 
-  it("accepts OSM's numeric via_ferrata_scale form", () => {
-    expect(husler.normalize("3")).toBe("K3");
+  it("accepts OSM's numeric via_ferrata_scale form, kept as the canonical bare number (issue #397)", () => {
+    expect(husler.normalize("3")).toBe("3");
+    expect(husler.normalize("K3")).toBe("3");
     expect(convertGrade("3", husler, schall)).toBe("AD");
     expect(convertGrade("via_ferrata_scale=6".split("=")[1]!, husler, schall)).toBe("ED");
+  });
+
+  it("covers the full ladder of +/- grades and transitions (issue #397)", () => {
+    // K0- < K0 < K0+ < K0+/K1 < K1- < K1 < K1+ < K1+/K2 < ... < K6
+    expect([...husler.gradeMapping.keys()]).toEqual([
+      "0-",
+      "0",
+      "0+",
+      "0+/1",
+      "1-",
+      "1",
+      "1+",
+      "1+/2",
+      "2-",
+      "2",
+      "2+",
+      "2+/3",
+      "3-",
+      "3",
+      "3+",
+      "3+/4",
+      "4-",
+      "4",
+      "4+",
+      "4+/5",
+      "5-",
+      "5",
+      "5+",
+      "5+/6",
+      "6-",
+      "6",
+    ]);
+    expect(convertGrade("3+", husler, schall)).toBe("AD/D");
+    expect(convertGrade("3-", husler, schall)).toBe("PD/AD");
+    expect(convertGrade("2+/3", husler, sac)).toBe("T3");
+  });
+
+  it("accepts the common alternate spellings and normalizes them to the OSM form (issue #397)", () => {
+    // "KX" instead of the bare number, "2-3" instead of "2/3", "K3+/K4" instead of "3+/4"
+    expect(husler.normalize("K2")).toBe("2");
+    expect(husler.normalize("2-3")).toBe("2+/3");
+    expect(husler.normalize("K3+/K4")).toBe("3+/4");
+    expect(husler.normalize("K1/K2")).toBe("1+/2");
+    // The extremes clamp to the pure grades
+    expect(husler.normalize("1-")).toBe("1-");
+    expect(husler.normalize("6+")).toBe("6");
   });
 
   it("accepts the full French names in the Schall scale", () => {
@@ -238,8 +300,38 @@ describe("Via ferrata: Hüsler <-> Schall", () => {
   it("supports the SAC hiking scale from OSM", () => {
     expect(sac.normalize("mountain_hiking")).toBe("T2");
     expect(sac.normalize("difficult_alpine_hiking")).toBe("T6");
-    expect(convertGrade("T3", sac, husler)).toBe("K3");
+    expect(convertGrade("T3", sac, husler)).toBe("3");
     expect(convertGrade("T5", sac, schall)).toBe("TD");
+  });
+});
+
+describe("Alpinism: French alpinism <-> Hüsler", () => {
+  it.each([
+    ["F", "1"],
+    ["F/PD", "1+/2"],
+    ["PD", "2"],
+    ["PD/AD", "2+/3"],
+    ["AD", "3"],
+    ["AD/D", "3+/4"],
+    ["D", "4"],
+    ["D/TD", "4+/5"],
+    ["TD", "5"],
+    ["TD/ED", "5+/6"],
+    ["ED", "6"],
+  ])("French alpinism %s <-> Hüsler %s", (alpinismGrade, huslerGrade) => {
+    expect(convertGrade(alpinismGrade, frenchAlpinism, husler)).toBe(huslerGrade);
+    expect(convertGrade(huslerGrade, husler, frenchAlpinism)).toBe(alpinismGrade);
+  });
+
+  it("ranks ABO above ED", () => {
+    expect(convertGrade("ABO", frenchAlpinism, schall)).toBe("ED");
+    expect(convertGrade("ED", schall, frenchAlpinism)).toBe("ED");
+  });
+
+  it("accepts the + transition forms and the full French names", () => {
+    expect(frenchAlpinism.normalize("PD+")).toBe("PD/AD");
+    expect(frenchAlpinism.normalize("Assez difficile")).toBe("AD");
+    expect(frenchAlpinism.normalize("abominable")).toBe("ABO");
   });
 });
 
@@ -251,7 +343,7 @@ describe("Grade mapping uniqueness rule", () => {
         if (!rankToGrades.has(rank)) rankToGrades.set(rank, []);
         rankToGrades.get(rank)!.push(grade);
       }
-      for (const [rank, grades] of rankToGrades) {
+      for (const [, grades] of rankToGrades) {
         if (grades.length > 1) {
           // If grades share a rank, they MUST be equivalent notations in YDS
           expect(scale.id).toBe("YDS");
@@ -408,10 +500,6 @@ describe("Grade mapping uniqueness rule", () => {
     it("returns undefined for invalid strings", () => {
       expect(parseGrade("")).toBeUndefined();
       expect(parseGrade("not a grade")).toBeUndefined();
-    });
-
-    it("parseGradeWithDanger is an alias for parseGrade", () => {
-      expect(parseGradeWithDanger("E1 5b")).toEqual(parseGrade("E1 5b"));
     });
   });
 });

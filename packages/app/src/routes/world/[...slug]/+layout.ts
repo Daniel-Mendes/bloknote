@@ -1,5 +1,5 @@
 import type { DataJSONRecord, DataTree } from "#lib/types.js";
-import type { DataJSON } from "@bloknote/climbing-data-gen";
+import type { DataJSON } from "@bloknote/common";
 import type { LayoutLoad } from "./$types";
 import { error } from "@sveltejs/kit";
 import { dataClient } from "#lib/data/network/data-client.js";

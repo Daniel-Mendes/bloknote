@@ -1,4 +1,4 @@
-import type { Coordinates } from "@bloknote/climbing-data-gen";
+import type { Coordinates } from "@bloknote/common";
 import type { DataTree } from "#lib/types.js";
 import { getCoordinates } from "@bloknote/osm-climbing";
 import { getParentSlug } from "#lib/helpers/slug.js";

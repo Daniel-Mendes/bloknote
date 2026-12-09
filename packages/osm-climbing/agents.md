@@ -1,7 +1,7 @@
 # @bloknote/osm-climbing
 
 Shared OpenStreetMap climbing logic used by **both** the app (`packages/app`) and the data
-generation pipeline (`packages/climbing-data-gen`). It has no dependency on SvelteKit, the DOM,
+generation pipeline (`crates/data-gen`, Rust). It has no dependency on SvelteKit, the DOM,
 or any other package except `@bloknote/holy-grade` and `osm-api`.
 
 ## Modules

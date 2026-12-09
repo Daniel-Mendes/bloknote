@@ -5,20 +5,20 @@ import { buildReverseTable, normalizeFromGradeMappings } from "../builder";
  * The Schall scale, the French via ferrata difficulty scale (also used in Italy), from F
  * (facile) to ED (extrêmement difficile).
  *
- * Ranks are shared with the Hüsler (K) scale — F..ED correspond to K1..K6 — so the two
- * interconvert exactly.
+ * Ranks are shared with the Hüsler (K) scale and the French alpinism scale — F..ED correspond
+ * to K1..K6 — so they interconvert exactly.
  */
 const gradeMapping: Scale["gradeMapping"] = new Map([
   ["F", 10],
-  ["F/PD", 15],
+  ["F/PD", 16],
   ["PD", 20],
-  ["PD/AD", 25],
+  ["PD/AD", 26],
   ["AD", 30],
-  ["AD/D", 35],
+  ["AD/D", 36],
   ["D", 40],
-  ["D/TD", 45],
+  ["D/TD", 46],
   ["TD", 50],
-  ["TD/ED", 55],
+  ["TD/ED", 56],
   ["ED", 60],
 ]);
 

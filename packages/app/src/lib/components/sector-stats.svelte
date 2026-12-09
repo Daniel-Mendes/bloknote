@@ -17,6 +17,7 @@
   import { gradingScales } from "#lib/data/grading-scales.svelte.js";
   import { showToast } from "#components/toasts.svelte.js";
   import type { DataTree } from "#lib/types.js";
+  import { errorText } from "#lib/helpers/errors.js";
   import plural from "../../locales/plural.js";
   import { i18n } from "#lib/i18n.svelte.js";
 
@@ -58,6 +59,8 @@
     ice: "Ice, mixed & dry tooling",
     aid: "Aid",
     viaFerrata: "Via ferrata",
+    // No OSM grade tag maps to an alpinism scale, so no alpinism discipline is ever computed
+    alpinism: "Alpinism",
   };
   const hasCharts = $derived(
     stats?.disciplines.some((discipline) =>
@@ -124,9 +127,25 @@
   });
 </script>
 
-{#if error}
-  <p class="rounded-md border border-destructive/40 p-3 text-sm text-destructive">{error}</p>
-{:else if loading && !stats}
+<svelte:boundary onerror={(error) => console.error("The graphs failed to render:", error)}>
+  {#snippet failed(error, reset)}
+    <div class="flex flex-col gap-2 rounded-md border border-destructive/40 p-3 text-sm">
+      <p class="text-destructive">The graphs failed to render.</p>
+      <details>
+        <summary class="cursor-pointer text-muted-foreground underline underline-offset-2">
+          Error details
+        </summary>
+        <pre class="mt-2 max-h-48 overflow-auto rounded bg-muted p-2 text-xs whitespace-pre-wrap">{errorText(error)}</pre>
+      </details>
+      <div>
+        <Button size="xs" variant="outline" onclick={() => reset()}>Try again</Button>
+      </div>
+    </div>
+  {/snippet}
+
+  {#if error}
+    <p class="rounded-md border border-destructive/40 p-3 text-sm text-destructive">{error}</p>
+  {:else if loading && !stats}
   <Loader class="h-24" />
 {:else if !localDb.ready && !building}
   <div class="flex items-center gap-2 rounded-md border border-dashed p-4 text-sm text-muted-foreground">
@@ -209,3 +228,4 @@
     Not much climbing data here yet. Charts will appear when routes or gyms are added.
   </div>
 {/if}
+</svelte:boundary>

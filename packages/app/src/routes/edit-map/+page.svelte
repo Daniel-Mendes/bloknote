@@ -2,8 +2,9 @@
   import { resolve } from "$app/paths";
   import { Button } from "#components/ui/button/index.js";
   import { Input } from "#components/ui/input/index.js";
-  import type { WorldClimbingPoints, WorldDownloadStatus } from "@bloknote/climbing-data-gen";
-  import { parseWorldClimbingPoints, WORLD_CLIMBING_QUERY } from "@bloknote/climbing-data-gen/world-points";
+  import type { WorldClimbingPoints } from "./world-points";
+  import type { WorldDownloadStatus } from "./world";
+  import { parseWorldClimbingPoints, WORLD_CLIMBING_QUERY } from "./world-points";
 
   import type { Feature } from "geojson";
   import { BOUNDARY_EXTENSION } from "@bloknote/reverse-geocoding-data/shared";

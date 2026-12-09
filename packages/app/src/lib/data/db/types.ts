@@ -1,4 +1,4 @@
-import type { DataJSON } from "@bloknote/climbing-data-gen";
+import type { DataJSON } from "@bloknote/common";
 import type { OsmFeature } from "osm-api";
 import type { SectorStats, StatGradeType } from "@bloknote/osm-climbing";
 import type { DiagnosticStatus } from "#lib/data/parse/diagnostics.js";

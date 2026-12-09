@@ -9,7 +9,6 @@
   import type { BreadcrumbSegment } from "#lib/types.js";
   import { onMount, settled } from "svelte";
   import { getAppState } from "#lib/data/app-state.js";
-  import { searchState } from "#lib/components/shell/sidebar/search-state.svelte.js";
 
   const appState = getAppState();
   const breadcrumbs = $derived.by(() => appState.breadcrumbs.items);
@@ -90,7 +89,6 @@
 
 {#if breadcrumbs.length > 0}
   <Breadcrumb.Root bind:ref={rootElement} class="w-full">
-    {const lastElement = $derived(breadcrumbs.at(-1)!)}
     <Breadcrumb.List>
       <!-- display only the last breadcrumb with an ellipsis for parents -->
       {const ellipsisItems = $derived(breadcrumbs.slice(0, hidden))}
@@ -127,48 +125,28 @@
       {/if}
 
       {#each shownBreadcrumbSegments as breadcrumb, index (breadcrumb.slug)}
-        {@render breadcrumbFromDataJSON(breadcrumb, lastElement, shownBreadcrumbSegments[index + 1]?.slug)}
+        {@render breadcrumbFromDataJSON(breadcrumb, index === shownBreadcrumbSegments.length - 1, shownBreadcrumbSegments[index + 1]?.slug)}
       {/each}
-
-      {#if searchState.active}
-        <!-- Very visible indicator that a search filters the content, one click to remove it (issue #166) -->
-        <Breadcrumb.Item>
-          <Button
-            size="xs"
-            variant="secondary"
-            onclick={() => searchState.clear()}
-            aria-label="Clear the active search"
-          >
-            <span class="icon-[lucide--search] shrink-0 size-3.5"></span>
-            <span class="max-w-40 truncate">{searchState.filters.text.trim() || "Filters"}</span>
-            <span class="icon-[lucide--x] shrink-0 size-3.5"></span>
-          </Button>
-        </Breadcrumb.Item>
-      {/if}
     </Breadcrumb.List>
   </Breadcrumb.Root>
 {/if}
 
 {#snippet breadcrumbFromDataJSON(
   breadcrumb: BreadcrumbSegment,
-  lastElement: BreadcrumbSegment,
+  isLast: boolean,
   nextSlug: string | undefined,
 )}
   {const name = $derived(breadcrumb.data ? getLocalizedName(breadcrumb.data.feature) : "")}
-  {const showArrow = $derived(breadcrumb !== lastElement || isFolderSegment(breadcrumb))}
+  {const showArrow = $derived(!isLast || isFolderSegment(breadcrumb))}
 
   <Breadcrumb.Item>
-    {#if breadcrumb === lastElement}
-      <Breadcrumb.Page>{name}</Breadcrumb.Page>
-    {:else}
-      <Breadcrumb.Link
-        href={resolve("/world/[...slug]", {
-          slug: breadcrumb.slug,
-        })}
-      >
-        {name}
-      </Breadcrumb.Link>
-    {/if}
+    <Breadcrumb.Link
+      href={resolve("/world/[...slug]", {
+        slug: breadcrumb.slug,
+      })}
+    >
+      {name}
+    </Breadcrumb.Link>
   </Breadcrumb.Item>
   {#if showArrow}
     <Breadcrumb.Separator>

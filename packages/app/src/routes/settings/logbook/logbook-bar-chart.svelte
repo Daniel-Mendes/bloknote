@@ -18,7 +18,7 @@
   } = $props();
 
   const maximum = $derived(Math.max(1, ...data.map((datum) => datum.count)));
-  const chartWidth = $derived(Math.max(320, data.length * 44));
+  let width = $state(0);
 
   function choose(datum: CountDatum, event?: KeyboardEvent) {
     if (event && event.key !== "Enter" && event.key !== " ") return;
@@ -27,19 +27,20 @@
   }
 </script>
 
-<div class="overflow-x-auto">
-  <Chart
-    {data}
-    x="key"
-    y="count"
-    xDomain={data.map((datum) => datum.key)}
-    yDomain={[0, maximum]}
-    xScale={scaleBand().padding(0.25)}
-    yScale={scaleLinear()}
-    width={chartWidth}
-    height={170}
-    padding={{ top: 8, right: 8, bottom: 34, left: 28 }}
-  >
+<div class="w-full" bind:clientWidth={width}>
+  {#if width > 0}
+    <Chart
+      {data}
+      x="key"
+      y="count"
+      xDomain={data.map((datum) => datum.key)}
+      yDomain={[0, maximum]}
+      xScale={scaleBand().padding(0.25)}
+      yScale={scaleLinear()}
+      {width}
+      height={170}
+      padding={{ top: 8, right: 8, bottom: 34, left: 28 }}
+    >
     {#snippet children({ context })}
       <Layer role="img" aria-label={label}>
         <Axis placement="left" ticks={maximum <= 5 ? maximum + 1 : 5} grid rule={false} />
@@ -92,4 +93,5 @@
       </Layer>
     {/snippet}
   </Chart>
+  {/if}
 </div>

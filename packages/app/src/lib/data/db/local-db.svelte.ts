@@ -1,6 +1,6 @@
 import { browser, version } from "$app/env";
 import { apiUrl } from "../network/api-url";
-import type { DataJSON } from "@bloknote/climbing-data-gen";
+import type { DataJSON } from "@bloknote/common";
 import type { OsmFeature } from "osm-api";
 import type { SectorStats } from "@bloknote/osm-climbing";
 import type { DiagnosticStatus } from "#lib/data/parse/diagnostics.js";
@@ -392,8 +392,12 @@ export const localDb = new LocalDb();
 
 if (browser) {
   // The database is shared across tabs (issue #208): when another tab downloads or refreshes
-  // the dataset it updates the version marker, and this tab re-checks the shared database
+  // the dataset it updates the version marker, and this tab re-checks the shared database.
+  // When the marker is removed, another tab cleared the downloaded data: destroy the shared
+  // database here too, otherwise the tab holding the OPFS pool would keep it (issue #425)
   addEventListener("storage", (event) => {
-    if (event.key === MARKER_KEY && event.newValue !== null) localDb.recheck();
+    if (event.key !== MARKER_KEY) return;
+    if (event.newValue === null) void localDb.destroy();
+    else localDb.recheck();
   });
 }

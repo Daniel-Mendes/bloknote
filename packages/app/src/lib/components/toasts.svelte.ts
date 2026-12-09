@@ -18,16 +18,35 @@ export interface Toast {
 export const toasts = $state<Toast[]>([]);
 
 let nextId = 1;
+/** Auto-dismiss timers by toast id, so a repeated identical toast restarts the visible one */
+const timers = new Map<number, ReturnType<typeof setTimeout>>();
 
 export function showToast(message: string, opts: { detail?: string; actions?: ToastAction[]; timeout?: number } = {}) {
+  const timeout = opts.timeout ?? 2600;
+  // Reactive effects re-run for the same cause many times (a re-checked version, a sync failing
+  // again), and update toasts never auto-dismiss: an identical visible toast is kept instead of
+  // stacking copies that buried the UI (issue #383).
+  const existing = toasts.find((toast) => toast.message === message && toast.detail === opts.detail);
+  if (existing) {
+    const timer = timers.get(existing.id);
+    if (timer) {
+      clearTimeout(timer);
+      timers.set(existing.id, setTimeout(() => dismissToast(existing.id), timeout));
+    }
+    return existing.id;
+  }
   const id = nextId++;
   toasts.push({ id, message, ...opts });
-  const timeout = opts.timeout ?? 2600;
-  if (timeout > 0) setTimeout(() => dismissToast(id), timeout);
+  if (timeout > 0) timers.set(id, setTimeout(() => dismissToast(id), timeout));
   return id;
 }
 
 export function dismissToast(id: number) {
+  const timer = timers.get(id);
+  if (timer) {
+    clearTimeout(timer);
+    timers.delete(id);
+  }
   const index = toasts.findIndex((toast) => toast.id === id);
   if (index !== -1) toasts.splice(index, 1);
 }

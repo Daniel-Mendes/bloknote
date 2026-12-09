@@ -4,7 +4,7 @@
   import AreaPage from "./area-page.svelte";
   import GymPage from "./gym-page.svelte";
   import RoutePage from "./route-page.svelte";
-  import type { GeographicFolderElement } from "@bloknote/climbing-data-gen";
+  import type { GeographicFolderElement } from "@bloknote/common";
   import type { DataTree } from "#lib/types.js";
   import { featureToType } from "#lib/data/parse/data.js";
   import type { OsmFeature } from "osm-api";
@@ -20,7 +20,7 @@
   import DiagnosticsPanel from "#lib/components/diagnostics-panel.svelte";
   import { getFeatureDiagnostics, type DiagnosticStatus } from "#lib/data/parse/diagnostics.js";
   import { localDb } from "#lib/data/db/local-db.svelte.js";
-  import type { DataJSON } from "@bloknote/climbing-data-gen";
+  import type { DataJSON } from "@bloknote/common";
   import { Button } from "#components/ui/button/index.js";
   import Loader from "#components/ui/loader.svelte";
   import { getFallbackCoordinates } from "#lib/data/route-location.js";
@@ -47,6 +47,8 @@
   import { getParentSlug } from "#lib/helpers/slug.js";
   import { findRoutePartPairs, isRouteBottom, isRouteTop, routeCompanionsBySlug } from "#lib/data/parse/route-parts.js";
   import { moveCliffNode } from "#lib/data/cliffs.svelte.js";
+  import { moveWayNode } from "#lib/data/route-ways.svelte.js";
+  import type { OsmNode } from "osm-api";
   import AreaKindPicker from "./area-kind-picker.svelte";
 
   type PageTab = "overview" | "map" | "osm" | "diagnostics";
@@ -312,6 +314,22 @@
     // When the selected crag is a relation, the new cliff becomes one of its members
     appState.createCliff(position, item.feature.type === "relation" ? itemSlug : undefined);
   }
+
+  // Route ways mapped as lines (issue #375): the way children of the current item are drawn on
+  // the map even when they are not selected, and the nodes of the open way route are draggable.
+  const routeWayIds = $derived.by(() => {
+    const ids: number[] = [];
+    for (const child of Object.values(item.children ?? {})) {
+      const feature = child.feature;
+      if (feature.type === "way" && feature.id > 0 && featureToType(feature) === "route") ids.push(feature.id);
+    }
+    return ids;
+  });
+  const wayNodesEditable = $derived(item.feature.type === "way" && appState.osmUser.loggedIn === true);
+
+  function onWayNodeMove(node: OsmNode, position: { lat: number; lon: number }) {
+    moveWayNode(appState.osmUser, node, position);
+  }
 </script>
 
 <svelte:window
@@ -478,6 +496,9 @@
           {cliffsEditable}
           oncliffmove={cliffsEditable ? onCliffMove : undefined}
           oncliffcreate={cliffsEditable ? onCliffCreate : undefined}
+          routeWays={routeWayIds}
+          wayEditable={wayNodesEditable}
+          onwaynodemove={wayNodesEditable ? onWayNodeMove : undefined}
         />
       {/await}
       {#if editable && coordinates}

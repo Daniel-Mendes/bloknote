@@ -36,12 +36,16 @@
     hasFile,
     MAX_EDITABLE_VERTICES,
     nodeName,
+    nodePath,
     PointStatus,
     walk,
     type EditorNode,
     type EditorStore,
   } from "./editor.svelte";
   import { BOUNDARY_STATE_COLORS, type BoundaryState } from "./types";
+  import { apiUrl } from "#lib/data/network/api-url.js";
+  import { runRawOverpassQuery } from "./overpass";
+  import type { RegionCliffs } from "@bloknote/common";
 
   const { store }: { store: EditorStore } = $props();
 
@@ -341,6 +345,112 @@
     };
   }
 
+  // -------------------------------------------------------------------------------------------
+  // Cliffs (issue #417), off by default. Two sources, deduplicated by OSM reference: the
+  // cliffs.json of the region chain of the selected node (from the static API), and a live
+  // Overpass query over the view for the cliffs that never made it into any region file (their
+  // region holds no climbing data, or their representative point falls outside every region).
+  // -------------------------------------------------------------------------------------------
+
+  const showCliffs = new PersistentState("edit-map:show-cliffs", false);
+  /** Longest bbox dimension a live cliffs query may span */
+  const LIVE_CLIFFS_MAX_DEGREES = 0.5;
+
+  const cliffsCache = new Map<string, Promise<RegionCliffs | undefined>>();
+
+  function fetchRegionCliffs(slug: string): Promise<RegionCliffs | undefined> {
+    let pending = cliffsCache.get(slug);
+    if (!pending) {
+      pending = fetch(apiUrl(slug, "cliffs.json"))
+        .then((res) => (res.ok ? res.json() : undefined))
+        .catch(() => undefined);
+      cliffsCache.set(slug, pending);
+    }
+    return pending;
+  }
+
+  function cliffFeature(point: RegionCliffs["cliffs"][number]): Feature {
+    const coordinates = point.geometry ?? [[point.lon, point.lat]];
+    return {
+      type: "Feature",
+      geometry:
+        coordinates.length > 1
+          ? { type: "LineString", coordinates }
+          : { type: "Point", coordinates: [point.lon, point.lat] },
+      properties: { ref: point.id, name: point.name ?? "" },
+    };
+  }
+
+  /** The cliffs.json files exist at the region directories holding climbing data: walk the region
+   * chain of the node from the deepest level, like the map of the app does */
+  async function regionalCliffFeatures(node: EditorNode): Promise<Feature[]> {
+    for (let n: EditorNode | undefined = node; n; n = n.parent) {
+      const path = nodePath(n);
+      const slug = path === "world" ? "" : path.replace(/^world\//, "");
+      const data = await fetchRegionCliffs(slug);
+      if (data) return (data.cliffs ?? []).map(cliffFeature);
+    }
+    return [];
+  }
+
+  let regionalCliffs = $state.raw<Feature[]>([]);
+  /** Cliffs found live around the view, by OSM reference (`n123`, `w123`) */
+  const liveCliffs = new Map<string, RegionCliffs["cliffs"][number]>();
+  let liveCliffsVersion = $state(0);
+  let liveCliffsKey = "";
+  let liveCliffsLoading = $state(false);
+
+  async function loadLiveCliffs() {
+    if (!map || !loaded || !showCliffs.current) return;
+    const bounds = map.getBounds();
+    const west = bounds.getWest();
+    const east = bounds.getEast();
+    const south = bounds.getSouth();
+    const north = bounds.getNorth();
+    const key = [south, west, north, east].map((v) => v.toFixed(3)).join(",");
+    if (Math.max(east - west, north - south) > LIVE_CLIFFS_MAX_DEGREES) {
+      if (liveCliffsKey) {
+        liveCliffs.clear();
+        liveCliffsKey = "";
+        liveCliffsVersion++;
+      }
+      return;
+    }
+    if (key === liveCliffsKey) return;
+    liveCliffsKey = key;
+    liveCliffsLoading = true;
+    try {
+      // Cliffs mapped as relations are skipped: `out geom` would return their whole members
+      const data = await runRawOverpassQuery(
+        `[out:json][timeout:60];(node["natural"="cliff"](${south},${west},${north},${east});way["natural"="cliff"](${south},${west},${north},${east}););out geom;`,
+      );
+      for (const el of data.elements) {
+        const ref = `${el.type[0]}${el.id}`;
+        if (liveCliffs.has(ref)) continue;
+        const name = el.tags?.name;
+        if (el.type === "node") {
+          liveCliffs.set(ref, { id: ref, lon: el.lon, lat: el.lat, name });
+        } else if (Array.isArray(el.geometry)) {
+          // Overpass sends the geometry of a way as {lat, lon} objects, cliffs.json as [lon, lat]
+          const geometry = el.geometry.map((p: { lat: number; lon: number }) => [p.lon, p.lat]);
+          liveCliffs.set(ref, { id: ref, lon: geometry[0]![0]!, lat: geometry[0]![1]!, name, geometry });
+        }
+      }
+      liveCliffsVersion++;
+    } catch (e) {
+      console.warn("The cliffs query failed:", e);
+    } finally {
+      liveCliffsLoading = false;
+    }
+  }
+
+  function cliffFeatures(): FeatureCollection {
+    if (!showCliffs.current) return empty;
+    const known = new Set(regionalCliffs.map((f) => f.properties?.ref));
+    const live = [...liveCliffs.values()].filter((c) => !known.has(c.id)).map(cliffFeature);
+    return { type: "FeatureCollection", features: [...regionalCliffs, ...live] };
+  }
+
   export function getViewBBox(): BBox {
     const bounds = map!.getBounds();
     // A bit smaller than the view, so that the vertices are visible
@@ -537,6 +647,7 @@
       m.addSource("midpoints", { type: "geojson", data: empty });
       m.addSource("vertices", { type: "geojson", data: empty });
       m.addSource("lasso", { type: "geojson", data: empty });
+      m.addSource("cliffs", { type: "geojson", data: empty });
 
       const boundaryStateColorExpression: ExpressionSpecification = [
         "match",
@@ -599,6 +710,23 @@
         type: "line",
         source: "preview",
         paint: { "line-color": "#e11d48", "line-width": 2, "line-dasharray": [2, 1] },
+      });
+      m.addLayer({
+        id: "cliff-ways",
+        type: "line",
+        source: "cliffs",
+        paint: { "line-color": "#78350f", "line-width": 2 },
+      });
+      m.addLayer({
+        id: "cliff-points",
+        type: "circle",
+        source: "cliffs",
+        paint: {
+          "circle-radius": 4,
+          "circle-color": "#78350f",
+          "circle-stroke-color": "#ffffff",
+          "circle-stroke-width": 1,
+        },
       });
       m.addLayer({
         id: "points",
@@ -667,8 +795,23 @@
         m.on("mouseenter", layer, () => (m.getCanvas().style.cursor = "move"));
         m.on("mouseleave", layer, () => (m.getCanvas().style.cursor = ""));
       }
-
+      m.on("moveend", loadLiveCliffs);
       m.on("click", (e) => {
+        if (showCliffs.current) {
+          const cliff = m.queryRenderedFeatures(e.point, { layers: ["cliff-points", "cliff-ways"] })[0];
+          if (cliff?.properties?.ref) {
+            const ref = cliff.properties.ref as string;
+            const type = { n: "node", w: "way", r: "relation" }[ref[0] as "n" | "w" | "r"];
+            new Popup({ closeButton: false, className: "edit-map-popup" })
+              .setLngLat(e.lngLat)
+              .setHTML(
+                `<b>${escapeHtml((cliff.properties.name as string) || "(no name)")}</b> · cliff<br>` +
+                  `<a href="https://www.openstreetmap.org/${type}/${ref.slice(1)}" target="_blank">${ref}</a>`,
+              )
+              .addTo(m);
+            return;
+          }
+        }
         const hit = m
           .queryRenderedFeatures(e.point, { layers: ["vertices", "midpoints", "points"] })
           .find((f) => f.layer.id !== "points" || shownPointTypes.current[pointType(f.properties.i)]);
@@ -814,6 +957,34 @@
     const radius = pointRadius(pointSize.current);
     if (loaded) map?.setPaintProperty("points", "circle-radius", radius);
   });
+
+  $effect(() => {
+    const visibility = showCliffs.current ? "visible" : "none";
+    if (loaded) for (const layer of ["cliff-ways", "cliff-points"]) map?.setLayoutProperty(layer, "visibility", visibility);
+  });
+
+  // The cliffs of the region chain of the selected node, fetched when it changes (issue #417)
+  $effect(() => {
+    const show = showCliffs.current;
+    const selected = store.selected ?? store.root;
+    if (!loaded) return;
+    if (!show) {
+      regionalCliffs = [];
+      return;
+    }
+    let cancelled = false;
+    regionalCliffFeatures(selected).then((features) => {
+      if (!cancelled) regionalCliffs = features;
+    });
+    return () => (cancelled = true);
+  });
+
+  $effect(() => {
+    void showCliffs.current;
+    void regionalCliffs;
+    void liveCliffsVersion;
+    if (loaded) source("cliffs")?.setData(cliffFeatures());
+  });
 </script>
 
 <div class="relative h-full w-full">
@@ -824,6 +995,12 @@
     </label>
     <label class="flex items-center gap-1.5">
       <input type="checkbox" bind:checked={showAllBoundaries.current} /> All leaf boundaries
+    </label>
+    <label
+      class="flex items-center gap-1.5"
+      title="Cliffs of the region of the selected node, plus a live Overpass query of the view when zoomed in (issue #417)"
+    >
+      <input type="checkbox" bind:checked={showCliffs.current} /> Cliffs{liveCliffsLoading ? "…" : ""}
     </label>
     <label class="flex items-center justify-between gap-2">
       Areas

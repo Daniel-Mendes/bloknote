@@ -6,17 +6,17 @@
     "routeScale": {
       "type": "string",
       "description": "A route grading scale",
-      "knownValues": ["French", "YDS", "UIAA", "Saxon", "UKTech", "Scandinavian", "Ewbank", "Polish"]
+      "knownValues": ["french", "yds_class", "uiaa", "saxon", "british_adjectival", "norwegian", "ewbank", "polish"]
     },
     "boulderScale": {
       "type": "string",
       "description": "A boulder grading scale",
-      "knownValues": ["FB", "Hueco"]
+      "knownValues": ["font", "hueco"]
     },
     "viaFerrataScale": {
       "type": "string",
       "description": "A via ferrata grading scale",
-      "knownValues": ["Huesler", "Schall"]
+      "knownValues": ["huesler", "schall", "french", "italian"]
     }
   }
 }

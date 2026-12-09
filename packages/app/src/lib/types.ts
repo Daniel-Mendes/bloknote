@@ -1,4 +1,4 @@
-import type { DataJSON } from "@bloknote/climbing-data-gen";
+import type { DataJSON } from "@bloknote/common";
 import type { OsmFeature } from "osm-api";
 
 export interface BreadcrumbSegment {

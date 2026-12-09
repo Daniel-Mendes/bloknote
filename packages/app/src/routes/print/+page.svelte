@@ -15,7 +15,7 @@
   import { getAreaKindLabel } from "#lib/data/parse/diagnostics.js";
   import { getLocalizedName } from "#lib/data/parse/localized-name.js";
   import { dataClient } from "#lib/data/network/data-client.js";
-  import type { DataJSON } from "@bloknote/climbing-data-gen";
+  import type { DataJSON } from "@bloknote/common";
   import type { OsmFeature } from "osm-api";
 
   /**

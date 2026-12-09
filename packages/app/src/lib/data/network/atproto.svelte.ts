@@ -2,6 +2,7 @@ import { browser } from "$app/env";
 import { MAX_RATING } from "@bloknote/common";
 import type {
   CommentRecord,
+  FeedSubscriptionRecord,
   OsmElementRef,
   RatingRecord,
   SettingsRecord,
@@ -37,6 +38,8 @@ const TICK_COLLECTION = "org.bloknote.logbook.tick";
 const STAR_COLLECTION = "org.bloknote.osm.bookmark";
 const COMMENT_COLLECTION = "org.bloknote.osm.comment";
 const RATING_COLLECTION = "org.bloknote.osm.rating";
+/** RSS feed subscriptions, synced to the PDS so readers can follow region changes (issue #380) */
+const FEED_SUBSCRIPTION_COLLECTION = "org.bloknote.feed.subscription";
 const SETTINGS_COLLECTION = "org.bloknote.actor.settings";
 /** All synced preferences live in a single fixed-rkey record per account (issue #187) */
 const SETTINGS_RKEY = "self";
@@ -61,7 +64,7 @@ const PRODUCTION_CLIENT_ID = "https://ecstrema.github.io/bloknote/client-metadat
  * permission is needed. Must stay in sync with static/client-metadata.json.
  */
 const OAUTH_SCOPE =
-  "atproto repo:org.bloknote.logbook.tick?action=create&action=update&action=delete repo:org.bloknote.osm.bookmark?action=create&action=delete repo:org.bloknote.osm.comment?action=create&action=delete repo:org.bloknote.osm.rating?action=create&action=delete repo:org.bloknote.actor.settings?action=create&action=update blob:* repo:app.bsky.actor.profile?action=create&action=update rpc:app.bsky.actor.getPreferences?l=*";
+  "atproto repo:org.bloknote.logbook.tick?action=create&action=update&action=delete repo:org.bloknote.osm.bookmark?action=create&action=delete repo:org.bloknote.osm.comment?action=create&action=delete repo:org.bloknote.osm.rating?action=create&action=delete repo:org.bloknote.actor.settings?action=create&action=update repo:org.bloknote.feed.subscription?action=create&action=delete blob:* repo:app.bsky.actor.profile?action=create&action=update rpc:app.bsky.actor.getPreferences?l=*";
 
 export interface AtProtoSession {
   did: string;
@@ -82,6 +85,8 @@ export interface LocalTickEntry extends TickRecord {
 
 export interface LocalCommentEntry extends CommentRecord {
   uri?: string;
+  /** Cid of the remote record: replying to the comment references it with a strong ref (issue #438) */
+  cid?: string;
   author?: string;
   label?: string;
 }
@@ -89,6 +94,10 @@ export interface LocalCommentEntry extends CommentRecord {
 export interface LocalRatingEntry extends RatingRecord {
   uri?: string;
   label?: string;
+}
+
+export interface LocalFeedSubscriptionEntry extends FeedSubscriptionRecord {
+  uri?: string;
 }
 
 /**
@@ -230,7 +239,7 @@ function createOAuthClient(): Promise<BrowserOAuthClient> {
 }
 
 interface ListRecordsResponse<T> {
-  records?: { uri: string; value: T }[];
+  records?: { uri: string; cid?: string; value: T }[];
   cursor?: string;
 }
 
@@ -447,7 +456,7 @@ class AtProtoClient {
         const localIds = new Map(local.filter((e) => e.uri && e.localId).map((e) => [e.uri!, e.localId!]));
         // Content signature used to drop stale local copies that duplicate a remote record
         // (caches written by older versions stored remote entries without their uri)
-        const signature = (e: T) => JSON.stringify({ ...e, uri: undefined, label: undefined, localId: undefined });
+        const signature = (e: T) => JSON.stringify({ ...e, uri: undefined, cid: undefined, label: undefined, localId: undefined });
         const remoteSignatures = new Set(remote.map(signature));
         const localOnly = local.filter((e) => !e.uri && !remoteSignatures.has(signature(e)));
         // Defensive: dedupe remote entries by uri
@@ -519,6 +528,7 @@ class AtProtoClient {
         .map(async (e) => {
           const record: Record<string, unknown> = { ...e };
           delete record.uri;
+          delete record.cid;
           delete record.label;
           delete record.author;
           delete record.localId;
@@ -660,7 +670,8 @@ class AtProtoClient {
       if (!res.ok) throw new Error(`Could not list ${collection} (HTTP ${res.status})${await xrpcErrorMessage(res)}`);
       const data = (await res.json()) as ListRecordsResponse<T>;
       // Keep the record uri: it is required to detect duplicates during merges and to delete records
-      for (const record of data.records ?? []) out.push({ ...record.value, uri: record.uri } as T);
+      // Keep the cid too: replying to a comment references it with a strong ref (issue #438)
+      for (const record of data.records ?? []) out.push({ ...record.value, uri: record.uri, cid: record.cid } as T);
       cursor = data.cursor;
     } while (cursor);
     return out;
@@ -1119,6 +1130,37 @@ class AtProtoClient {
     return this.stars.some((s) => sameElementRef(s.subject, { type: feature.type, id: feature.id }));
   }
 
+  /**
+   * The feed subscriptions of the account (issue #380), loaded on demand and cached for the
+   * session: listRecords is a public endpoint, so this stays cheap, but the button is the only
+   * consumer and re-fetching on every render would be wasteful.
+   */
+  #feedSubscriptions?: Promise<LocalFeedSubscriptionEntry[]>;
+
+  listFeedSubscriptions(): Promise<LocalFeedSubscriptionEntry[]> {
+    this.#feedSubscriptions ??= this.#listRemote<LocalFeedSubscriptionEntry>(FEED_SUBSCRIPTION_COLLECTION);
+    return this.#feedSubscriptions;
+  }
+
+  /**
+   * Subscribes to or unsubscribes from the RSS feed of a region (issue #380) by writing an
+   * org.bloknote.feed.subscription record to the PDS. Returns the new subscribed state.
+   */
+  async toggleFeedSubscription(slug: string): Promise<boolean> {
+    const entries = await this.listFeedSubscriptions();
+    const existing = entries.find((entry) => entry.subject === slug);
+    this.#feedSubscriptions = undefined;
+    if (existing) {
+      if (existing.uri) await this.#deleteRemoteRecord(FEED_SUBSCRIPTION_COLLECTION, existing.uri);
+      return false;
+    }
+    await this.#createRemoteRecord(FEED_SUBSCRIPTION_COLLECTION, {
+      subject: slug,
+      createdAt: new Date().toISOString(),
+    });
+    return true;
+  }
+
   async toggleStar(feature: OsmFeature): Promise<boolean> {
     if (!this.session) throw new Error("ATProto is not configured");
     const ref: OsmElementRef = { type: feature.type, id: feature.id };
@@ -1132,6 +1174,7 @@ class AtProtoClient {
 
     const entry: LocalStarEntry = {
       subject: ref,
+      createdAt: new Date().toISOString(),
       label: feature.tags?.name,
     };
     // Optimistic UI (issue #283): the bookmark appears right away, the upload is retried by
@@ -1143,6 +1186,7 @@ class AtProtoClient {
       try {
         local.uri = await this.#createRemoteRecord(STAR_COLLECTION, {
           subject: entry.subject,
+          createdAt: entry.createdAt,
         });
         this.#persistStars();
       } catch (error) {
@@ -1152,7 +1196,17 @@ class AtProtoClient {
     return true;
   }
 
-  async addComment(feature: OsmFeature, text: string): Promise<LocalCommentEntry> {
+  /** Bookmarks many features at once: already bookmarked ones are skipped (issue #403) */
+  async addBulkStars(features: OsmFeature[]): Promise<number> {
+    if (!this.session) throw new Error("ATProto is not configured");
+    let added = 0;
+    for (const feature of features) {
+      if (await this.toggleStar(feature)) added++;
+    }
+    return added;
+  }
+
+  async addComment(feature: OsmFeature, text: string, reply?: { uri: string; cid: string }): Promise<LocalCommentEntry> {
     if (!this.session) throw new Error("ATProto is not configured");
     const trimmed = text.trim();
     if (!trimmed) throw new Error("Enter a comment");
@@ -1162,6 +1216,8 @@ class AtProtoClient {
       createdAt: new Date().toISOString(),
       author: this.session.handle ?? this.session.did,
       label: feature.tags?.name,
+      // The uri comes from the comment being replied to: it is always an at:// URI (issue #438)
+      ...(reply ? { reply: reply as CommentRecord["reply"] } : {}),
     };
     // Optimistic UI (issue #283): the comment shows up right away, #uploadPending retries on the
     // next sync when the upload fails (e.g. while offline)
@@ -1173,6 +1229,8 @@ class AtProtoClient {
         local.uri = await this.#createRemoteRecord(COMMENT_COLLECTION, {
           subject: entry.subject,
           text: entry.text,
+          // The uri comes from listRecords: it is always an at:// URI (issue #438)
+          ...(entry.reply ? { reply: entry.reply as CommentRecord["reply"] } : {}),
           createdAt: entry.createdAt,
         });
         this.#persistComments();
@@ -1189,6 +1247,7 @@ class AtProtoClient {
     const entry: LocalRatingEntry = {
       subject: { type: feature.type, id: feature.id },
       rating,
+      createdAt: new Date().toISOString(),
       label: feature.tags?.name,
     };
     // Optimistic UI (issue #283): the rating applies right away, #uploadPending retries on the
@@ -1201,6 +1260,7 @@ class AtProtoClient {
         local.uri = await this.#createRemoteRecord(RATING_COLLECTION, {
           subject: entry.subject,
           rating: entry.rating,
+          createdAt: entry.createdAt,
         });
         this.#persistRatings();
       } catch (error) {

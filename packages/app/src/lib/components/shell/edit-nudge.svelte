@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { isLoggedIn } from "osm-api";
-  import { loginOsm } from "#lib/data/network/osm.svelte.js";
+  import { sharedOsmUser } from "#lib/data/app-state.js";
+  import { loginPrompt } from "#lib/data/login-prompt.svelte.js";
   import { Button } from "#components/ui/button/index.js";
 
   const DISMISS_KEY = "bloknote:edit-nudge-dismissed";
@@ -9,18 +10,16 @@
   const DELAY_MS = 12_000;
 
   let visible = $state(false);
-  let loggedIn = $state(true);
 
   onMount(() => {
-    loggedIn = isLoggedIn();
-    if (loggedIn || localStorage.getItem(DISMISS_KEY)) return;
+    if (isLoggedIn() || localStorage.getItem(DISMISS_KEY)) return;
     const timeout = setTimeout(() => (visible = !isLoggedIn()), DELAY_MS);
     return () => clearTimeout(timeout);
   });
 
-  // Logging in from the nudge closes it, and it never renders while logged in (issue #265)
+  // Logging in from the shared dialog closes it, and it never renders while logged in (issue #265)
   $effect(() => {
-    if (loggedIn) visible = false;
+    if (sharedOsmUser.loggedIn) visible = false;
   });
 
   function dismiss() {
@@ -43,7 +42,7 @@
     <p class="text-xs text-muted-foreground">
       Bloknote is built on OpenStreetMap: fix a name, add a grade, or map a missing route — every climber benefits.
     </p>
-    <Button size="sm" class="self-start" onclick={() => loginOsm(() => (loggedIn = isLoggedIn()))}>
+    <Button size="sm" class="self-start" onclick={() => loginPrompt.open("osm")}>
       <span class="icon-[lucide--pencil] shrink-0 size-4"></span>
       Log in with OpenStreetMap
     </Button>

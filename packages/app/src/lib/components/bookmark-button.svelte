@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Button } from "#components/ui/button/index.js";
   import { atproto } from "#lib/data/network/atproto.svelte.js";
+  import { loginPrompt } from "#lib/data/login-prompt.svelte.js";
   import { cn } from "#lib/utils.js";
   import type { OsmFeature } from "osm-api";
 
@@ -21,6 +22,11 @@
   const starred = $derived(atproto.isStarred(feature));
 
   async function toggle() {
+    // Not connected: the click opens the shared Atmosphere login instead (issue #427)
+    if (!atproto.configured) {
+      loginPrompt.open("atproto");
+      return;
+    }
     error = undefined;
     busy = true;
     try {
@@ -38,18 +44,18 @@
   <Button
     size={labelled ? "xs" : "icon-sm"}
     variant={starred ? "secondary" : "outline"}
-    disabled={busy || !atproto.configured}
+    disabled={busy}
     onclick={toggle}
     title={atproto.configured
       ? starred
         ? "Remove from your to-do list"
         : "Add this climb to your to-do list"
-      : "Connect Atmosphere in the settings to add climbs to your to-do list"}
+      : "Connect Atmosphere to add climbs to your to-do list"}
     aria-label={atproto.configured
       ? starred
         ? "Remove from your to-do list"
         : "Add this climb to your to-do list"
-      : "Connect Atmosphere in the settings to add climbs to your to-do list"}
+      : "Connect Atmosphere to add climbs to your to-do list"}
   >
     <span class="icon-[lucide--bookmark] shrink-0 size-4" class:text-amber-500={starred}></span>
     {#if labelled}{starred ? "On to-do list" : "To-do"}{/if}

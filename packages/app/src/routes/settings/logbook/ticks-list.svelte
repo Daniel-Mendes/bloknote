@@ -6,37 +6,39 @@
   import { atproto, type LocalTickEntry } from "#lib/data/network/atproto.svelte.js";
   import { localDb } from "#lib/data/db/local-db.svelte.js";
   import { dataClient } from "#lib/data/network/data-client.js";
-  import { getGrade, getGradeReference } from "@bloknote/osm-climbing";
+  import { fetchLatestDataUpdate } from "#lib/data/network/data-update.js";
+  import { missingTickGradeTags } from "#lib/data/parse/tick-grade.js";
+  import { getAppState } from "#lib/data/app-state.js";
+  import { extractRouteStyle, getGrade, getGradeReference, getLength, styleFromGradeScale } from "@bloknote/osm-climbing";
   import { getLocalizedName } from "#lib/data/parse/localized-name.js";
   import { getParentSlug } from "#lib/helpers/slug.js";
-  import { extractRouteStyle, ROUTE_STYLE_LABELS } from "@bloknote/osm-climbing";
-  import HolyGrade from "#components/grade/holy-grade.svelte";
   import type { Grade } from "#lib/types.js";
   import { ascentFromStyle, type TickStyle } from "@bloknote/common";
-  import { getFeature, type OsmFeature, type Tags } from "osm-api";
+  import { getFeature, type Key, type OsmFeature, type Tags } from "osm-api";
   import TickOsmDialog from "#lib/components/tick-osm-dialog.svelte";
-  import {
-    matchesLogbookFilter,
-    type LogbookFilter,
-  } from "./logbook-filter.js";
+  import TickRouteEdit from "./tick-route-edit.svelte";
+  import { matchesLogbookFilter, type LogbookFilter, type LogbookSortMode } from "./logbook-filter.js";
   import { displayLogbookGrade } from "./logbook-grade.js";
 
   let {
     filter,
     onclear,
+    sort = $bindable<LogbookSortMode>("places"),
   }: {
     filter?: LogbookFilter;
     onclear: () => void;
+    sort?: LogbookSortMode;
   } = $props();
 
-  type SortMode = "places" | "recent" | "name" | "grade";
-  const sortModes: { value: SortMode; label: string }[] = [
+  const appState = getAppState();
+
+  const sortModes: { value: LogbookSortMode; label: string }[] = [
     { value: "places", label: "Places" },
     { value: "recent", label: "Recent" },
     { value: "name", label: "Name" },
     { value: "grade", label: "Grade" },
+    { value: "length", label: "Length" },
   ];
-  let sortMode = $state<SortMode>("places");
 
   /** Distinct color per ascent style */
   const STYLE_BADGE_CLASSES: Record<TickStyle, string> = {
@@ -61,6 +63,7 @@
     grade?: Grade;
     gradeRef?: number;
     style?: string;
+    length?: number;
     /** Checked against a ready local database and absent from it: no need to re-check for a slug */
     notInDataset?: boolean;
     /** The dataset version the absence was checked against: a newer dataset may contain the element */
@@ -72,14 +75,21 @@
 
   /** Route candidates found again in the OSM data for subject-less ticks, by local tick id */
   let rematch = $state<
-    Record<string, { candidates: { slug: string; name: string; grade?: string; feature: OsmFeature }[] }>
+    Record<
+      string,
+      {
+        /** The dataset version the candidates were matched against: a newer one re-runs the match */
+        version?: string;
+        candidates: { slug: string; name: string; grade?: string; feature: OsmFeature }[];
+      }
+    >
   >({});
 
   let busy = $state(false);
   let error = $state<string>();
 
   /** Live OSM fallback for elements missing from the local dataset (routes added after it was built) */
-  async function resolveFromOsm(ref: string): Promise<ResolvedRef> {
+  async function resolveFromOsm(ref: string): Promise<ResolvedRef & { exists: boolean }> {
     const [type, id] = ref.split("-");
     try {
       const [feature] = await getFeature(type as "node" | "way" | "relation", Number(id));
@@ -89,9 +99,13 @@
         grade: getGrade(tags)?.v,
         gradeRef: getGradeReference(tags),
         style: extractRouteStyle(tags),
+        length: getLength(tags),
+        // Deleted elements come back with visible=false: they are gone from OSM, not missing
+        // from a stale dataset
+        exists: feature !== undefined && feature.visible !== false,
       };
     } catch {
-      return {};
+      return { exists: false };
     }
   }
 
@@ -133,6 +147,7 @@
               grade: getGrade(tags)?.v,
               gradeRef: getGradeReference(tags),
               style: extractRouteStyle(tags),
+              length: getLength(tags),
             };
           } else if (!cancelled) {
             // Locally created elements (not yet pushed to OSM) are resolved from memory: the
@@ -147,9 +162,15 @@
                 grade: getGrade(tags)?.v,
                 gradeRef: getGradeReference(tags),
                 style: extractRouteStyle(tags),
+                length: getLength(tags),
               };
             } else {
               const fromOsm = await resolveFromOsm(ref);
+              // The route still exists on OSM while a ready database does not hold it: the local
+              // dataset can only be out of date, so the layout checks the published version and
+              // offers the update
+              if (fromOsm.exists && ready && localDb.ready) localDb.markUpstreamChanged();
+              const { exists: _exists, ...resolvedFromOsm } = fromOsm;
               // The absence is only cached when the lookup really ran against a ready database:
               // a data update may have started since the effect ran (the lookup then returned
               // nothing at all), and the refreshed dataset may contain the element after all.
@@ -157,8 +178,8 @@
               // off in that window, so the element is re-checked once the database is back.
               next[ref] =
                 ready && localDb.ready
-                  ? { ...fromOsm, notInDataset: true, datasetVersion: localDb.dataVersion }
-                  : fromOsm;
+                  ? { ...resolvedFromOsm, notInDataset: true, datasetVersion: localDb.dataVersion }
+                  : resolvedFromOsm;
             }
           }
         }
@@ -178,9 +199,15 @@
   });
 
   $effect(() => {
-    // Re-check subject-less ticks against the OSM data: routes may have been added since (issue #154)
+    // Re-check subject-less ticks against the OSM data: routes may have been added since (issue
+    // #154). Entries remember the dataset version they were matched against, so a data update
+    // re-runs the matching and routes added to the map since get merged automatically.
     const unmatched = atproto.ticks.filter((t) => !t.subject && t.name && t.localId);
-    const toCheck = unmatched.filter((t) => rematch[t.localId!] === undefined);
+    const version = localDb.ready ? localDb.dataVersion : undefined;
+    const toCheck = unmatched.filter((t) => {
+      const entry = rematch[t.localId!];
+      return entry === undefined || entry.version !== version;
+    });
     if (toCheck.length === 0 || !localDb.ready) return;
     let cancelled = false;
     (async () => {
@@ -188,18 +215,22 @@
         const batch = toCheck.slice(start, start + 20);
         const matches = await localDb.matchTicks(batch.map((t) => ({ name: t.name!, area: t.locationHint })));
         if (cancelled) return;
-        rematch = { ...rematch };
-        matches.forEach((found, index) => {
-          const entry = batch[index]!;
-          rematch[entry.localId!] = {
-            candidates: found.map((m) => ({
-              slug: m.slug,
-              name: (m.data as OsmFeature).tags?.name ?? "Unnamed",
-              grade: getGrade((m.data as OsmFeature).tags ?? {})?.v.v,
-              feature: m.data as OsmFeature,
-            })),
-          };
-        });
+        for (const [index, entry] of batch.entries()) {
+          const candidates = (matches[index] ?? []).map((m) => ({
+            slug: m.slug,
+            name: (m.data as OsmFeature).tags?.name ?? "Unnamed",
+            grade: getGrade((m.data as OsmFeature).tags ?? {})?.v.v,
+            feature: m.data as OsmFeature,
+          }));
+          // A single unambiguous match is the route the import could not find because it was not
+          // on OSM yet: link it right away. Ambiguous matches go through the review banner.
+          if (candidates.length === 1) {
+            if (cancelled) return;
+            await link(entry, candidates[0]!);
+          } else {
+            rematch = { ...rematch, [entry.localId!]: { version, candidates } };
+          }
+        }
       }
     })();
     return () => {
@@ -227,13 +258,21 @@
     return getGradeReference({ "climbing:grade": tick.grade } as Tags) ?? 0;
   }
 
+  /** Length of a tick's route, resolved against the local database */
+  function lengthFor(tick: LocalTickEntry): number | undefined {
+    return tick.subject ? resolved[`${tick.subject.type}-${tick.subject.id}`]?.length : undefined;
+  }
+
   const sortedTicks = $derived.by(() => {
     const ticks = [...atproto.ticks];
-    switch (sortMode) {
+    switch (sort) {
       case "name":
         return ticks.sort((a, b) => labelFor(a).localeCompare(labelFor(b)));
       case "grade":
         return ticks.sort((a, b) => gradeRefFor(b) - gradeRefFor(a));
+      case "length":
+        // Longest first; ticks without a length sit at the end
+        return ticks.sort((a, b) => (lengthFor(b) ?? -1) - (lengthFor(a) ?? -1));
       default:
         return ticks.sort((a, b) => (b.climbedAt ?? "").localeCompare(a.climbedAt ?? ""));
     }
@@ -244,7 +283,13 @@
       const parsed = info?.grade ?? getGrade({ "climbing:grade": tick.grade } as Tags)?.v;
       return matchesLogbookFilter(
         tick,
-        { grade: parsed ? displayLogbookGrade(parsed) : undefined, style: info?.style },
+        {
+          grade: parsed ? displayLogbookGrade(parsed) : undefined,
+          // Same style inference as the difficulty charts: ticks of unmatched routes are filtered
+          // by the style their parsed grade implies (issue #413)
+          style: info?.style ?? (parsed ? styleFromGradeScale(parsed.scale) : undefined),
+          gradeRef: info?.gradeRef ?? (parsed ? getGradeReference({ "climbing:grade": tick.grade } as Tags) : undefined),
+        },
         filter,
       );
     }),
@@ -258,6 +303,10 @@
     /** Full slug path; absent for the invisible root and the unlinked bucket */
     slug?: string;
     name: string;
+    /** Shown under the summary, explaining what the node groups (the unlinked bucket) */
+    description?: string;
+    /** Shows the "Update data" action under the description (the unlinked bucket) */
+    unlinked?: boolean;
     children: PlaceNode[];
     ticks: LocalTickEntry[];
     total: number;
@@ -265,9 +314,13 @@
 
   /** Groups the ticks under the places of their slug hierarchy (default "Places" mode) */
   const placeTree = $derived.by(() => {
-    if (sortMode !== "places") return undefined;
+    if (sort !== "places") return undefined;
     const root: PlaceNode = { name: "", children: [], ticks: [], total: 0 };
-    const nodes = new Map<string, PlaceNode>([["", root]]);
+    // The hierarchy starts at the world root, so every placed route can be navigated to from the
+    // top of the tree (issue #389)
+    const worldNode: PlaceNode = { slug: "", name: "World", children: [], ticks: [], total: 0 };
+    root.children.push(worldNode);
+    const nodes = new Map<string, PlaceNode>([["", worldNode]]);
     const ensure = (slug: string): PlaceNode => {
       const existing = nodes.get(slug);
       if (existing) return existing;
@@ -288,6 +341,20 @@
       ensure(slug.includes("/") ? slug.slice(0, slug.lastIndexOf("/")) : "").children.push(node);
       return node;
     };
+    // Ticks without a place in the tree, split by why (issue #412): subject-less ticks are not
+    // on OSM at all yet (issue #154), while ticks with a subject exist on OSM but are missing
+    // from the local dataset snapshot (e.g. routes added to the map after it was built). The
+    // tick rows themselves offer the per-log actions (OSM link vs "Add to OSM").
+    const buckets = new Map<string, PlaceNode>();
+    const bucket = (name: string, description: string, unlinked: boolean): PlaceNode => {
+      let node = buckets.get(name);
+      if (!node) {
+        node = { name, description, unlinked, children: [], ticks: [], total: 0 };
+        buckets.set(name, node);
+        root.children.push(node);
+      }
+      return node;
+    };
     for (const tick of visibleTicks) {
       const info = tick.subject ? resolved[`${tick.subject.type}-${tick.subject.id}`] : undefined;
       if (info?.slug) {
@@ -296,21 +363,25 @@
         ensure(getParentSlug(info.slug) ?? "").ticks.push(tick);
         continue;
       }
-      // Ticks without a place in the tree. Both kinds belong to the same bucket: subject-less
-      // ticks are not on OSM at all yet (issue #154), while ticks with a subject exist on OSM
-      // but are missing from the local dataset snapshot (e.g. routes just added to the map).
-      // The tick rows themselves tell the two cases apart (OSM link vs "Add to OSM").
-      const bucketName = "Not in the map data";
-      let bucket = nodes.get(bucketName);
-      if (!bucket) {
-        bucket = { name: bucketName, children: [], ticks: [], total: 0 };
-        nodes.set(bucketName, bucket);
-        root.children.push(bucket);
+      if (tick.subject) {
+        bucket(
+          "Missing from local data",
+          "Added to your logbook, but referencing map data that is not in your downloaded dataset yet. The data is fully refreshed every few days — come back then to see it placed in the hierarchy.",
+          // A data update only helps when the downloaded dataset is actually stale, i.e. a route
+          // of the logbook was found upstream but is absent from the local snapshot
+          localDb.upstreamChanged,
+        ).ticks.push(tick);
+      } else {
+        bucket(
+          "Not in OSM yet",
+          "These routes are not on OpenStreetMap yet. You can add them with the \"Add to OSM\" button on each log.",
+          false,
+        ).ticks.push(tick);
       }
-      bucket.ticks.push(tick);
     }
     const order = (node: PlaceNode): number => {
-      node.children.sort((a, b) => a.name.localeCompare(b.name));
+      // The world root always comes first, the unlinked bucket after every place
+      node.children.sort((a, b) => (a.slug === "" ? -1 : b.slug === "" ? 1 : a.name.localeCompare(b.name)));
       node.total = node.ticks.length + node.children.reduce((sum, child) => sum + order(child), 0);
       return node.total;
     };
@@ -319,7 +390,7 @@
   });
 
   $effect(() => {
-    if (sortMode !== "places" || !localDb.ready) return;
+    if (sort !== "places" || !localDb.ready) return;
     const slugs = new Set<string>();
     const walk = (node: PlaceNode) => {
       if (node.slug && placeNames[node.slug] === undefined) slugs.add(node.slug);
@@ -358,7 +429,7 @@
       delete saveTimers[id];
       atproto
         .pushTick(tick)
-        .catch((err) => (error = err instanceof Error ? err.message : "Could not save the tick."))
+        .catch((err) => (error = err instanceof Error ? err.message : "Could not save the log."))
         .finally(() => {
           saving = { ...saving, [id]: false };
         });
@@ -395,27 +466,83 @@
     try {
       await atproto.deleteTick(tick);
     } catch (err) {
-      error = err instanceof Error ? err.message : "Could not delete the tick.";
+      error = err instanceof Error ? err.message : "Could not delete the log.";
     } finally {
       busy = false;
     }
+  }
+
+  /**
+   * Route info that merged ticks could contribute to OSM, by local tick id: the grade from the
+   * logbook when the route the tick merged with does not have one. Surfaced in a banner asking
+   * whether to contribute it as a pending OSM change.
+   */
+  let contributions = $state<
+    Record<string, { slug: string; feature: OsmFeature; tags: { key: Key; value: string }[] }>
+  >({});
+  let contributing = $state(false);
+
+  /** Links a subject-less tick to a route found in the map data: the merge the import could not do */
+  async function link(tick: LocalTickEntry, candidate: { slug: string; name: string; feature: OsmFeature }) {
+    error = undefined;
+    try {
+      await atproto.linkTick(tick, { type: candidate.feature.type, id: candidate.feature.id }, candidate.name);
+      const { [tick.localId!]: _removed, ...rest } = rematch;
+      rematch = rest;
+      // The tick may carry route info the OSM route is missing: ask the user to contribute it
+      const tags = missingTickGradeTags(tick.grade, candidate.feature.tags ?? {});
+      if (tags.length > 0) {
+        contributions = {
+          ...contributions,
+          [tick.localId!]: { slug: candidate.slug, feature: candidate.feature, tags },
+        };
+      }
+    } catch (err) {
+      error = err instanceof Error ? err.message : "Could not link the log.";
+    }
+  }
+
+  /** The merged ticks whose route is missing the grade the logbook states, for the banner */
+  const contributionList = $derived(
+    Object.entries(contributions)
+      .map(([localId, entry]) => ({ localId, ...entry, tick: atproto.ticks.find((t) => t.localId === localId) }))
+      .filter((entry) => entry.tick !== undefined),
+  );
+
+  /** Records the missing grades of merged routes as pending OSM changes, ready to review and push */
+  async function contributeGrades() {
+    contributing = true;
+    error = undefined;
+    try {
+      for (const { localId, slug, feature, tags } of contributionList) {
+        // Refetch the route to base the pending change on its current state, not on the version
+        // the tick was matched against
+        const before = ((await localDb.getElements([slug]))[slug] as OsmFeature | undefined) ?? feature;
+        const after: OsmFeature = {
+          ...$state.snapshot(before),
+          tags: { ...before.tags, ...Object.fromEntries(tags.map((t) => [t.key, t.value])) },
+        };
+        appState.osmUser.markAsDirty($state.snapshot(before), slug, after);
+        const { [localId]: _removed, ...rest } = contributions;
+        contributions = rest;
+      }
+    } catch (err) {
+      error = err instanceof Error ? err.message : "Could not record the pending changes.";
+    } finally {
+      contributing = false;
+    }
+  }
+
+  function dismissContributions() {
+    contributions = {};
   }
 
   async function onLink(tick: LocalTickEntry, slug: string) {
     const candidate = rematch[tick.localId!]?.candidates.find((c) => c.slug === slug);
     if (!candidate) return;
     busy = true;
-    error = undefined;
     try {
-      await atproto.linkTick(
-        tick,
-        { type: candidate.feature.type, id: candidate.feature.id },
-        candidate.feature.tags?.name,
-      );
-      const { [tick.localId!]: _removed, ...rest } = rematch;
-      rematch = rest;
-    } catch (err) {
-      error = err instanceof Error ? err.message : "Could not link the tick.";
+      await link(tick, candidate);
     } finally {
       busy = false;
     }
@@ -423,12 +550,54 @@
 
   /** The tick currently going through the "Add to OSM" dialog, shown over the ticks list (issue #201) */
   let addOsmTick = $state<LocalTickEntry | undefined>();
+
+  /**
+   * Unrecognized ticks for which the downloaded data now holds possible matches (issue #398):
+   * surfaced in a banner at the top asking the user to review and confirm them.
+   */
+  const rematchFound = $derived(
+    Object.entries(rematch)
+      .filter(([, found]) => found.candidates.length > 0)
+      .map(([id]) => atproto.ticks.find((t) => t.localId === id))
+      .filter((tick): tick is LocalTickEntry => tick !== undefined),
+  );
+  let reviewing = $state(false);
+
+  let updatingData = $state(false);
+  /** Outcome of the "Update data" action of the unlinked bucket, shown next to it */
+  let dataNote = $state<string>();
+
+  /**
+   * Re-downloads the dataset from the unlinked bucket: the refreshed data places the ticks that
+   * were missing from the local snapshot and re-runs the matching of subject-less ones.
+   */
+  async function updateLocalData() {
+    updatingData = true;
+    dataNote = undefined;
+    try {
+      const update = await fetchLatestDataUpdate();
+      if (!update) {
+        dataNote = "Could not check for updates: you appear to be offline.";
+        return;
+      }
+      if (update.version === localDb.dataVersion) {
+        dataNote =
+          "Your data is already the latest published one. Routes added to OpenStreetMap after it was built appear with the next data update.";
+        return;
+      }
+      await localDb.refresh(update.version, update.bytes);
+    } catch (err) {
+      dataNote = err instanceof Error ? err.message : "Could not update the data.";
+    } finally {
+      updatingData = false;
+    }
+  }
 </script>
 
-<section class="flex flex-col gap-3 rounded-md border p-3.5" aria-label="Your ticks">
+<section class="flex flex-col gap-3 rounded-md border p-3.5" aria-label="Your logs">
   <div class="flex flex-wrap items-center justify-between gap-2">
     <h2 class="text-sm font-semibold">
-      Your ticks ({visibleTicks.length}{filter ? ` of ${sortedTicks.length}` : ""})
+      Your logs ({visibleTicks.length}{filter ? ` of ${sortedTicks.length}` : ""})
     </h2>
     <div class="flex items-center gap-2">
       {#if filter}
@@ -437,7 +606,7 @@
           <span class="icon-[lucide--x] size-3" aria-hidden="true"></span>
         </Button>
       {/if}
-      <Select aria-label="Sort ticks" class="w-auto" bind:value={sortMode}>
+      <Select aria-label="Sort logs" class="w-auto" bind:value={sort}>
         {#each sortModes as mode (mode.value)}
           <option value={mode.value}>{mode.label}</option>
         {/each}
@@ -447,6 +616,44 @@
 
   {#if error}
     <p class="text-xs text-destructive">{error}</p>
+  {/if}
+
+  {#if rematchFound.length > 0 && !reviewing}
+    <div
+      class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-xs"
+    >
+      <span>
+        Possible matches found in the map data for {rematchFound.length} unrecognized
+        {rematchFound.length === 1 ? "log" : "logs"}.
+      </span>
+      <Button size="xs" variant="outline" onclick={() => (reviewing = true)}>Review</Button>
+    </div>
+  {:else if reviewing && rematchFound.length > 0}
+    <div class="flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-xs">
+      <span class="text-muted-foreground">
+        Pick the right route for each log below — changing the route links the log to it.
+      </span>
+      <Button size="xs" variant="outline" onclick={() => (reviewing = false)}>Done</Button>
+    </div>
+  {/if}
+
+  {#if contributionList.length > 0}
+    <div
+      class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-xs"
+    >
+      <span>
+        {contributionList.length} merged {contributionList.length === 1 ? "log has" : "logs have"} a grade that
+        {contributionList.length === 1 ? "its" : "their"} OpenStreetMap route is missing. Contribute
+        {contributionList.length === 1 ? "it" : "them"} as pending changes you can review and push?
+      </span>
+      <div class="flex items-center gap-2">
+        <Button size="xs" variant="outline" onclick={dismissContributions}>Dismiss</Button>
+        <Button size="xs" disabled={contributing} onclick={contributeGrades}>
+          <span aria-hidden="true" class="icon-[lucide--upload] shrink-0 size-3.5"></span>
+          {contributing ? "Recording..." : "Contribute"}
+        </Button>
+      </div>
+    </div>
   {/if}
 
   {#snippet tickRow(tick: LocalTickEntry)}
@@ -475,15 +682,17 @@
         {:else}
           <span class="font-medium">{labelFor(tick)}</span>
         {/if}
-        {#if info?.grade}
-          <HolyGrade class="text-xs font-semibold" grade={info.grade} />
+        {#if info?.slug}
+          <TickRouteEdit
+            slug={info.slug}
+            name={labelFor(tick)}
+            grade={info.grade}
+            style={info.style}
+            length={info.length}
+            gradeHint={tick.grade}
+          />
         {:else if tick.grade}
           <span class="text-xs text-muted-foreground">{tick.grade}</span>
-        {/if}
-        {#if info?.style}
-          <span class="rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
-            {ROUTE_STYLE_LABELS[info.style] ?? info.style}
-          </span>
         {/if}
         <span class="ms-auto flex flex-wrap items-center gap-2">
           {#if saving[tick.localId!]}
@@ -519,8 +728,8 @@
           <Button
             size="icon-xs"
             variant="ghost"
-            title="Delete tick"
-            aria-label="Delete tick"
+            title="Delete log"
+            aria-label="Delete log"
             disabled={busy}
             onclick={() => onDelete(tick)}
           >
@@ -556,7 +765,7 @@
                 </option>
               {/each}
             </Select>
-            <span class="text-muted-foreground">Changing the route links the tick to it.</span>
+            <span class="text-muted-foreground">Changing the route links the log to it.</span>
           </div>
         {:else}
           <div class="flex flex-wrap items-center gap-2">
@@ -566,6 +775,10 @@
             </Button>
           </div>
         {/if}
+      {:else if !info?.slug}
+        <p class="text-xs text-muted-foreground">
+          Missing from your downloaded map data: updating your data will place this log under its crag.
+        </p>
       {/if}
     </li>
   {/snippet}
@@ -574,9 +787,43 @@
     <li class="[content-visibility:auto] [contain-intrinsic-size:auto_2rem]">
       <details open>
         <summary class="cursor-pointer select-none text-xs font-medium text-muted-foreground">
-          {node.name} ({node.total})
+          {#if node.slug !== undefined}
+            <!-- The place name navigates to the place page (issue #389); the rest of the summary toggles -->
+            <a
+              href={resolve("/world/[...slug]", { slug: node.slug })}
+              class="font-medium text-foreground underline-offset-2 hover:underline"
+              onclick={(e) => e.stopPropagation()}
+            >
+              {node.name}
+            </a>
+          {:else}
+            {node.name}
+          {/if}
+          ({node.total})
         </summary>
-        <ul class="ms-2 flex flex-col gap-1 border-s ps-3 pt-1">
+        {#if node.description || node.unlinked}
+          <div class="flex flex-col gap-1 ps-1 text-[11px] text-muted-foreground">
+            {#if node.description}
+              <p class="pt-1">{node.description}</p>
+            {/if}
+            {#if node.unlinked}
+              <div class="flex flex-wrap items-center gap-2">
+                <Button size="xs" variant="outline" disabled={updatingData} onclick={updateLocalData}>
+                  <span
+                    class="icon-[lucide--refresh-cw] shrink-0 size-3.5"
+                    class:animate-spin={updatingData}
+                    aria-hidden="true"
+                  ></span>
+                  {updatingData ? "Updating…" : "Update data"}
+                </Button>
+                {#if dataNote}
+                  <span>{dataNote}</span>
+                {/if}
+              </div>
+            {/if}
+          </div>
+        {/if}
+        <ul class="ms-2.5 flex flex-col gap-1 border-s ps-1 pt-1">
           {#each node.children as child (child.slug ?? child.name)}
             {@render placeNode(child)}
           {/each}
@@ -590,9 +837,17 @@
 
   {#if visibleTicks.length === 0}
     <p class="text-xs text-muted-foreground">
-      {filter ? "No ticks match this chart filter." : "No ticks yet. Log them on a route page, or import a logbook above."}
+      {filter
+        ? "No logs match this chart filter."
+        : "No logs yet. Log them on a route page, or import a logbook above."}
     </p>
-  {:else if sortMode === "places"}
+  {:else if reviewing && rematchFound.length > 0}
+    <ul class="flex flex-col gap-2 text-sm">
+      {#each rematchFound as tick (tick.localId)}
+        {@render tickRow(tick)}
+      {/each}
+    </ul>
+  {:else if sort === "places"}
     <ul class="flex flex-col gap-1 text-sm">
       {#each placeTree!.children as node (node.slug ?? node.name)}
         {@render placeNode(node)}

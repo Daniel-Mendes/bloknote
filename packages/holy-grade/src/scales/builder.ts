@@ -66,19 +66,6 @@ export function arabicToRoman(n: number): string {
   return result;
 }
 
-/** Since some scales use roman numerals, this is provided for convenience. */
-export function romanToArabic(roman: string): number | undefined {
-  let value = 0;
-  let remaining = roman.toUpperCase();
-  for (const [symbol, symbolValue] of ROMAN_VALUES) {
-    while (remaining.startsWith(symbol)) {
-      value += symbolValue;
-      remaining = remaining.slice(symbol.length);
-    }
-  }
-  return remaining === "" && value > 0 ? value : undefined;
-}
-
 /**
  * Builds Roman<->Arabic alternate names for the "-", "", "+" forms of every whole number from
  * 1 to maxNumber, in whichever direction isn't the scale's own canonical form. E.g. for a

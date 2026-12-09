@@ -9,7 +9,7 @@ import { dataClient } from "../network/data-client.js";
 import type { AppDataTree } from "../app-data-tree.svelte.js";
 import { getCoordinates } from "@bloknote/osm-climbing";
 import { createdCliffs } from "../cliffs.svelte.js";
-import type { Coordinates } from "@bloknote/climbing-data-gen";
+import type { Coordinates } from "@bloknote/common";
 
 /** An undoable action can be done and undone. */
 export class OsmUndoable {

@@ -8,6 +8,7 @@
 
   import { Progress } from "#components/ui/progress/index.js";
   import { getAppState } from "#lib/data/app-state.js";
+  import { SvelteSet } from "svelte/reactivity";
 
   const appState = getAppState();
   let open = $state(false);
@@ -16,8 +17,24 @@
 
   const detailedChanges = $derived(appState.osmUser.getDetailedChanges());
 
+  /** The changes picked for the next changeset: all of them by default (issue #400) */
+  let selected = $state(new SvelteSet<string>());
+
+  /** Above this many picked changes the user must explain what they did (issue #400) */
+  const AUTO_COMMENT_LIMIT = 5;
+
+  const commentMissing = $derived(selected.size > AUTO_COMMENT_LIMIT && comment.trim().length < 10);
+
+  /** Continents touched by the pending changes: pushing edits from several distant places at
+   * once looks suspicious to moderators and may get the changeset flagged (issue #399) */
+  const continents = $derived(
+    new Set([...appState.osmUser.changes.keys()].map((slug) => slug.split("/")[0])),
+  );
+
   $effect(() => {
     if (open) {
+      // Everything is checked for the first changeset; the user can uncheck parts to push later
+      selected = new SvelteSet(appState.osmUser.changes.keys());
       // Compute an intelligent default comment
       if (detailedChanges.size === 1) {
         const [slug, diff] = detailedChanges.entries().next().value!;
@@ -42,6 +59,7 @@
   function getUnplaceableCreatedRelations(): string[] {
     const names: string[] = [];
     for (const [slug, changedFeature] of appState.osmUser.changes) {
+      if (!selected.has(slug)) continue;
       const final = changedFeature.final;
       if (!final || final.type !== "relation" || final.id >= 0 || final.members.length > 0) continue;
       const parentSlug = getParentSlug(slug);
@@ -57,6 +75,7 @@
   function getUnplacedCreatedNodes(): string[] {
     const names: string[] = [];
     for (const [slug, changedFeature] of appState.osmUser.changes) {
+      if (!selected.has(slug)) continue;
       const final = changedFeature.final;
       if (!final || final.type !== "node" || final.id >= 0) continue;
       if (final.lat !== 0 || final.lon !== 0) continue;
@@ -83,8 +102,9 @@
         `routes cannot be uploaded at (0, 0).`;
       return;
     }
+    if (selected.size === 0) return;
     try {
-      await appState.osmUser.submitChanges(comment);
+      await appState.osmUser.submitChanges(comment, new Set(selected));
       comment = "";
       open = false;
     } catch (reason) {
@@ -101,7 +121,7 @@
   <Dialog.Root bind:open>
     <Dialog.DialogTrigger>
       <Button
-        class="fixed bottom-5 right-5 z-20 shadow-lg"
+        class="fixed bottom-5 right-5 z-20 shadow-lg ring-2 ring-primary/30"
         aria-label="Review pending edits and save them to OpenStreetMap"
       >
         <span class="icon-[lucide--upload] shrink-0 size-4"></span>
@@ -113,9 +133,27 @@
       <Dialog.Header>
         <Dialog.Title>Pending edits</Dialog.Title>
         <Dialog.Description>
-          {plural(appState.osmUser.changes.size, ["# feature modified", "# features modified"])}
+          {plural(selected.size, ["# feature modified", "# features modified"])}, all checked for the next
+          changeset — uncheck what should be pushed later
         </Dialog.Description>
       </Dialog.Header>
+
+      {#if continents.size > 1}
+        <div
+          class="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-200"
+        >
+          <p class="flex items-start gap-1.5 font-medium">
+            <span aria-hidden="true" class="icon-[lucide--triangle-alert] shrink-0 size-3.5"></span>
+            These edits span {plural(continents.size, ["# continent", "# continents"])}:
+            {[...continents].join(", ")}
+          </p>
+          <p class="mt-1">
+            Moderators often flag changesets touching several distant places at once. Uncheck everything but one
+            continent, push, then repeat — each push becomes its own changeset.
+          </p>
+        </div>
+      {/if}
+
       <ul class="my-3 max-h-[45vh] space-y-2.5 overflow-y-auto pr-1 text-sm">
         {#each appState.osmUser.changes as [slug, changedFeature] (slug)}
           {@const diff = detailedChanges.get(slug)}
@@ -126,6 +164,14 @@
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
                 <div class="flex flex-wrap items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    class="size-3.5 accent-primary"
+                    aria-label="Include {displayName} in the next changeset"
+                    checked={selected.has(slug)}
+                    onchange={(e) =>
+                      e.currentTarget.checked ? selected.add(slug) : selected.delete(slug)}
+                  />
                   <span
                     class={diff === "created"
                       ? "rounded bg-emerald-500/15 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300"
@@ -211,8 +257,17 @@
           </li>
         {/each}
       </ul>
-      <label class="block text-sm font-medium" for="osm-comment">Comment (optional)</label>
+      <label class="block text-sm font-medium" for="osm-comment">
+        Comment {selected.size > AUTO_COMMENT_LIMIT ? '(required — explain your changes)' : '(optional)'}
+      </label>
       <Textarea id="osm-comment" bind:value={comment} placeholder="Leave a comment" class="mt-2" maxlength={255} />
+
+      {#if commentMissing}
+        <p class="mt-2 text-xs text-muted-foreground">
+          With more than {AUTO_COMMENT_LIMIT} changes, mappers reviewing the changeset need a short explanation of
+          what you did and why.
+        </p>
+      {/if}
 
       {#if error}<p class="mt-2 text-sm text-destructive">{error}</p>{/if}
       <Dialog.Footer>
@@ -221,8 +276,11 @@
             <Button {...props} variant="outline">Cancel</Button>
           {/snippet}
         </Dialog.Close>
-        <Button onclick={submit} disabled={!!appState.osmUser.submitting || !appState.osmUser.loggedIn}>
-          {appState.osmUser.submitting ? "Saving..." : "Save to OpenStreetMap"}
+        <Button
+          onclick={submit}
+          disabled={selected.size === 0 || commentMissing || !!appState.osmUser.submitting || !appState.osmUser.loggedIn}
+        >
+          {appState.osmUser.submitting ? "Saving..." : `Save ${selected.size} to OpenStreetMap`}
         </Button>
       </Dialog.Footer>
       {#if appState.osmUser.submitting}

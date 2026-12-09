@@ -11,8 +11,8 @@
 - Uniform identifier format: `<type>:<id>` (e.g. `node:12345`, `way:67890`, `relation:101112`).
 - Functions in `src/helpers.ts`:
   - `getStaticIdentifier(type, id)`: builds a typed `OsmIdentifier`.
-  - `getTypeAndIdFromStaticIdentifier(identifier)`: parses an `OsmIdentifier`.
   - `parseOsmPathSegment(segment)`: extracts type and numeric ID from URL slugs formatted like `node-12345`.
+  - `haversineMeters(a, b)`: great-circle distance in meters (the single shared implementation across the monorepo, benchmarked against the alternatives it replaced).
 
 ### OSM Index Bucket Sharding
 
@@ -22,13 +22,15 @@
 
 ### Overpass Types & Query Helpers
 
-- `src/overpass.ts` provides typed models for raw Overpass responses, geometry tags, and feature representations.
+- `src/overpass.ts` defines the Overpass endpoint priority used by `tryOverpassInstances(request, { overpassCh })`: `overpass.ch` with an API key when available (issue #285), then the official instance, then `overpass.private.coffee` as a last-resort fallback.
+- The API key is read by `overpassChApiKey()`: `VITE_OVERPASS_CH_API_KEY` in the app (baked into the bundle by Vite from `packages/app/.env.local`) or `OVERPASS_CH_API_KEY` in Bun/Node (climbing-data-gen loads that same `.env.local` through `src/config.ts`). Without a key, only the official instance and private.coffee are used.
+- Queries that run longer than the overpass.ch free plan allows (60 s) pass `overpassCh: false` to skip it — currently only the worldwide cliffs bootstrap used when the hierarchy index is missing. The per-zone cliffs queries are small enough for the 60 s cap (issue #416), and fall back to the official instance automatically.
+- Failures are reported by instance name only, so the API key never leaks into error messages.
 
 ### AT Protocol Models & Helpers
 
 - `src/atproto/types.ts`: TypeScript interfaces mirroring the AT Protocol Lexicons (`org.bloknote.*`) for ticks (`TickRecord`), comments (`CommentRecord`), ratings (`RatingRecord`), bookmarks (`StarRecord`), and user profiles (`ProfileRecord`), along with ATProto Spaces wrappers.
 - `src/atproto/stats.ts`: `computeUserStats(ticks)` dynamically aggregates user statistics (sends, attempts, style breakdown, grade pyramid) client-side from ticks without requiring a separate stats record.
-- `src/atproto/recovery.ts`: `findOsmRecoveryCandidates` and `relinkOsmElement` provide candidate recovery matching when an OpenStreetMap element is deleted/converted, using historical element data queried from the OSM API history.
 
 ---
 

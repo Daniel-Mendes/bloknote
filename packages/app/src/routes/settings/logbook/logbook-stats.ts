@@ -82,13 +82,14 @@ export function gradeProgression(
   return { periods: [...new Set(points.map((point) => point.period))], points };
 }
 
-export function calendarDays(data: LogbookTickDatum[], now = new Date()) {
+export function calendarDays(data: LogbookTickDatum[], now = new Date(), yearOffset = 0) {
   const counts = new Map<string, number>();
   for (const item of data) {
     const day = item.tick.climbedAt?.slice(0, 10);
     if (day) counts.set(day, (counts.get(day) ?? 0) + 1);
   }
-  const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  // Year navigation (issue #406): a positive offset moves the window back in whole years
+  const end = new Date(Date.UTC(now.getUTCFullYear() - yearOffset, now.getUTCMonth(), now.getUTCDate()));
   const start = new Date(end);
   start.setUTCDate(start.getUTCDate() - 364);
   return Array.from({ length: 365 }, (_, i) => {

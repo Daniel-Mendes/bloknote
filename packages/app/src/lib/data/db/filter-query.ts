@@ -38,7 +38,7 @@ export function buildFilterQuery(
     where.push("instr(',' || discipline || ',', ',' || ? || ',') > 0");
     bind.push(filters.discipline);
   }
-  if (filters.within !== undefined) {
+  if (filters.within) {
     where.push("substr(slug, 1, ?) = ?");
     bind.push(filters.within.length + 1, `${filters.within}/`);
   }
