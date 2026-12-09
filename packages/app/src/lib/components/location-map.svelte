@@ -1321,8 +1321,9 @@
       terrainButton.title =
         "Toggle 3D terrain. With terrain on, drag with the right mouse button (or two fingers on a trackpad) to rotate the view.";
     }
-    map.addControl(addFeaturesControl, "top-right");
     map.addControl(legendControl, "top-right");
+    // Below the legend in the control stack (issue #473 feedback)
+    map.addControl(addFeaturesControl, "top-right");
     map.addControl(new ScaleControl({ unit: "metric" }), "bottom-left");
     // Shift+drag draws a selection lasso instead of the default box zoom
     map.boxZoom.disable();
@@ -2186,6 +2187,11 @@
     border: 1px solid rgb(0 0 0 / 0.1);
     border-radius: 6px;
     box-shadow: 0 2px 8px rgb(0 0 0 / 0.2);
+  }
+  /* Cannot rely on the Tailwind `hidden` utility: unlayered component styles always win over the
+   * layered utilities, so the menu would stay visible (issue #473 feedback) */
+  :global(.map-add-menu.hidden) {
+    display: none;
   }
   :global(.map-add-menu button) {
     padding: 6px 12px;

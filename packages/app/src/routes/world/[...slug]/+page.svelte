@@ -326,10 +326,10 @@
   // Cliffs of the region, shown on the map at high zoom while a crag is selected (issue #55)
   const showCliffs = $derived(itemType === "area");
 
-  /** The "Add" menu of the map: routes and crags everywhere, boulders and cliffs where cliffs are shown */
+  /** The "Add" menu of the map: routes, crags, boulders and cliffs can be added from any place */
   const addFeatures = $derived.by(() => {
     if (!appState.osmUser.loggedIn) return undefined;
-    const kinds: AddKind[] = showCliffs ? ["route", "crag", "boulder", "cliff"] : ["route", "crag"];
+    const kinds: AddKind[] = ["route", "crag", "boulder", "cliff"];
     return {
       kinds,
       active: (placementMode ?? drawMode) as AddKind | null,
