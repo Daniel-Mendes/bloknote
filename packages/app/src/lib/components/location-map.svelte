@@ -1671,10 +1671,12 @@
     };
   });
 
-  // Reflect the "Add" menu state and the drawing state in the map control and sources
+  // Reflect the "Add" menu state and the drawing state in the map control and sources.
+  // Depends on `attached`: the first run happens before onMount creates the map controls
+  // (update() then no-ops), and attachSharedMap clears the module state afterwards (issue #473)
   $effect(() => {
     addFeaturesState = addFeatures;
-    syncAddFeaturesControl();
+    if (attached) syncAddFeaturesControl();
   });
 
   $effect(() => {
