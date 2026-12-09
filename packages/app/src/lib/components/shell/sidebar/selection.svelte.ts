@@ -77,6 +77,11 @@ export class SidebarSelection {
 /** Shared app-wide, so non-sidebar surfaces (like the map lasso) select the same items */
 let instance: SidebarSelection | undefined;
 
+/** iOS-style edit mode (issue #465): tapping sidebar rows selects them for the bulk actions
+ * (move to folder, delete…) instead of navigating, like the edit buttons of iOS lists. Shared
+ * app-wide so the toggle button and the rows agree. */
+export const sidebarEditMode = $state({ enabled: false });
+
 export function setSidebarSelection(selection: SidebarSelection): SidebarSelection {
   instance = selection;
   return selection;

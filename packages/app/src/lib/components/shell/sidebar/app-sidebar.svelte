@@ -28,7 +28,7 @@
   import { CONVERTIBLE_SCALES } from "#lib/data/grading-scale-ids.js";
   import SidebarBulkDialogs, { type BulkDialogKind } from "./sidebar-bulk-dialogs.svelte";
   import SidebarStatus from "./sidebar-status.svelte";
-  import { SidebarSelection, setSidebarSelection } from "./selection.svelte";
+  import { SidebarSelection, setSidebarSelection, sidebarEditMode } from "./selection.svelte";
   import { sidebarChartPreview } from "./chart-preview.svelte.js";
 
   /** Above this many matches, the tree isn't opened automatically to reveal them */
@@ -472,8 +472,22 @@
       <Sidebar.Group>
         <Sidebar.GroupLabel class="gap-2">
           <a href={resolve("world")}>{getLocalizedName(appState.tree.root.feature)}</a>
+          <!-- iOS-style edit mode: tapping rows selects them for the bulk actions (issue #465) -->
           <Button
             class="ms-auto"
+            variant={sidebarEditMode.enabled ? "default" : "ghost"}
+            size="icon-xs"
+            aria-label="Edit items"
+            aria-pressed={sidebarEditMode.enabled}
+            title="Edit items"
+            onclick={() => {
+              sidebarEditMode.enabled = !sidebarEditMode.enabled;
+              if (!sidebarEditMode.enabled) selection.clear();
+            }}
+          >
+            <span class="icon-[lucide--pencil-line] size-3.5"></span>
+          </Button>
+          <Button
             variant="ghost"
             size="icon-xs"
             aria-label="Collapse all"

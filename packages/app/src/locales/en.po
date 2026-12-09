@@ -5340,3 +5340,8 @@ msgstr "This image is already attached to this feature."
 #: src/lib/components/topo/add-image-dialog.svelte
 msgid "Add an existing image from Wikimedia Commons"
 msgstr "Add an existing image from Wikimedia Commons"
+
+#: src/lib/components/shell/sidebar/app-sidebar.svelte
+#: src/lib/components/shell/sidebar/app-sidebar.svelte
+msgid "Edit items"
+msgstr "Edit items"

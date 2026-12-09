@@ -36,7 +36,7 @@
   } from "./utils";
   import { getParentSlug } from "#lib/helpers/slug.js";
   import { afterNavigate, goto } from "$app/navigation";
-  import { getSidebarSelection } from "./selection.svelte";
+  import { getSidebarSelection, sidebarEditMode } from "./selection.svelte";
   import { useSidebar } from "#components/ui/sidebar/index.js";
   import { sidebarChartPreview } from "./chart-preview.svelte.js";
 
@@ -272,6 +272,12 @@
       event.preventDefault();
       event.stopPropagation();
       selection.selectRange(slug);
+    } else if (sidebarEditMode.enabled) {
+      // iOS-style edit mode: tapping selects the row for the bulk actions instead of navigating
+      // (issue #465)
+      event.preventDefault();
+      event.stopPropagation();
+      selection.toggle(slug);
     } else {
       selection.clear();
       selection.setAnchor(slug);
