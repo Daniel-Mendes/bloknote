@@ -1,6 +1,7 @@
 import { execSync } from "child_process";
 import { cpSync, createReadStream, existsSync, mkdirSync, readdirSync, statSync } from "fs";
-import { basename, join, normalize, resolve } from "path";
+import { link as linkAsync, readdir as readdirAsync, unlink as unlinkAsync } from "fs/promises";
+import { basename, dirname, join, normalize, relative, resolve } from "path";
 import { fileURLToPath } from "url";
 import adapter from "@sveltejs/adapter-static";
 import tailwindcss from "@tailwindcss/vite";
@@ -88,16 +89,52 @@ function climbingApi(): Plugin {
 }
 
 /** Copies the generated feed.xml files next to their prerendered page: build/world/<slug>/feed.xml (issue #380) */
-function copyWorldFeeds(dir: string, target: string) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const source = join(dir, entry.name);
-    if (entry.isDirectory()) {
-      copyWorldFeeds(source, join(target, entry.name));
-    } else if (entry.name === "feed.xml") {
-      mkdirSync(target, { recursive: true });
-      cpSync(source, join(target, entry.name));
+async function copyWorldFeeds(dir: string, target: string) {
+  const entries = await readdirAsync(dir, { recursive: true, withFileTypes: true });
+  await runPool(entries, 16, async (entry) => {
+    if (!(entry.isFile() && entry.name === "feed.xml")) return;
+    const from = join(entry.parentPath, entry.name);
+    const to = join(target, relative(dir, from));
+    mkdirSync(dirname(to), { recursive: true });
+    await linkOrCopy(from, to);
+  });
+}
+
+/** Runs async tasks with limited concurrency: serialized sync fs syscalls made the adapt step take minutes */
+async function runPool<T>(items: T[], limit: number, fn: (item: T) => Promise<void>) {
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(limit, items.length) }, async () => {
+      while (next < items.length) await fn(items[next++]!);
+    }),
+  );
+}
+
+async function linkOrCopy(source: string, target: string) {
+  try {
+    await linkAsync(source, target);
+  } catch (cause) {
+    if ((cause as NodeJS.ErrnoException).code === "EEXIST") {
+      await unlinkAsync(target);
+      return linkOrCopy(source, target);
     }
+    cpSync(source, target);
   }
+}
+
+/** Recursively hardlinks the 1.1 GB world dataset (nearly instant, same device); falls back to real copies. */
+async function linkOrCopyTree(source: string, target: string) {
+  const entries = await readdirAsync(source, { recursive: true, withFileTypes: true });
+  await runPool(entries, 16, async (entry) => {
+    const from = join(entry.parentPath, entry.name);
+    const to = join(target, relative(source, from));
+    if (entry.isDirectory()) {
+      await mkdirSync(to, { recursive: true });
+    } else if (API_FILES.has(entry.name)) {
+      mkdirSync(dirname(to), { recursive: true });
+      await linkOrCopy(from, to);
+    }
+  });
 }
 
 // The fallback lets unknown URLs load the app client-side, which renders the "not found" page
@@ -119,7 +156,30 @@ export default defineConfig({
       adapter: {
         ...staticAdapter,
         async adapt(builder) {
+          // adapter-static copies every prerendered page with copyFileSync (~95k files, ~2 GB, about
+          // a minute of sync syscalls): hardlink them instead, prerendered files are never modified
+          let prerenderedLinks: Promise<void[]> | undefined;
+          builder.writePrerendered = (dest) => {
+            const files: string[] = [];
+            const tasks: Promise<void>[] = [];
+            for (const category of ["pages", "dependencies", "data"]) {
+              const source = join(builder.config.outDir, "output", "prerendered", category);
+              if (!existsSync(source)) continue;
+              for (const entry of readdirSync(source, { recursive: true, withFileTypes: true })) {
+                if (!entry.isFile()) continue;
+                const from = join(entry.parentPath, entry.name);
+                const file = relative(source, from);
+                files.push(file);
+                const to = join(dest, file);
+                mkdirSync(dirname(to), { recursive: true });
+                tasks.push(linkOrCopy(from, to));
+              }
+            }
+            prerenderedLinks = Promise.all(tasks);
+            return files;
+          };
           await staticAdapter.adapt(builder);
+          if (prerenderedLinks) await prerenderedLinks;
           if (existsSync(HIERARCHY_INDEX_FILE)) {
             cpSync(HIERARCHY_INDEX_FILE, join("build", "api", "hierarchy-index.json"));
           }
@@ -127,16 +187,13 @@ export default defineConfig({
             cpSync(OSM_INDEX_DIR, join("build", "api", "osm-index"), { recursive: true });
           }
           if (existsSync(WORLD_DIR)) {
-            cpSync(WORLD_DIR, join("build", "api", "world"), {
-              recursive: true,
-              filter: (source) => statSync(source).isDirectory() || API_FILES.has(basename(source)),
-            });
-            copyWorldFeeds(WORLD_DIR, join("build", "world"));
+            await linkOrCopyTree(WORLD_DIR, join("build", "api", "world"));
+            await copyWorldFeeds(WORLD_DIR, join("build", "world"));
           }
         },
       },
       paths: { base: BASE },
-      prerender: { concurrency: 8, handleUnseenRoutes: "warn", handleInvalidUrl: "warn" },
+      prerender: { concurrency: 16, handleUnseenRoutes: "warn", handleInvalidUrl: "warn" },
       version: {
         pollInterval: 15 * 60 * 1000 /* 15 minutes */,
         name: getAppVersion(),

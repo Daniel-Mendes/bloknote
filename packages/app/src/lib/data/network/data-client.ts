@@ -143,12 +143,12 @@ class DataClient {
       );
     }
     if (await this.localReady()) return localDb.getChildren(slug);
-    const children = await this.fetchJson<DataJSONRecord>(slug, "children.json", customFetch);
-    if (!children) return undefined;
-    // Children of a route element (a route way, a via ferrata relation) are parts of it: they are
-    // in the dataset, but the route is the single sidebar entry, so they are omitted from the tree
+    // Route children (route parts) are omitted from the tree: check the node type first so route
+    // pages skip fetching their children.json entirely
     const parent = await this.getNode(slug, customFetch);
-    return parent && featureToType(parent) === "route" ? {} : children;
+    if (parent && featureToType(parent) === "route") return {};
+    const children = await this.fetchJson<DataJSONRecord>(slug, "children.json", customFetch);
+    return children;
   }
 
   /** Only available once the whole dataset is downloaded */
