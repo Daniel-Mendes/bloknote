@@ -9,8 +9,12 @@
   let open = $state(false);
 
   onMount(() => {
-    // The warning targets end users of the deployed site: local development runs skip it
-    open = !dev && !localStorage.getItem(DISMISS_KEY);
+    // The warning targets end users of the deployed site: local development runs skip it (issue #470).
+    // `dev` only covers `vite dev`: the static build served locally (offline development) must also
+    // be recognized, hence the localhost check.
+    const host = window.location.hostname;
+    const isLocal = host === "localhost" || host === "127.0.0.1" || host === "[::1]";
+    open = !dev && !isLocal && !localStorage.getItem(DISMISS_KEY);
   });
 
   /** Any way of closing the dialog (button, X, Escape, outside click) counts as a dismissal */
