@@ -283,18 +283,12 @@ fn closed_ways_visit_each_tagged_node_once() {
     assert_eq!(crate::types::el_id(&children[0]), 1);
 }
 
-#[test]
-fn route_point_roles_come_from_the_climbing_tag() {
-    let bottom = feature(1, &[("climbing", "route_bottom"), ("name", "X")]);
-    let top = feature(2, &[("climbing", "route_top; viewpoint"), ("name", "X")]);
-    let plain = feature(3, &[("climbing", "crag"), ("name", "X")]);
-    assert_eq!(crate::static_api::route_point_role(&bottom), Some("bottom"));
-    assert_eq!(crate::static_api::route_point_role(&top), Some("top"));
-    assert_eq!(crate::static_api::route_point_role(&plain), None);
-}
-
-fn relation(id: i64, tags: &[(&str, &str)]) -> Obj {
-    let mut el = json!({ "type": "relation", "id": id });
+fn relation(id: i64, tags: &[(&str, &str)], members: &[(&str, i64)]) -> Obj {
+    let mut el = json!({
+        "type": "relation",
+        "id": id,
+        "members": members.iter().map(|(kind, id)| json!({ "type": kind, "ref": id })).collect::<Vec<_>>(),
+    });
     let tags: serde_json::Map<String, serde_json::Value> =
         tags.iter().map(|(k, v)| (k.to_string(), json!(v))).collect();
     el.as_object_mut().unwrap().insert("tags".into(), tags.into());
@@ -302,32 +296,67 @@ fn relation(id: i64, tags: &[(&str, &str)]) -> Obj {
 }
 
 #[test]
-fn route_grouping_relations_are_detected() {
-    let ferrata = relation(1, &[("type", "route"), ("route", "via_ferrata"), ("climbing", "route"), ("name", "Via")]);
-    let sector = relation(2, &[("type", "site"), ("climbing", "crag"), ("name", "Sector")]);
-    let multipitch = relation(3, &[("type", "route"), ("climbing", "route"), ("name", "Big wall")]);
-    assert!(crate::static_api::is_route_grouping_relation(&ferrata));
-    assert!(crate::static_api::is_route_grouping_relation(&multipitch));
-    assert!(!crate::static_api::is_route_grouping_relation(&sector));
-    assert!(!crate::static_api::is_route_grouping_relation(&way(4, &[], &[("highway", "via_ferrata")])));
+fn route_elements_are_ways_and_route_grouping_relations() {
+    let ferrata_relation = relation(1, &[("type", "route"), ("route", "via_ferrata"), ("climbing", "route"), ("name", "Via")], &[]);
+    let multipitch = relation(2, &[("type", "route"), ("climbing", "route"), ("name", "Big wall")], &[]);
+    let sector = relation(3, &[("type", "site"), ("climbing", "crag"), ("name", "Sector")], &[]);
+    let ferrata_way = way(4, &[], &[("highway", "via_ferrata"), ("name", "Via")]);
+    let route_way = way(5, &[], &[("climbing", "route"), ("name", "Route")]);
+    let crag_way = way(6, &[], &[("climbing", "crag"), ("name", "Crag")]);
+    assert!(crate::static_api::is_route_element(&ferrata_relation));
+    assert!(crate::static_api::is_route_element(&multipitch));
+    assert!(!crate::static_api::is_route_element(&sector));
+    assert!(crate::static_api::is_route_element(&ferrata_way));
+    assert!(crate::static_api::is_route_element(&route_way));
+    assert!(!crate::static_api::is_route_element(&crag_way));
 }
 
 #[test]
-fn colliding_route_siblings_get_a_free_slug_suffix() {
-    use crate::static_api::slug_suffix;
-    use std::collections::BTreeSet;
+fn children_of_a_route_are_positional_parts_without_a_page() {
+    use crate::static_api::{recursive_iterate, WalkEntry};
+    // A route way named X with two route points named X: the points must not collide with the way
+    // or each other; they are parts with positional slugs
     let bottom = feature(1, &[("climbing", "route_bottom"), ("name", "X")]);
-    let segment = way(2, &[5], &[("highway", "via_ferrata"), ("name", "X")]);
-    let route = relation(3, &[("type", "route"), ("climbing", "route"), ("name", "X")]);
-    let sector = relation(4, &[("type", "site"), ("climbing", "crag"), ("name", "S")]);
-    // Route points are suffixed with their role
-    assert_eq!(slug_suffix(None, &bottom, "p/x", &BTreeSet::new()), Some("-bottom".to_string()));
-    // Members of a route relation get a numeric suffix, skipping already taken slugs
-    assert_eq!(slug_suffix(Some(&route), &segment, "p/x", &BTreeSet::new()), Some("-2".to_string()));
-    let mut visited = BTreeSet::new();
-    visited.insert("p/x-2".to_string());
-    assert_eq!(slug_suffix(Some(&route), &segment, "p/x", &visited), Some("-3".to_string()));
-    // Same-named siblings of a sector are genuine duplicates: still reported
-    assert_eq!(slug_suffix(Some(&sector), &segment, "p/x", &BTreeSet::new()), None);
+    let top = feature(2, &[("climbing", "route_top"), ("name", "X")]);
+    let route = way(3, &[1, 2], &[("climbing", "route"), ("name", "X")]);
+    let mut counters = std::collections::HashMap::new();
+    let mut out: Vec<Vec<WalkEntry>> = Vec::new();
+    let els = elements(&[bottom, top, route.clone()]);
+    recursive_iterate(
+        &route,
+        &els,
+        &mut vec![WalkEntry { el: route.clone(), slug: "x".to_string(), part: false }],
+        &mut counters,
+        &mut out,
+    );
+    let entries: Vec<(&str, bool)> = out.iter().skip(1).map(|e| (e.last().unwrap().slug.as_str(), e.last().unwrap().part)).collect();
+    assert_eq!(entries, vec![("node0", true), ("node1", true)]);
+}
+
+#[test]
+fn segments_of_a_route_relation_and_their_points_get_positional_slugs() {
+    use crate::static_api::{recursive_iterate, WalkEntry};
+    let point = feature(1, &[("climbing", "route_bottom"), ("name", "Via")]);
+    let segment1 = way(2, &[1], &[("highway", "via_ferrata"), ("name", "Via")]);
+    let segment2 = way(3, &[], &[("highway", "via_ferrata"), ("name", "Via")]);
+    let ferrata = relation(4, &[("type", "route"), ("route", "via_ferrata"), ("name", "Via")], &[("way", 2), ("way", 3)]);
+    let mut counters = std::collections::HashMap::new();
+    let mut out: Vec<Vec<WalkEntry>> = Vec::new();
+    let els = elements(&[point, segment1, segment2, ferrata.clone()]);
+    recursive_iterate(
+        &ferrata,
+        &els,
+        &mut vec![WalkEntry { el: ferrata.clone(), slug: "via".to_string(), part: false }],
+        &mut counters,
+        &mut out,
+    );
+    let paths: Vec<String> = out
+        .iter()
+        .skip(1)
+        .map(|entry| entry.iter().map(|walk| walk.slug.as_str()).collect::<Vec<_>>().join("/"))
+        .collect();
+    assert_eq!(paths, vec!["via/way0", "via/way0/node0", "via/way1"]);
+    // Every walked element is a part: none of them carries a page
+    assert!(out.iter().skip(1).all(|e| e.last().unwrap().part));
 }
 

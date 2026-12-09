@@ -1,6 +1,8 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
+  import { getFeature, uploadChangeset } from "osm-api";
   import { Button } from "#components/ui/button/index.js";
+  import { getAppState } from "#lib/data/app-state.js";
   import { pageTitle } from "#lib/page-title.js";
   import { apiUrl } from "#lib/data/network/api-url.js";
   import { tryOverpassInstances } from "@bloknote/common";
@@ -39,12 +41,23 @@
   let verifying = $state(false);
   let verifyError = $state("");
 
+  /** Deleting a duplicate directly from this page (logged in with OSM) */
+  const appState = getAppState();
+  let deletedKeys = $state<string[]>([]);
+  let deletingKey = $state<string>();
+  let deleteError = $state("");
+
   pageTitle("Bloknote - Pipeline diagnostics");
 
-  const outsideRegionsRaw = $derived(diagnostics?.outsideRegions ?? []);
-  const duplicatePathsRaw = $derived(diagnostics?.duplicatePaths ?? []);
-  const noCoordinatesRaw = $derived(diagnostics?.noCoordinates ?? []);
+  const outsideRegionsRaw = $derived((diagnostics?.outsideRegions ?? []).filter(notDeleted));
+  const duplicatePathsRaw = $derived((diagnostics?.duplicatePaths ?? []).filter(notDeleted));
+  const noCoordinatesRaw = $derived((diagnostics?.noCoordinates ?? []).filter(notDeleted));
   const totalIssues = $derived(outsideRegionsRaw.length + duplicatePathsRaw.length + noCoordinatesRaw.length);
+
+  /** Entries deleted from OSM directly from this page no longer show up */
+  function notDeleted(entry: DiagnosticEntry): boolean {
+    return !deletedKeys.includes(key(entry));
+  }
 
   /** Once the live OSM verification ran, entries it proved fixed are no longer shown (issue #420) */
   function affected(entries: DiagnosticEntry[]): DiagnosticEntry[] {
@@ -168,6 +181,31 @@
     }
   }
 
+  /** Deletes a duplicated element from OSM directly (case 3 of the duplicate-path report) */
+  async function deleteEntry(entry: DiagnosticEntry) {
+    const label = entry.name || `${entry.type}/${entry.id}`;
+    if (!confirm(`Delete ${label} (${entry.type}/${entry.id}) from OpenStreetMap? This cannot be undone.`)) return;
+    deletingKey = key(entry);
+    deleteError = "";
+    try {
+      const [feature] = await getFeature(entry.type, entry.id);
+      await uploadChangeset(
+        {
+          comment: `Delete duplicated ${entry.type} ${label}`,
+          created_by: "Bloknote",
+          hashtags: "#bloknote",
+          url: "https://ecstrema.github.io/bloknote/",
+        },
+        { create: [], modify: [], delete: [feature] },
+      );
+      deletedKeys = [...deletedKeys, key(entry)];
+    } catch (error) {
+      deleteError = error instanceof Error ? error.message : String(error);
+    } finally {
+      deletingKey = undefined;
+    }
+  }
+
   $effect(() => {
     void loadDiagnostics();
   });
@@ -211,6 +249,11 @@
     {#if verifyError}
       <div class="mt-3 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
         Verification failed: {verifyError}
+      </div>
+    {/if}
+    {#if deleteError}
+      <div class="mt-3 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+        Deletion failed: {deleteError}
       </div>
     {/if}
 
@@ -286,6 +329,22 @@
                     {/if}
                     {#if section.title === "Outside every region"}
                       <a class="text-sm text-primary hover:underline" href={resolve("/edit-map")}>Boundary editor</a>
+                    {/if}
+                    {#if section.title === "Duplicate paths"}
+                      {#if appState.osmUser.loggedIn}
+                        <button
+                          type="button"
+                          class="text-sm text-destructive hover:underline disabled:cursor-wait disabled:opacity-50"
+                          disabled={deletingKey !== undefined}
+                          onclick={() => deleteEntry(entry)}
+                        >
+                          {deletingKey === key(entry) ? "Deleting…" : "Delete from OSM"}
+                        </button>
+                      {:else}
+                        <button type="button" class="text-sm text-muted-foreground hover:underline" onclick={() => appState.osmUser.login()}>
+                          Log in to delete
+                        </button>
+                      {/if}
                     {/if}
                     <a
                       class="text-sm text-primary hover:underline"

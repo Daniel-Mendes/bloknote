@@ -132,12 +132,68 @@ pub(crate) fn children_of(el: &Obj, elements: &Elements) -> Vec<Obj> {
     children
 }
 
-/// Depth-first iteration over the element subtree, with the path from the root element.
-fn recursive_iterate(el: &Obj, elements: &Elements, path: &mut Vec<Obj>, out: &mut Vec<(Vec<Obj>, Obj)>) {
-    out.push((path.clone(), el.clone()));
+/// One element of the subtree walk, with its slug segment and page status.
+#[derive(Clone)]
+pub(crate) struct WalkEntry {
+    pub el: Obj,
+    /// Slug segment: the element name for pages, `node0`/`way0`/... for route parts
+    pub slug: String,
+    /// True when the element is a part of a parent route: it carries no page of its own, and the
+    /// parent route's OSM data shows it (bottom/top points, split via ferrata segments, ...)
+    pub part: bool,
+}
+
+/// True when the element is a climbing route whose children are parts of the route itself rather
+/// than pages: a route way (its tagged nodes are the bottom/top points, bolts, ...), or a route
+/// grouping relation (its members are the split segments of a via ferrata or multipitch).
+pub(crate) fn is_route_element(el: &Obj) -> bool {
+    let climbing_is_route = |value: Option<&str>| {
+        value.map(|c| c.split(';').any(|v| v.trim() == "route")).unwrap_or(false)
+    };
+    match el_type(el) {
+        "way" => {
+            el_tag(el, "highway") == Some("via_ferrata") || climbing_is_route(el_tag(el, "climbing"))
+        }
+        "relation" => {
+            el_tag(el, "type") == Some("route")
+                && (climbing_is_route(el_tag(el, "climbing"))
+                    || el_tag(el, "route") == Some("via_ferrata")
+                    || el_tag(el, "highway") == Some("via_ferrata"))
+        }
+        _ => false,
+    }
+}
+
+/// Depth-first iteration over the element subtree, with the slug path from the root element.
+/// Children of a route element are parts: their slug is positional per kind (`node0`, `way0`,
+/// ...) so siblings sharing the route's name cannot collide.
+pub(crate) fn recursive_iterate(
+    el: &Obj,
+    elements: &Elements,
+    path: &mut Vec<WalkEntry>,
+    counters: &mut HashMap<String, usize>,
+    out: &mut Vec<Vec<WalkEntry>>,
+) {
+    out.push(path.clone());
+    let route = is_route_element(el);
+    let parent_path = path.iter().map(|entry| entry.slug.as_str()).collect::<Vec<_>>().join("/");
+    let parent_is_part = path.last().map(|entry| entry.part).unwrap_or(false);
     for child in children_of(el, elements) {
-        path.push(child.clone());
-        recursive_iterate(&child, elements, path, out);
+        let part = route || parent_is_part;
+        let slug = if part {
+            let key = format!("{parent_path}|{}", el_type(&child));
+            let index = {
+                let counter = counters.entry(key).or_insert(0);
+                let index = *counter;
+                *counter += 1;
+                index
+            };
+            format!("{}{index}", el_type(&child))
+        } else {
+            get_path_name(&child)
+        };
+        path.push(WalkEntry { el: child.clone(), slug, part });
+        recursive_iterate(&child, elements, path, counters, out);
         path.pop();
     }
 }
@@ -182,56 +238,6 @@ fn get_name(el: &Obj) -> Option<String> {
 fn get_path_name(el: &Obj) -> String {
     let fallback = format!("{}:{}", el_type(el), el_id(el));
     slugify(get_name(el).unwrap_or(fallback).as_str())
-}
-
-/// Role of a route point node (climbing=route_bottom / route_top), used to disambiguate its slug
-/// when it collides with a sibling route point sharing the route's name.
-pub(crate) fn route_point_role(el: &Obj) -> Option<&'static str> {
-    let climbing = el_tag(el, "climbing")?;
-    let values: Vec<&str> = climbing.split(';').map(str::trim).collect();
-    if values.contains(&"route_bottom") {
-        Some("bottom")
-    } else if values.contains(&"route_top") {
-        Some("top")
-    } else {
-        None
-    }
-}
-
-/// True when the relation groups the segments of one climbing route (via ferrata, multipitch):
-/// its members legitimately share the relation's name, so same-named siblings are connected
-/// segments, not duplicates.
-pub(crate) fn is_route_grouping_relation(el: &Obj) -> bool {
-    el_type(el) == "relation"
-        && el_tag(el, "type") == Some("route")
-        && (el_tag(el, "climbing") == Some("route")
-            || el_tag(el, "route") == Some("via_ferrata")
-            || el_tag(el, "highway") == Some("via_ferrata"))
-}
-
-/// Slug suffix disambiguating a colliding element from a same-named sibling: route points
-/// (climbing=route_bottom / route_top) are suffixed with their role, other members of a route
-/// grouping relation (the split segments of a via ferrata) with a number. None when the collision
-/// is a genuine duplicate that must be reported (two distinct routes sharing a name in a sector).
-pub(crate) fn slug_suffix(
-    parent: Option<&Obj>,
-    el: &Obj,
-    path_string: &str,
-    visited: &BTreeSet<String>,
-) -> Option<String> {
-    if let Some(role) = route_point_role(el) {
-        let candidate = format!("{path_string}-{role}");
-        return (!visited.contains(&candidate)).then(|| format!("-{role}"));
-    }
-    if parent.map(is_route_grouping_relation).unwrap_or(false) {
-        for n in 2..1000 {
-            let candidate = format!("{path_string}-{n}");
-            if !visited.contains(&candidate) {
-                return Some(format!("-{n}"));
-            }
-        }
-    }
-    None
 }
 
 /// One entry of world/diagnostics.json (issue #420): the minimal description of an impacted place,
@@ -318,11 +324,20 @@ pub fn write_static_api(options: &StaticApiOptions, elements: &Elements, cliff_g
         std::fs::create_dir_all(options.out_api_directory.join(location.join("/"))).expect("failed to create region directory");
 
         let mut visited: BTreeSet<String> = BTreeSet::new();
-        let mut subtree: Vec<(Vec<Obj>, Obj)> = Vec::new();
+        let mut counters: HashMap<String, usize> = HashMap::new();
+        let mut subtree: Vec<Vec<WalkEntry>> = Vec::new();
         // The path starts with the root element itself, like the TS recursiveIterateOsmFeatureChildren
-        recursive_iterate(root_node, elements, &mut vec![root_node.clone()], &mut subtree);
+        recursive_iterate(
+            root_node,
+            elements,
+            &mut vec![WalkEntry { el: root_node.clone(), slug: get_path_name(root_node), part: false }],
+            &mut counters,
+            &mut subtree,
+        );
 
-        for (path, mut el) in subtree {
+        for entries in &subtree {
+            let walk = entries.last().expect("non-empty walk entry");
+            let el = &walk.el;
             let Some(tags) = el.get("tags").and_then(|t| t.as_object()) else {
                 no_tags += 1;
                 continue;
@@ -331,51 +346,51 @@ pub fn write_static_api(options: &StaticApiOptions, elements: &Elements, cliff_g
                 empty_tags += 1;
                 continue;
             }
+
+            let osm_path: Vec<String> = entries.iter().map(|entry| entry.slug.clone()).collect();
+            let complete_path: Vec<String> = location.iter().chain(osm_path.iter()).cloned().collect();
+            let path_string = complete_path.join("/");
+
+            // Route parts (bottom/top points, split via ferrata segments, ...) carry no page of
+            // their own: the parent route is the single sidebar entry, and its OSM data shows the
+            // parts. They still get an osm-index entry at their positional path, so the app
+            // resolves their OSM id and falls back to the parent route page.
+            if walk.part {
+                let index_file = crate::types::osm_index_file(el_type(el), el_id(el));
+                osm_index.entry(index_file).or_default().insert(el_id(el), path_string["world/".len()..].to_string());
+                continue;
+            }
+
             // Sectors sometimes include the contour of their cliffs
-            if el_type(&el) == "way" && el_tag(&el, "natural") == Some("cliff") {
+            if el_type(el) == "way" && el_tag(el, "natural") == Some("cliff") {
                 cliffs += 1;
-                let has_children_with_tags = children_of(&el, elements).iter().any(|child| child.get("tags").is_some());
+                let has_children_with_tags = children_of(el, elements).iter().any(|child| child.get("tags").is_some());
                 if !has_children_with_tags {
                     continue;
                 }
             }
 
-            let osm_path: Vec<String> = path.iter().map(|el| get_path_name(el)).collect();
-            let mut complete_path: Vec<String> = location.iter().chain(osm_path.iter()).cloned().collect();
-            let mut path_string = complete_path.join("/");
             if visited.contains(&path_string) {
-                // Sibling members of the same route often share its name: the bottom/top points
-                // of a route way or relation (via ferratas, multipitches) and the split segments
-                // of a route grouping relation. They are connected by their parent, so
-                // disambiguate the slug instead of reporting a build error where one element
-                // silently overwrites the other (issue #135).
-                if let Some(suffix) = slug_suffix(path.last(), &el, &path_string, &visited) {
-                    if let Some(segment) = complete_path.last_mut() {
-                        segment.push_str(&suffix);
-                    }
-                    path_string = complete_path.join("/");
-                }
-                if visited.contains(&path_string) {
-                    println!(
-                        "warning: Duplicate path: {path_string} For routes or projects, disambiguate the name (e.g. 'Project 1'. If this shows up for a route with the same name as its sector, don't forget to set the sector as a relation and add this route to the relation."
-                    );
-                    duplicate_paths.push(Value::Object(
-                        diagnostic_entry(&el, None)
-                            .as_object()
-                            .map(|object| {
-                                let mut object = object.clone();
-                                object.insert("path".into(), Value::String(path_string.clone()));
-                                object
-                            })
-                            .unwrap_or_default(),
-                    ));
-                }
+                println!(
+                    "warning: Duplicate path: {path_string} For routes or projects, disambiguate the name (e.g. 'Project 1'. If this shows up for a route with the same name as its sector, don't forget to set the sector as a relation and add this route to the relation."
+                );
+                duplicate_paths.push(Value::Object(
+                    diagnostic_entry(el, None)
+                        .as_object()
+                        .map(|object| {
+                            let mut object = object.clone();
+                            object.insert("path".into(), Value::String(path_string.clone()));
+                            object
+                        })
+                        .unwrap_or_default(),
+                ));
             }
             visited.insert(path_string.clone());
 
             // Cliff ways carry their whole path so the map draws them as lines at every zoom
             // (issue #441): the climbing cache is downloaded with `out center` and has no way
             // geometry, so it is injected from the cliffs cache when available.
+            let mut el = el.clone();
             if el_type(&el) == "way" && el_tag(&el, "natural") == Some("cliff") {
                 if let Some(geometry) = cliff_geometries.get(&el_id(&el)) {
                     let geometry = Value::Array(

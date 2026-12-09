@@ -16,6 +16,7 @@ msgstr "Welt"
 #: src/routes/+page.svelte
 #: src/routes/+page.svelte
 #: src/routes/+page.svelte
+#: src/routes/diagnostics/+page.svelte
 #: src/routes/docs/[section]/+page.svelte
 #: src/routes/settings/+layout.svelte
 msgid "Bloknote"
@@ -3327,26 +3328,23 @@ msgstr ""
 #~ msgid "Share this page on Bluesky"
 #~ msgstr ""
 
-#: src/lib/components/way-osm-data.svelte
-msgid "Could not load the way nodes."
-msgstr ""
+#~ msgid "Could not load the way nodes."
+#~ msgstr ""
 
-#: src/lib/components/way-osm-data.svelte
+#: src/lib/components/osm-data.svelte
 msgid "Show the nodes of this way"
 msgstr ""
 
-#: src/lib/components/way-osm-data.svelte
-msgid "Loading nodes from OpenStreetMap..."
-msgstr ""
+#~ msgid "Loading nodes from OpenStreetMap..."
+#~ msgstr ""
 
 #. 0: node.id
-#: src/lib/components/way-osm-data.svelte
+#: src/lib/components/osm-data.svelte
 msgid "node/{0}"
 msgstr ""
 
-#: src/lib/components/way-osm-data.svelte
-msgid "<0/> Way nodes"
-msgstr ""
+#~ msgid "<0/> Way nodes"
+#~ msgstr ""
 
 #~ msgid "Preview of the selected image"
 #~ msgstr ""
@@ -5136,6 +5134,7 @@ msgid "Skipped by the build: no region boundary covers them yet. Fix the positio
 msgstr ""
 
 #: src/routes/diagnostics/+page.svelte
+#: src/routes/diagnostics/+page.svelte
 msgid "Duplicate paths"
 msgstr ""
 
@@ -5277,4 +5276,55 @@ msgstr ""
 #. 0: totalIssues
 #: src/routes/diagnostics/+page.svelte
 msgid "All {0} issues from the build were already fixed in OSM. 🎉"
+msgstr ""
+
+#: src/lib/components/osm-data.svelte
+msgid "Could not load the OSM data."
+msgstr ""
+
+#: src/lib/components/osm-data.svelte
+msgid "Show the members of this relation"
+msgstr ""
+
+#: src/lib/components/osm-data.svelte
+msgid "Way nodes"
+msgstr ""
+
+#: src/lib/components/osm-data.svelte
+msgid "Relation members"
+msgstr ""
+
+#: src/lib/components/osm-data.svelte
+msgid "Loading from OpenStreetMap..."
+msgstr ""
+
+#: src/lib/components/osm-data.svelte
+msgid "No members."
+msgstr ""
+
+#. 0: label; 1: entry.type; 2: entry.id
+#: src/routes/diagnostics/+page.svelte
+msgid "Delete {0} ({1}/{2}) from OpenStreetMap? This cannot be undone."
+msgstr ""
+
+#. 0: entry.type; 1: label
+#: src/routes/diagnostics/+page.svelte
+msgid "Delete duplicated {0} {1}"
+msgstr ""
+
+#: src/routes/diagnostics/+page.svelte
+msgid "Deleting…"
+msgstr ""
+
+#: src/routes/diagnostics/+page.svelte
+msgid "Delete from OSM"
+msgstr ""
+
+#: src/routes/diagnostics/+page.svelte
+msgid "Log in to delete"
+msgstr ""
+
+#. 0: deleteError
+#: src/routes/diagnostics/+page.svelte
+msgid "Deletion failed: {0}"
 msgstr ""

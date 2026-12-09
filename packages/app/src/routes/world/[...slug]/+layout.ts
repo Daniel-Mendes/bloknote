@@ -4,7 +4,7 @@ import type { LayoutLoad } from "./$types";
 import { error } from "@sveltejs/kit";
 import { dataClient } from "#lib/data/network/data-client.js";
 import { dataTreeFromJsonRecord } from "#lib/data/parse/data.js";
-import { getParentSlugs } from "#lib/helpers/slug.js";
+import { getParentSlugs, getParentSlug } from "#lib/helpers/slug.js";
 import { osmIndexFile, parseOsmPathSegment } from "@bloknote/common";
 import { resolve } from "$app/paths";
 import { building } from "$app/env";
@@ -90,6 +90,23 @@ export const load: LayoutLoad<LayoutLoadType> = async ({ params, fetch, url }) =
     const response = await fetch(`${base}/api/${osmIndexFile(osm.type, osm.id)}`);
     if (!response.ok) return undefined;
     const index: Record<string, string> = await response.json();
-    return index[osm.id];
+    let slug: string | undefined = index[osm.id];
+    // Route parts (bottom/top points, split via ferrata segments) carry no page of their own:
+    // their osm-index path has no data, so fall back to the nearest ancestor page, the parent route
+    while (slug && !(await dataExists(slug))) {
+      const parent = getParentSlug(slug);
+      if (!parent) break;
+      slug = parent;
+    }
+    return slug;
+  }
+
+  /** Quiet existence check: unlike fetchData, it does not log a warning for missing parts */
+  async function dataExists(slug: string): Promise<boolean> {
+    try {
+      return (await dataClient.getNode(slug, fetch)) !== undefined;
+    } catch {
+      return false;
+    }
   }
 };
