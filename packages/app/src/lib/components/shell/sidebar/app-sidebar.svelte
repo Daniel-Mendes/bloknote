@@ -373,6 +373,25 @@
   }
 </script>
 
+<!-- Toggles the iOS-style edit mode (issues #465, #471): shown in the group label and in the
+     floating breadcrumb path, so it stays accessible while the tree is scrolled -->
+{#snippet editModeButton()}
+  <Button
+    class="ms-auto"
+    variant={sidebarEditMode.enabled ? "default" : "ghost"}
+    size="icon-xs"
+    aria-label="Edit items"
+    aria-pressed={sidebarEditMode.enabled}
+    title="Edit items"
+    onclick={() => {
+      sidebarEditMode.enabled = !sidebarEditMode.enabled;
+      if (!sidebarEditMode.enabled) selection.clear();
+    }}
+  >
+    <span class="icon-[lucide--pencil-line] size-3.5"></span>
+  </Button>
+{/snippet}
+
 <Sidebar.Root bind:ref {...restProps}>
   <Sidebar.Header>
     <div class="flex items-center gap-1">
@@ -435,6 +454,10 @@
           {segment.name}
         </a>
       {/each}
+      <!-- Floating with the breadcrumbs keeps the edit button accessible while scrolled (issue #471) -->
+      {#if sidebar.isMobile && online.current}
+        {@render editModeButton()}
+      {/if}
     </div>
   {/if}
   <Sidebar.Content bind:ref={contentRef} onscroll={handleScroll} class="overflow-x-hidden">
@@ -483,22 +506,10 @@
         <Sidebar.GroupLabel class="gap-2">
           <a href={resolve("world")}>{getLocalizedName(appState.tree.root.feature)}</a>
           <!-- iOS-style edit mode: tapping rows selects them for the bulk actions (issue #465).
+               Only shown on mobile: on desktop, drag & drop and the context menu are available.
                Editing needs the OSM API, so the edit button is hidden offline (issue #469). -->
-          {#if online.current}
-            <Button
-              class="ms-auto"
-              variant={sidebarEditMode.enabled ? "default" : "ghost"}
-              size="icon-xs"
-              aria-label="Edit items"
-              aria-pressed={sidebarEditMode.enabled}
-              title="Edit items"
-              onclick={() => {
-                sidebarEditMode.enabled = !sidebarEditMode.enabled;
-                if (!sidebarEditMode.enabled) selection.clear();
-              }}
-            >
-              <span class="icon-[lucide--pencil-line] size-3.5"></span>
-            </Button>
+          {#if sidebar.isMobile && online.current}
+            {@render editModeButton()}
           {:else}
             <span class="ms-auto"></span>
           {/if}
