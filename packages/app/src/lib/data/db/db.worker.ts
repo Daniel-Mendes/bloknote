@@ -16,7 +16,12 @@ import type { OsmFeature } from "osm-api";
 import { getColorFromGrade } from "#lib/data/network/grade.js";
 import { buildSectorContour, extractRouteStyle, FEATURE_COLORS, ROUTE_STYLE_COLORS } from "@bloknote/osm-climbing";
 import type { DbRequest, DbResponse, MapElementFeature, NearbyCandidate, OsmRefEntry, TickRouteMatch } from "./types";
-import { getSubtreeDiagnosticStatus, type DiagnosticStatus } from "#lib/data/parse/diagnostics.js";
+import {
+  getSubtreeDiagnosticStatus,
+  type DiagnosticStatus,
+  type GlobalDiagnosticsResult,
+} from "#lib/data/parse/diagnostics.js";
+import { scanAllDiagnostics } from "./all-diagnostics.js";
 import { buildFilterQuery, toMatchQuery } from "./filter-query.js";
 
 /** Bump when the tables change: the database is then downloaded again */
@@ -25,10 +30,12 @@ const SCHEMA = 8;
 let dbPromise: Promise<{ db: Database; persistent: boolean; opfsUsable: boolean }> | undefined;
 const subtreeStatsCache = new Map<string, SectorStats>();
 const diagnosticsStatusCache = new Map<string, DiagnosticStatus | undefined>();
+let globalDiagnosticsCache: GlobalDiagnosticsResult | undefined;
 let statsRevision = 0;
 
 function invalidateStats(slug: string) {
   statsRevision++;
+  globalDiagnosticsCache = undefined;
   let current: string | undefined = slug;
   while (current !== undefined) {
     subtreeStatsCache.delete(current);
@@ -663,6 +670,15 @@ async function runSearch(searchId: number, search: Search, budgetMs: number): Pr
   }
 }
 
+/**
+ * World scan of every tagging diagnostic (issue #468), computed by {@link scanAllDiagnostics} in
+ * all-diagnostics.ts and cached until any local edit invalidates it.
+ */
+async function scanAllDiagnosticsCached(db: Database): Promise<GlobalDiagnosticsResult> {
+  globalDiagnosticsCache ??= await scanAllDiagnostics(db, iterateSubtreeRows(db, ""));
+  return globalDiagnosticsCache;
+}
+
 async function handle(req: DbRequest): Promise<DbResponse> {
   const { db, persistent, opfsUsable } = await openDb();
   switch (req.type) {
@@ -681,6 +697,7 @@ async function handle(req: DbRequest): Promise<DbResponse> {
       await destroyDb();
       subtreeStatsCache.clear();
       diagnosticsStatusCache.clear();
+      globalDiagnosticsCache = undefined;
       return { id: req.id, type: "destroyed" };
     case "getNode": {
       const data = db.selectValue("SELECT data FROM elements WHERE slug = ?", [req.slug]) as string | undefined;
@@ -712,6 +729,8 @@ async function handle(req: DbRequest): Promise<DbResponse> {
       );
       return { id: req.id, type: "subtreeElements", data, truncated };
     }
+    case "getAllDiagnostics":
+      return { id: req.id, type: "allDiagnostics", data: await scanAllDiagnosticsCached(db) };
     case "getDiagnosticsStatus": {
       if (diagnosticsStatusCache.has(req.slug)) {
         return { id: req.id, type: "diagnosticsStatus", status: diagnosticsStatusCache.get(req.slug) };

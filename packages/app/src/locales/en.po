@@ -4409,6 +4409,7 @@ msgid "Only the pages you visited are stored: search may be incomplete."
 msgstr "Only the pages you visited are stored: search may be incomplete."
 
 #: src/lib/components/shell/sidebar/sidebar-status.svelte
+#: src/routes/diagnostics/tagging/+page.svelte
 msgid "Download all data"
 msgstr "Download all data"
 
@@ -5345,3 +5346,71 @@ msgstr "Add an existing image from Wikimedia Commons"
 #: src/lib/components/shell/sidebar/app-sidebar.svelte
 msgid "Edit items"
 msgstr "Edit items"
+
+#: src/routes/world/[...slug]/+page.svelte
+msgid "All diagnostics worldwide…"
+msgstr "All diagnostics worldwide…"
+
+#: src/routes/diagnostics/+page.svelte
+msgid "For the tagging diagnostics scanned over the whole dataset, see <0>Tagging diagnostics</0>."
+msgstr "For the tagging diagnostics scanned over the whole dataset, see <0>Tagging diagnostics</0>."
+
+#: src/routes/diagnostics/tagging/+page.svelte
+msgid "Bloknote - Tagging diagnostics"
+msgstr "Bloknote - Tagging diagnostics"
+
+#: src/routes/diagnostics/tagging/+page.svelte
+msgid "Preparing all data..."
+msgstr "Preparing all data..."
+
+#: src/routes/diagnostics/tagging/+page.svelte
+msgid "Scanning the whole world needs all the data on this device."
+msgstr "Scanning the whole world needs all the data on this device."
+
+#. 0: scanError
+#: src/routes/diagnostics/tagging/+page.svelte
+msgid "The scan failed: {0} <0>Retry</0>"
+msgstr "The scan failed: {0} <0>Retry</0>"
+
+#: src/routes/diagnostics/tagging/+page.svelte
+msgid "<0/> Scanning the whole world…"
+msgstr "<0/> Scanning the whole world…"
+
+#. 0: result.scanned.toLocaleString(); 1: result.diagnostics.length; 2: result.diagnostics.length === 1 ? "" \\: "s"; 3: total.toLocaleString(); 4: total === 1 ? "" \\: "s"
+#: src/routes/diagnostics/tagging/+page.svelte
+msgid "{0} elements scanned, {1} diagnostic{2}, {3} failure{4}."
+msgstr "{0} elements scanned, {1} diagnostic{2}, {3} failure{4}."
+
+#: src/routes/diagnostics/tagging/+page.svelte
+msgid "Scan again"
+msgstr "Scan again"
+
+#: src/routes/diagnostics/tagging/+page.svelte
+msgid "Nothing failed anywhere in the world."
+msgstr "Nothing failed anywhere in the world."
+
+#. 0: selected.title
+#: src/routes/diagnostics/tagging/+page.svelte
+msgid "Where {0} happens"
+msgstr "Where {0} happens"
+
+#: src/routes/diagnostics/tagging/+page.svelte
+msgid "Close map"
+msgstr "Close map"
+
+#. 0: selected.title
+#: src/routes/diagnostics/tagging/+page.svelte
+msgid "Heatmap of {0}"
+msgstr "Heatmap of {0}"
+
+#: src/routes/diagnostics/tagging/+page.svelte
+msgid "Failures are aggregated on a 0.5° grid: brighter means more failing elements."
+msgstr "Failures are aggregated on a 0.5° grid: brighter means more failing elements."
+
+#: src/routes/diagnostics/tagging/+page.svelte
+msgid "Tagging diagnostics"
+msgstr "Tagging diagnostics"
+
+#: src/routes/diagnostics/tagging/+page.svelte
+msgid "Every tagging diagnostic the app runs, scanned over the whole downloaded dataset. The scan reads the static data, so pending local edits are not included. The per-place diagnostics of an area are in its Diagnostics tab."
+msgstr "Every tagging diagnostic the app runs, scanned over the whole downloaded dataset. The scan reads the static data, so pending local edits are not included. The per-place diagnostics of an area are in its Diagnostics tab."

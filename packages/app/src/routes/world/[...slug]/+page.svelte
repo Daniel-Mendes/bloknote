@@ -13,6 +13,7 @@
   import { getStaticIdentifier } from "@bloknote/common";
   import { getAppState } from "#lib/data/app-state.js";
   import { afterNavigate, goto } from "$app/navigation";
+  import { resolve } from "$app/paths";
   import { building } from "$app/env";
   import { page } from "$app/state";
   import { untrack } from "svelte";
@@ -559,6 +560,10 @@
 
   <Tabs.Content value="diagnostics" class="flex flex-col gap-4">
     {#if effectiveTab === "diagnostics"}
+      <!-- World overview of every diagnostic the app runs (issue #468) -->
+      <a class="self-end text-sm text-primary hover:underline" href={resolve("/diagnostics/tagging")}>
+        All diagnostics worldwide…
+      </a>
       <DiagnosticsPanel {item} slug={itemSlug} />
     {/if}
   </Tabs.Content>

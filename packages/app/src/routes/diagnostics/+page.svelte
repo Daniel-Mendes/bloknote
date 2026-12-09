@@ -224,6 +224,10 @@
     place is re-queried from OSM when the page opens: fixed places are hidden, a fix may have
     already landed since the build.
   </p>
+  <p class="mt-1 text-sm text-muted-foreground">
+    For the tagging diagnostics scanned over the whole dataset, see
+    <a class="text-primary hover:underline" href={resolve("/diagnostics/tagging")}>Tagging diagnostics</a>.
+  </p>
 
   {#if loadError}
     <div class="mt-6 rounded-md border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">

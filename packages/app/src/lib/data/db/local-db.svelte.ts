@@ -3,7 +3,7 @@ import { apiUrl } from "../network/api-url";
 import type { DataJSON } from "@bloknote/common";
 import type { OsmFeature } from "osm-api";
 import type { SectorStats } from "@bloknote/osm-climbing";
-import type { DiagnosticStatus } from "#lib/data/parse/diagnostics.js";
+import type { DiagnosticStatus, GlobalDiagnosticsResult } from "#lib/data/parse/diagnostics.js";
 import type {
   DbRequest,
   DbResponse,
@@ -225,6 +225,11 @@ class LocalDb {
 
   async getDiagnosticsStatus(slug: string): Promise<DiagnosticStatus | undefined> {
     return (await this.send({ type: "getDiagnosticsStatus", slug }, "diagnosticsStatus")).status;
+  }
+
+  /** World scan of every tagging diagnostic, with heatmap points per diagnostic (issue #468) */
+  async getAllDiagnostics(): Promise<GlobalDiagnosticsResult> {
+    return (await this.send({ type: "getAllDiagnostics" }, "allDiagnostics")).data;
   }
 
   async getSubtreeStats(slug: string): Promise<{ stats: SectorStats; children: Record<string, SectorStats> }> {

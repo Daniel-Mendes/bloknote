@@ -548,6 +548,52 @@ export interface DiagnosticEntry {
   diagnostics: TagDiagnostic[];
 }
 
+/** One aggregated diagnostic of the world scan (issue #468), computed in the database worker */
+export interface GlobalDiagnosticStat {
+  id: string;
+  severity: DiagnosticSeverity;
+  title: string;
+  description: string;
+  /** How many elements fail the diagnostic */
+  count: number;
+  /** Failing positions aggregated on a 0.5° grid, for the world heatmap */
+  points: { lat: number; lon: number; count: number }[];
+}
+
+export interface GlobalDiagnosticsResult {
+  diagnostics: GlobalDiagnosticStat[];
+  /** Elements scanned, excluding the route parts */
+  scanned: number;
+}
+
+/** The "route in multiple sectors" diagnostic (issue #278) has a stable id already */
+export const MULTIPLE_SECTORS_GROUP = {
+  id: "duplicate:parents",
+  title: "Route in multiple sectors",
+  description:
+    "The same route is referenced by several sectors. A route should only belong to one sector (issue #278).",
+} as const;
+
+/** Per-place diagnostics can carry per-element ids (one per grade-range violation or duplicated
+ * route part name): the world scan groups them into stable categories (issue #468) */
+export function globalDiagnosticGroup(diag: TagDiagnostic): { id: string; title: string; description: string } {
+  if (diag.id.startsWith("grade-range:")) {
+    return {
+      id: "grade-range",
+      title: "Route outside its sector's grade range",
+      description: "A child route is graded below the :min or above the :max tag of its sector (issue #467).",
+    };
+  }
+  if (diag.id.startsWith("duplicate:route-parts:")) {
+    return {
+      id: "duplicate:route-parts",
+      title: "Route bottom and top both referenced",
+      description: "Two points of the same route (bottom and top) are members of the same parent (issue #135).",
+    };
+  }
+  return { id: diag.id, title: diag.title, description: diag.description };
+}
+
 export function getSubtreeDiagnosticStatus(features: Record<string, DataJSON>): DiagnosticStatus {
   const elements = new Map(
     Object.entries(features)

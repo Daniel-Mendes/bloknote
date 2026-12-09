@@ -1,7 +1,7 @@
 import type { DataJSON } from "@bloknote/common";
 import type { OsmFeature } from "osm-api";
 import type { SectorStats, StatGradeType } from "@bloknote/osm-climbing";
-import type { DiagnosticStatus } from "#lib/data/parse/diagnostics.js";
+import type { DiagnosticStatus, GlobalDiagnosticsResult } from "#lib/data/parse/diagnostics.js";
 
 export interface TagFilter {
   key: string;
@@ -101,6 +101,8 @@ export type DbRequest =
   | { id: number; type: "matchAreaChain"; segments: string[] }
   /** Inserts or updates a locally created (not yet pushed) element so it resolves like dataset elements */
   | { id: number; type: "upsertElement"; slug: string; feature: OsmFeature }
+  /** World scan of every tagging diagnostic (issue #468) */
+  | { id: number; type: "getAllDiagnostics" }
   /** Removes a locally created element from the database (e.g. the creation was undone) */
   | { id: number; type: "deleteElement"; slug: string }
   /** Wipes the whole local database: the next load rebuilds it from the static API (issue #369) */
@@ -139,6 +141,7 @@ export type DbResponse =
   | { id: number; type: "children"; data: Record<string, DataJSON> }
   | { id: number; type: "subtreeElements"; data: Record<string, DataJSON>; truncated: boolean }
   | { id: number; type: "diagnosticsStatus"; status: DiagnosticStatus | undefined }
+  | { id: number; type: "allDiagnostics"; data: GlobalDiagnosticsResult }
   | {
       id: number;
       type: "subtreeStats";
