@@ -432,26 +432,46 @@
   // Cluster pies and hover charts (issues #396)
   // -------------------------------------------------------------------------------------------
 
-  /** Canvas icons of the rendered clusters, keyed "pie-<cluster_id>" (issue #396) */
-  let clusterPieIds = new Set<string>();
+  /**
+   * Registers the canvas icon of a cluster ("pie-<cluster_id>", issue #396) when the style asks
+   * for it and the cluster is actually visible to a query: this covers re-placements (e.g. after
+   * pruning, or after the camera moved). During the very first placement of a tile the cluster is
+   * not queryable yet — neither from the source cache nor as a rendered feature (issue #472) — so
+   * addClusterPieImages below adds the icon afterwards, which makes MapLibre reload the tile and
+   * re-run the placement with its icon.
+   */
+  function addClusterPieImage(map: MapLibreMap, clusterId: number) {
+    const key = `pie-${clusterId}`;
+    if (map.hasImage(key)) return;
+    const feature =
+      map.querySourceFeatures("route-clusters").find((f) => f.properties?.cluster_id === clusterId) ??
+      map.queryRenderedFeatures({ layers: ["clusters"] }).find((f) => f.properties?.cluster_id === clusterId);
+    if (!feature) return;
+    const image = clusterPieImage(clusterPieCounts(feature.properties as Record<string, unknown>));
+    if (image) map.addImage(key, image, { pixelRatio: PIE_PIXEL_RATIO });
+  }
 
-  /** Draws the pie icon of every rendered cluster, and prunes the ones that left the view */
-  function refreshClusterPies(map: MapLibreMap) {
+  /** Adds the pie icon of every cluster held by the loaded source tiles (issues #396, #472) */
+  function addClusterPieImages(map: MapLibreMap) {
     if (!map.getLayer("clusters")) return;
-    const rendered = new Set<string>();
-    for (const feature of map.queryRenderedFeatures({ layers: ["clusters"] })) {
+    for (const feature of map.querySourceFeatures("route-clusters")) {
       const clusterId = feature.properties?.cluster_id;
-      if (clusterId === undefined) continue;
-      const key = `pie-${clusterId}`;
-      rendered.add(key);
-      if (map.hasImage(key)) continue;
-      const image = clusterPieImage(clusterPieCounts(feature.properties as Record<string, unknown>));
-      if (image) map.addImage(key, image, { pixelRatio: PIE_PIXEL_RATIO });
+      if (clusterId === undefined || !feature.properties?.point_count) continue;
+      addClusterPieImage(map, clusterId);
     }
-    for (const key of clusterPieIds) {
-      if (!rendered.has(key) && map.hasImage(key)) map.removeImage(key);
+  }
+
+  /** Prunes the pie icons of the clusters that no loaded source tile holds anymore (issue #396) */
+  function pruneClusterPies(map: MapLibreMap) {
+    const current = new Set(
+      map
+        .querySourceFeatures("route-clusters")
+        .filter((f) => f.properties?.cluster_id !== undefined)
+        .map((f) => `pie-${f.properties?.cluster_id}`),
+    );
+    for (const key of map.listImages()) {
+      if (key.startsWith("pie-") && !current.has(key)) map.removeImage(key);
     }
-    clusterPieIds = rendered;
   }
 
   /** Hovered cluster preview: anchored at the cluster, with its aggregated type counts */
@@ -1163,11 +1183,20 @@
       // Moving the map shifts the clusters under the cursor: close the preview
       map.on("movestart", () => hideClusterPreview());
 
-      // Redraw the pie icons whenever the rendered clusters change (issue #396)
-      map.on("sourcedata", (e) => {
-        if (e.sourceId === "route-clusters" && e.isSourceLoaded) refreshClusterPies(map);
+      // Pie icons: resolved on demand when the cluster is queryable, and added for every cluster
+      // of the loaded source tiles whenever they change — a placement that ran before its icon
+      // existed is re-run by MapLibre once the image is added (issue #472)
+      map.setMissingStyleImageResolver((id) => {
+        const clusterId = /^pie-(\d+)$/.exec(id)?.[1];
+        if (clusterId !== undefined) addClusterPieImage(map, Number(clusterId));
       });
-      map.on("moveend", () => refreshClusterPies(map));
+      map.on("sourcedata", (e) => {
+        if (e.sourceId === "route-clusters") addClusterPieImages(map);
+      });
+      map.on("moveend", () => {
+        addClusterPieImages(map);
+        pruneClusterPies(map);
+      });
 
       map.on("click", (e) => {
         if (suppressNextClick) {
