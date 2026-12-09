@@ -264,13 +264,11 @@
     unindentRaf = requestAnimationFrame(computeUnindent);
   }
 
-  let scrollEndTimer: ReturnType<typeof setTimeout> | undefined;
   function handleScroll() {
-    // The unindent and the floating path must not move while the user is still scrolling:
-    // they are only recomputed once scrolling has stopped (issue #458). Non-scroll changes
-    // (opening nodes, resizing) still recompute immediately via scheduleUnindent.
-    clearTimeout(scrollEndTimer);
-    scrollEndTimer = setTimeout(scheduleUnindent, 150);
+    // Recomputed on every scroll event so the unindent and the floating path follow the scroll
+    // without any added delay (issue #458). Non-scroll changes (opening nodes, resizing) also
+    // recompute via scheduleUnindent.
+    scheduleUnindent();
   }
 
   $effect(() => {
@@ -284,7 +282,6 @@
     return () => {
       ro.disconnect();
       mo.disconnect();
-      clearTimeout(scrollEndTimer);
       if (unindentRaf !== undefined) {
         cancelAnimationFrame(unindentRaf);
         unindentRaf = undefined;
