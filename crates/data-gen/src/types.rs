@@ -125,6 +125,14 @@ pub struct CliffPoint {
     pub name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub geometry: Option<Vec<[f64; 2]>>,
+    /// True for climbing boulders: their app keys are `rock/…` instead of `cliff/…` (issue #473).
+    /// Skipped when false, so the existing cliffs.json files stay unchanged.
+    #[serde(skip_serializing_if = "is_false")]
+    pub boulder: bool,
+}
+
+fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 /// Content of the cliffs.json file of a region (types.ts RegionCliffs).

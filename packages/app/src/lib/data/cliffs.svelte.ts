@@ -12,6 +12,11 @@ import { SvelteMap } from "svelte/reactivity";
  */
 export type CliffPoint = RegionCliffs["cliffs"][number];
 
+/** App key of a cliff point: boulders are keyed `rock/…`, cliffs `cliff/…` (issue #473) */
+export function cliffPointKey(point: CliffPoint): string {
+  return `${point.boulder ? "rock" : "cliff"}/${point.id}`;
+}
+
 const cache = new Map<string, Promise<RegionCliffs | undefined>>();
 
 /** Fetches the cliffs.json of one region from the static API, memoized (a 404 resolves to undefined) */

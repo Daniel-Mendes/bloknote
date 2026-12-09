@@ -9,12 +9,17 @@ use crate::util::run_pool;
 
 /// Cliffs are downloaded on the build only (issue #55): there are more than a million of them
 /// worldwide, which is too much for a client query, but per region and on demand (the app
-/// downloads the cliffs.json of a region at high zoom) it stays reasonable.
-pub const WORLD_CLIFFS_QUERY: &str = "\n[out:json][timeout:1800];\nnwr[\"natural\"=\"cliff\"];\nout geom;\n";
+/// downloads the cliffs.json of a region at high zoom) it stays reasonable. Climbing boulders
+/// (`natural=stone` + `sport=climbing` + `climbing=boulder`, and the legacy `natural=rock`
+/// tagging) are downloaded with them, so the map draws and edits them like cliffs (issue #473).
+pub const WORLD_CLIFFS_QUERY: &str = "\n[out:json][timeout:1800];\nnwr[\"natural\"=\"cliff\"];\nnwr[\"climbing\"=\"boulder\"];\nnwr[\"natural\"=\"rock\"][\"sport\"=\"climbing\"];\nout geom;\n";
 
 /// Predicate matching the tags selected by WORLD_CLIFFS_QUERY (issue #416).
 pub fn matches_world_cliffs_query(tags: &BTreeMap<String, String>) -> bool {
-    tags.get("natural").map(String::as_str) == Some("cliff")
+    let natural = tags.get("natural").map(String::as_str);
+    natural == Some("cliff")
+        || tags.get("climbing").map(String::as_str) == Some("boulder")
+        || (natural == Some("rock") && tags.get("sport").map(String::as_str) == Some("climbing"))
 }
 
 #[derive(Clone, Copy)]
@@ -146,7 +151,10 @@ fn cliffs_zone_query(bbox: &BBox) -> String {
         f64::min(90.0, bbox.y1 + ZONE_MARGIN),
         f64::min(180.0, bbox.x1 + ZONE_MARGIN),
     ];
-    format!("[out:json][timeout:600];\nnwr[\"natural\"=\"cliff\"]({},{},{},{});\nout geom;", bbox[0], bbox[1], bbox[2], bbox[3])
+    format!(
+        "[out:json][timeout:600];\nnwr[\"natural\"=\"cliff\"]({},{},{},{});\nnwr[\"climbing\"=\"boulder\"]({},{},{},{});\nnwr[\"natural\"=\"rock\"][\"sport\"=\"climbing\"]({},{},{},{});\nout geom;",
+        bbox[0], bbox[1], bbox[2], bbox[3], bbox[0], bbox[1], bbox[2], bbox[3], bbox[0], bbox[1], bbox[2], bbox[3]
+    )
 }
 
 /// Zones are updated strictly one at a time: the overpass.ch free plan allows a single query at a
@@ -359,7 +367,7 @@ fn geometry_points(value: &serde_json::Value) -> Option<Vec<[f64; 2]>> {
 
 /// Converts an Overpass element to a CliffPoint (cliffs.ts toCliffPoint): the representative point
 /// is the middle of the geometry, and cliff ways keep their decimated line geometry (issue #246).
-fn to_cliff_point(el: &Obj) -> Option<CliffPoint> {
+pub(crate) fn to_cliff_point(el: &Obj) -> Option<CliffPoint> {
     let geometry: Option<Vec<[f64; 2]>> = match el_type(el) {
         "way" => el.get("geometry").and_then(geometry_points),
         "relation" => el
@@ -383,7 +391,11 @@ fn to_cliff_point(el: &Obj) -> Option<CliffPoint> {
         None
     };
     let name = tags.get("name").or_else(|| tags.get("official_name")).cloned();
-    Some(CliffPoint { id: crate::types::el_ref(el), lon, lat, name, geometry: line })
+    // Climbing boulders are keyed `rock/…` in the app, everything else `cliff/…` (issue #473)
+    let natural = tags.get("natural").map(String::as_str);
+    let boulder = tags.get("climbing").map(String::as_str) == Some("boulder")
+        || (natural == Some("rock") && tags.get("sport").map(String::as_str) == Some("climbing"));
+    Some(CliffPoint { id: crate::types::el_ref(el), lon, lat, name, geometry: line, boulder })
 }
 
 ///

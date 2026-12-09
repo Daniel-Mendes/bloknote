@@ -35,7 +35,7 @@ const OSC: &str = r#"<osm version="0.6" generator="mock">
 </osm>"#;
 
 fn is_cliff(tags: &BTreeMap<String, String>) -> bool {
-    tags.get("natural").map(String::as_str) == Some("cliff")
+    crate::cliffs::matches_world_cliffs_query(tags)
 }
 
 fn feature(id: i64, tags: &[(&str, &str)]) -> Obj {
@@ -266,6 +266,47 @@ fn decimates_geometry_evenly() {
     assert_eq!(decimated, vec![[0.0, 0.0], [3.0, 0.0], [6.0, 0.0], [9.0, 0.0]]);
     assert_eq!(crate::cliffs::decimate_geometry(&points, 10).unwrap().len(), 10);
     assert!(crate::cliffs::decimate_geometry(&points[..1], 100).is_none());
+}
+
+#[test]
+fn matches_cliffs_query_includes_climbing_boulders() {
+    let tags = |list: &[(&str, &str)]| list.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+    use crate::cliffs::matches_world_cliffs_query;
+    assert!(matches_world_cliffs_query(&tags(&[("natural", "cliff")])));
+    assert!(matches_world_cliffs_query(&tags(&[("natural", "stone"), ("sport", "climbing"), ("climbing", "boulder")])));
+    // The legacy boulder tagging is kept current as well
+    assert!(matches_world_cliffs_query(&tags(&[("natural", "rock"), ("sport", "climbing")])));
+    assert!(!matches_world_cliffs_query(&tags(&[("natural", "rock")])));
+    assert!(!matches_world_cliffs_query(&tags(&[("climbing", "crag")])));
+}
+
+#[test]
+fn marks_climbing_boulders_in_cliff_points() {
+    let way_with_tags = |id: i64, tags: &[(&str, &str)]| {
+        let mut el = json!({
+            "type": "way", "id": id,
+            "geometry": [
+                { "lon": 2.6, "lat": 48.4 },
+                { "lon": 2.61, "lat": 48.41 },
+                { "lon": 2.62, "lat": 48.4 },
+                { "lon": 2.6, "lat": 48.4 }
+            ]
+        });
+        let tags: serde_json::Map<String, serde_json::Value> =
+            tags.iter().map(|(k, v)| (k.to_string(), json!(v))).collect();
+        el.as_object_mut().unwrap().insert("tags".into(), tags.into());
+        el.as_object().cloned().unwrap()
+    };
+    let point = crate::cliffs::to_cliff_point(&way_with_tags(70, &[("natural", "stone"), ("sport", "climbing"), ("climbing", "boulder")])).unwrap();
+    assert!(point.boulder);
+    assert!(point.geometry.is_some());
+
+    // The legacy boulder tagging is recognized too
+    let legacy = crate::cliffs::to_cliff_point(&way_with_tags(71, &[("natural", "rock"), ("sport", "climbing")])).unwrap();
+    assert!(legacy.boulder);
+
+    let point = crate::cliffs::to_cliff_point(&way_with_tags(72, &[("natural", "cliff")])).unwrap();
+    assert!(!point.boulder);
 }
 
 fn way(id: i64, nodes: &[i64], tags: &[(&str, &str)]) -> Obj {

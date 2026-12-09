@@ -44,6 +44,7 @@
   } from "./location-map-helper.js";
   import {
     cliffIsPending,
+    cliffPointKey,
     cliffPosition,
     createdCliffs,
     getRegionCliffs,
@@ -181,9 +182,9 @@
       // Cliff ways are drawn as lines with their real geometry (issues #246, #473): the full way
       // nodes are fetched from OSM when the static cliffs.json only carries a decimated path.
       // A dragged cliff overrides the geometry with a single point at the live position.
-      const edited = point.id.startsWith("w") ? editedCliffWays.get(`cliff/${point.id}`) : undefined;
+      const edited = point.id.startsWith("w") ? editedCliffWays.get(cliffPointKey(point)) : undefined;
       if (edited) {
-        features.push(cliffWayFeature(`cliff/${point.id}`, point.name ?? "", false, edited));
+        features.push(cliffWayFeature(cliffPointKey(point), point.name ?? "", false, edited));
         continue;
       }
       const dragging = draggingCliff?.ref === point.id ? draggingCliff : undefined;
@@ -261,7 +262,7 @@
     const marginLat = (north - south) * 0.25;
     const ids: number[] = [];
     for (const point of cliffs) {
-      if (!point.id.startsWith("w") || editedCliffWays.has(`cliff/${point.id}`)) continue;
+      if (!point.id.startsWith("w") || editedCliffWays.has(cliffPointKey(point))) continue;
       if (
         point.lon < west - marginLon ||
         point.lon > east + marginLon ||
