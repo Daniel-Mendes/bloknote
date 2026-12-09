@@ -1,0 +1,75 @@
+# Netlify configuration for the Bloknote static site.
+#
+# The build mirrors the GitHub Pages workflow (.github/workflows/deploy.yml):
+#   1. install bun (not guaranteed on the build image) and a Rust toolchain (rustup is preinstalled
+#      but has no default toolchain),
+#   2. build the reverse-geocoding boundaries,
+#   3. run the Rust data pipeline (crates/data-gen) to generate the worldwide static API,
+#   4. build the SvelteKit site.
+#
+# The `netlify` base directory is deliberately minimal (a stub package.json): the real package.json
+# files use the Bun-only `workspace:*`/`catalog:` dependency protocols, and Netlify's automatic
+# `npm install` in the base directory fails on them (EUNSUPPORTEDPROTOCOL) before the build command
+# can run. The actual dependencies are installed with `bun install` from the repository root below.
+#
+# The raw OSM caches and the Rust build are kept between builds by the local plugin in
+# `netlify/plugins/data-pipeline`, so later builds only apply the OSM replication diffs instead of
+# re-downloading everything (~2 GB).
+#
+# Optional build environment variables:
+#   VITE_OVERPASS_CH_API_KEY / OVERPASS_CH_API_KEY: overpass.ch key (faster climbing download,
+#   also used by the app). Without them the official Overpass instance is used.
+
+[build]
+  base = "netlify"
+  publish = "../packages/app/build"
+  command = """
+    command -v bun >/dev/null 2>&1 || npm install -g bun
+    cd "$(git rev-parse --show-toplevel)"
+    bun install --frozen-lockfile
+    rustup toolchain install stable --profile minimal --no-self-update
+    rustup default stable
+    bun run build:reverse-geocoding-data
+    cargo run --release --manifest-path crates/data-gen/Cargo.toml
+    bun run build
+  """
+
+[dev]
+  command = "cd .. && bun run dev"
+  targetPort = 5173
+  framework = "#custom"
+
+# Restores/saves the data pipeline caches and checks the generated site before deploying
+[[plugins]]
+  package = "./plugins/data-pipeline"
+
+# The app is built with the /bloknote base path (as on GitHub Pages, where the artifact is served
+# under /bloknote/). Netlify serves the publish directory at the site root instead, so the
+# /bloknote prefix is rewritten away:
+[[redirects]]
+  from = "/bloknote"
+  to = "/"
+  status = 301
+
+[[redirects]]
+  from = "/bloknote/*"
+  to = "/:splat"
+  status = 200
+
+# Unknown URLs get the SPA fallback, which loads the app and renders its "not found" page
+[[redirects]]
+  from = "/*"
+  to = "/404.html"
+  status = 404
+
+# Hashed SvelteKit assets never change. Requests keep the /bloknote prefix and get rewritten, so
+# match both path forms: Netlify may match headers against either one.
+[[headers]]
+  for = "/_app/immutable/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/bloknote/_app/immutable/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
