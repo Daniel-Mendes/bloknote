@@ -361,13 +361,13 @@
 
           <Input
             placeholder="Min grade"
-            class="h-8 w-24"
+            class="h-8 min-w-24 flex-1"
             aria-invalid={minInvalid}
             bind:value={draftGradeText.min}
           />
           <Input
             placeholder="Max grade"
-            class="h-8 w-24"
+            class="h-8 min-w-24 flex-1"
             aria-invalid={maxInvalid}
             bind:value={draftGradeText.max}
           />

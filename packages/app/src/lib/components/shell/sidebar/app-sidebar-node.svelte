@@ -513,7 +513,9 @@
               <span class="truncate grow">{name || "No name"}</span>
             </Sidebar.MenuButton>
 
-            {#if interacted}
+            {#if interacted || sidebar.isMobile}
+              <!-- Always mounted on mobile: touch hover only registers on the first tap, which
+                   otherwise gets swallowed by the appearing menu instead of selecting (issue #457) -->
               <DropdownMenu.Root>
                 <DropdownMenu.Trigger
                   onclick={(e) => {

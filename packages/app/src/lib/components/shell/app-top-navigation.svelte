@@ -9,6 +9,7 @@
   import type { BreadcrumbSegment } from "#lib/types.js";
   import { onMount, settled } from "svelte";
   import { getAppState } from "#lib/data/app-state.js";
+  import { getBrowserUrl } from "#lib/helpers/url.js";
 
   const appState = getAppState();
   const breadcrumbs = $derived.by(() => appState.breadcrumbs.items);
@@ -74,9 +75,16 @@
     return slugs
       .map((childSlug) => {
         const child = node.children?.[childSlug];
-        return child ? { slug: childSlug, name: getLocalizedName(child.feature) || "No name" } : undefined;
+        if (!child) return undefined;
+        const feature = child.feature;
+        return {
+          slug: childSlug,
+          name: getLocalizedName(feature) || "No name",
+          /** OSM identifier of the child, matched against the `?id=` of the current page (issue #461) */
+          ref: feature.type === "geographic" ? undefined : `${feature.type}-${feature.id}`,
+        };
       })
-      .filter((entry): entry is { slug: string; name: string } => !!entry);
+      .filter((entry): entry is { slug: string; name: string; ref: string | undefined } => !!entry);
   }
 
   function isFolderSegment(segment: BreadcrumbSegment): boolean {
@@ -138,6 +146,7 @@
 )}
   {const name = $derived(breadcrumb.data ? getLocalizedName(breadcrumb.data.feature) : "")}
   {const showArrow = $derived(!isLast || isFolderSegment(breadcrumb))}
+  {const currentId = $derived(getBrowserUrl().searchParams.get("id"))}
 
   <Breadcrumb.Item>
     <Breadcrumb.Link
@@ -173,7 +182,13 @@
           class="max-h-72 w-max min-w-48 max-w-[min(24rem,calc(100vw-2rem))] overflow-y-auto"
         >
           {#each getOrderedChildren(breadcrumb.slug) as child (child.slug)}
-            <DropdownMenu.Item class={child.slug === nextSlug ? "bg-accent font-medium" : undefined}>
+            <!-- The submenu highlights where we are: the next breadcrumb for the ancestors, and
+                 the `?id=` item of the current page for the last folder (issue #461) -->
+            <DropdownMenu.Item
+              class={child.slug === nextSlug || (isLast && child.ref !== undefined && child.ref === currentId)
+                ? "bg-accent font-medium"
+                : undefined}
+            >
               <a href={resolve("/world/[...slug]", { slug: child.slug })} class="block max-w-full truncate">
                 {child.name}
               </a>

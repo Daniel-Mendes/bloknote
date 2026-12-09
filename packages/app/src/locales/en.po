@@ -3212,9 +3212,8 @@ msgstr "Unrecognized format: expected a logbook CSV from MountainProject, TheCra
 #~ msgid "Connect Atmosphere to log ticks"
 #~ msgstr "Connect Atmosphere to log ticks"
 
-#: src/lib/components/tick-button.svelte
-msgid "Connect Atmosphere"
-msgstr "Connect Atmosphere"
+#~ msgid "Connect Atmosphere"
+#~ msgstr "Connect Atmosphere"
 
 #~ msgid "Log in to keep your ticks, bookmarks, and comments in your own ATProto repository."
 #~ msgstr "Log in to keep your ticks, bookmarks, and comments in your own ATProto repository."
@@ -4942,9 +4941,8 @@ msgstr "Add logs"
 msgid "Log {0} selected items."
 msgstr "Log {0} selected items."
 
-#: src/lib/components/tick-button.svelte
-msgid "Log in to keep your logs, bookmarks, and comments in your own ATProto repository."
-msgstr "Log in to keep your logs, bookmarks, and comments in your own ATProto repository."
+#~ msgid "Log in to keep your logs, bookmarks, and comments in your own ATProto repository."
+#~ msgstr "Log in to keep your logs, bookmarks, and comments in your own ATProto repository."
 
 #: src/lib/components/geo-heatmap.svelte
 #: src/lib/components/location-map.svelte

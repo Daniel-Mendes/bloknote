@@ -9,7 +9,7 @@
   import * as Popover from "#components/ui/popover/index.js";
   import { atproto, sameElementRef, type LocalTickEntry } from "#lib/data/network/atproto.svelte.js";
   import PendingSyncBadge from "#lib/components/pending-sync-badge.svelte";
-  import AtprotoLogin from "#lib/components/atproto-login.svelte";
+  import { loginPrompt } from "#lib/data/login-prompt.svelte.js";
   import { cn } from "#lib/utils.js";
   import { getBrowserUrl } from "#lib/helpers/url.js";
 
@@ -71,10 +71,15 @@
   }
 
   async function onTriggerClick() {
-    // Always open the popup, even when the climb is already ticked or the user is not
-    // connected (the popup then shows the Atmosphere login form, issues #253 and #263)
+    // Not connected: the click opens the shared screen-center login dialog instead of the popup,
+    // like the bookmark button (issue #462)
+    if (!atproto.configured) {
+      loginPrompt.open("atproto");
+      return;
+    }
+    // Always open the popup, even when the climb is already ticked (the popup then edits the logs)
     open = true;
-    if (!atproto.configured || routeTicks.length > 0) return;
+    if (routeTicks.length > 0) return;
     // Quick tick (issue #253): tick it right away as a redpoint send by default (issue #450),
     // then let the popup change the details
     busy = true;
@@ -172,16 +177,7 @@
   </Popover.Trigger>
 
   <Popover.Content class="w-72" {side} align="end">
-    {#if !atproto.configured}
-      <!-- Not connected (issue #253): the same Atmosphere login form as the account page -->
-      <div class="flex flex-col gap-2.5">
-        <p class="text-sm font-semibold">Connect Atmosphere</p>
-        <p class="text-xs text-muted-foreground">
-          Log in to keep your logs, bookmarks, and comments in your own ATProto repository.
-        </p>
-        <AtprotoLogin ticking />
-      </div>
-    {:else}
+    {#if atproto.configured}
       <div class="flex flex-col gap-2.5">
         <!-- No need for a (1) when there is just one tick (issue #253) -->
         <p class="text-sm font-semibold">

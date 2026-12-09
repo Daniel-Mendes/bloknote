@@ -3212,9 +3212,8 @@ msgstr ""
 #~ msgid "Connect Atmosphere to log ticks"
 #~ msgstr ""
 
-#: src/lib/components/tick-button.svelte
-msgid "Connect Atmosphere"
-msgstr ""
+#~ msgid "Connect Atmosphere"
+#~ msgstr ""
 
 #~ msgid "Log in to keep your ticks, bookmarks, and comments in your own ATProto repository."
 #~ msgstr ""
@@ -4942,9 +4941,8 @@ msgstr ""
 msgid "Log {0} selected items."
 msgstr ""
 
-#: src/lib/components/tick-button.svelte
-msgid "Log in to keep your logs, bookmarks, and comments in your own ATProto repository."
-msgstr ""
+#~ msgid "Log in to keep your logs, bookmarks, and comments in your own ATProto repository."
+#~ msgstr ""
 
 #: src/lib/components/geo-heatmap.svelte
 #: src/lib/components/location-map.svelte

@@ -201,7 +201,7 @@
   let contentRef = $state<HTMLElement | null>(null);
   let unindentPx = $state(0);
   /** Path of the shallowest visible tree row, shown above the list while it is unindented (issue #436) */
-  let pathLabel = $state<string>();
+  let pathSegments = $state<{ slug: string; name: string }[]>();
   let unindentRaf: number | undefined;
 
   function computeUnindent() {
@@ -226,14 +226,18 @@
       }
     }
     unindentPx = Number.isFinite(minDepth) && minDepth > 0 ? minDepth * INDENT_STEP_PX : 0;
-    // While the tree is unindented, the static label above the list shows where in the tree we
-    // are: world › continent › sub › sub of the topmost visible row (issue #436)
-    pathLabel = unindentPx > 0 && minSlug
-      ? getParentSlugs(minSlug)
-          .concat(minSlug)
-          .map((slug) => getLocalizedName(appState.tree.getReactiveNode(slug)?.feature) ?? "…")
-          .join(" › ")
-      : undefined;
+    // While the tree is unindented, the static path above the list shows where in the tree we
+    // are: world › continent › sub › sub of the topmost visible row (issue #436). Every segment
+    // is a link, like the breadcrumb segments of the top navigation (issue #466).
+    pathSegments =
+      unindentPx > 0 && minSlug
+        ? getParentSlugs(minSlug)
+            .concat(minSlug)
+            .map((slug) => ({
+              slug,
+              name: getLocalizedName(appState.tree.getReactiveNode(slug)?.feature) ?? "…",
+            }))
+        : undefined;
   }
 
   function scheduleUnindent() {
@@ -390,13 +394,18 @@
       {/if}
     </div>
   </Sidebar.Header>
-  {#if unindentPx > 0 && pathLabel}
-    <!-- Static path of the topmost visible tree row: it never scrolls away (issue #436) -->
-    <div
-      class="flex flex-wrap items-center gap-x-1 border-b px-3 py-1.5 text-xs leading-4 text-muted-foreground"
-      title={pathLabel}
-    >
-      {pathLabel}
+  {#if unindentPx > 0 && pathSegments}
+    <!-- Static path of the topmost visible tree row: it never scrolls away (issues #436, #466) -->
+    <div class="flex flex-wrap items-center gap-x-1 border-b px-3 py-1.5 text-xs leading-4 text-muted-foreground">
+      {#each pathSegments as segment, index (segment.slug)}
+        {#if index > 0}<span aria-hidden="true">›</span>{/if}
+        <a
+          class="hover:text-foreground hover:underline"
+          href={resolve("/world/[...slug]", { slug: segment.slug })}
+        >
+          {segment.name}
+        </a>
+      {/each}
     </div>
   {/if}
   <Sidebar.Content bind:ref={contentRef} onscroll={scheduleUnindent} class="overflow-x-hidden">
