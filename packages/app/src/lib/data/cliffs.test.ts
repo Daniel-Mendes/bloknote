@@ -1,26 +1,12 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
 import type { OsmNode } from "osm-api";
-import {
-  cliffIsPending,
-  cliffPointKey,
-  cliffPosition,
-  getRegionCliffs,
-  moveCliffNode,
-  resetCliffsForTests,
-} from "./cliffs.svelte.js";
+import { cliffIsPending, cliffPosition, getRegionCliffs, moveCliffNode, resetCliffsForTests } from "./cliffs.svelte.js";
 import { OsmUser } from "./network/osm.svelte.js";
 import { getFeature } from "osm-api";
 
 vi.mock("osm-api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("osm-api")>();
   return { ...actual, getFeature: vi.fn() };
-});
-
-describe("cliffPointKey", () => {
-  it("keys boulders rock/… and cliffs cliff/…", () => {
-    expect(cliffPointKey({ id: "w55", lon: 2.6, lat: 48.4, boulder: true })).toBe("rock/w55");
-    expect(cliffPointKey({ id: "w56", lon: 2.6, lat: 48.4 })).toBe("cliff/w56");
-  });
 });
 
 function makeCliffNode(id: number, lat = 48.4, lon = 2.6): OsmNode {

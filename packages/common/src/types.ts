@@ -45,11 +45,6 @@ export interface CliffPoint {
    * edit cliff ways from the static files alone, without downloading them from the OSM API.
    */
   nodes?: number[];
-  /**
-   * True for climbing boulders (issue #473): their app keys are `rock/…` instead of `cliff/…`.
-   * Absent for cliffs, so the existing cliffs.json files stay unchanged.
-   */
-  boulder?: boolean;
 }
 
 /** Content of the cliffs.json file of a region, downloaded by the app at high zoom (issue #55) */

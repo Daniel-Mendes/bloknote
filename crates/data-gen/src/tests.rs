@@ -269,51 +269,23 @@ fn decimates_geometry_evenly() {
 }
 
 #[test]
-fn matches_cliffs_query_includes_climbing_boulders() {
-    let tags = |list: &[(&str, &str)]| list.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
-    use crate::cliffs::matches_world_cliffs_query;
-    assert!(matches_world_cliffs_query(&tags(&[("natural", "cliff")])));
-    assert!(matches_world_cliffs_query(&tags(&[("natural", "stone"), ("sport", "climbing"), ("climbing", "boulder")])));
-    // The legacy boulder tagging is kept current as well
-    assert!(matches_world_cliffs_query(&tags(&[("natural", "rock"), ("sport", "climbing")])));
-    assert!(!matches_world_cliffs_query(&tags(&[("natural", "rock")])));
-    assert!(!matches_world_cliffs_query(&tags(&[("climbing", "crag")])));
-}
-
-#[test]
-fn marks_climbing_boulders_in_cliff_points() {
-    let way_with_tags = |id: i64, nodes: &[i64], tags: &[(&str, &str)]| {
-        let mut el = json!({
-            "type": "way", "id": id, "nodes": nodes,
-            "geometry": [
-                { "lon": 2.6, "lat": 48.4 },
-                { "lon": 2.61, "lat": 48.41 },
-                { "lon": 2.62, "lat": 48.4 },
-                { "lon": 2.6, "lat": 48.4 }
-            ]
-        });
-        let tags: serde_json::Map<String, serde_json::Value> =
-            tags.iter().map(|(k, v)| (k.to_string(), json!(v))).collect();
-        el.as_object_mut().unwrap().insert("tags".into(), tags.into());
-        el.as_object().cloned().unwrap()
-    };
-    let point = crate::cliffs::to_cliff_point(&way_with_tags(
-        70,
-        &[11, 12, 13, 11],
-        &[("natural", "stone"), ("sport", "climbing"), ("climbing", "boulder")],
-    ))
-    .unwrap();
-    assert!(point.boulder);
-    // The full geometry and the node ids are kept: the app edits from the static files alone
+fn keeps_the_full_geometry_and_node_ids_of_cliff_ways() {
+    let way = json!({
+        "type": "way", "id": 70, "nodes": [11, 12, 13, 11],
+        "tags": { "natural": "cliff", "name": "Big Cliff" },
+        "geometry": [
+            { "lon": 2.6, "lat": 48.4 },
+            { "lon": 2.61, "lat": 48.41 },
+            { "lon": 2.62, "lat": 48.4 },
+            { "lon": 2.6, "lat": 48.4 }
+        ]
+    });
+    let point = crate::cliffs::to_cliff_point(way.as_object().unwrap()).unwrap();
+    // The full geometry and the node ids are kept: the app draws and edits from the static files
+    // alone, without downloading anything from the OSM API (issue #473)
     assert_eq!(point.geometry.unwrap().len(), 4);
     assert_eq!(point.nodes.unwrap(), vec![11, 12, 13, 11]);
-
-    // The legacy boulder tagging is recognized too
-    let legacy = crate::cliffs::to_cliff_point(&way_with_tags(71, &[11, 12], &[("natural", "rock"), ("sport", "climbing")])).unwrap();
-    assert!(legacy.boulder);
-
-    let point = crate::cliffs::to_cliff_point(&way_with_tags(72, &[11, 12], &[("natural", "cliff")])).unwrap();
-    assert!(!point.boulder);
+    assert_eq!(point.name.as_deref(), Some("Big Cliff"));
 }
 
 fn way(id: i64, nodes: &[i64], tags: &[(&str, &str)]) -> Obj {
