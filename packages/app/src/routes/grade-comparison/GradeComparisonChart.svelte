@@ -1,17 +1,34 @@
 <script lang="ts" generics="T extends ScaleId">
   import { Axis, Chart, Layer, Text } from "layerchart/svg";
   import { scaleBand, scaleLinear } from "d3-scale";
-  import type { Scale, ScaleId } from "@bloknote/holy-grade";
-  import { getGradeFromReference } from "@bloknote/holy-grade";
+  import { getGradeFromReference, getScale, type Scale, type ScaleId } from "@bloknote/holy-grade";
   import { mode } from "#lib/data/mode.svelte.js";
   import { getColorFromGrade } from "#lib/data/network/grade.js";
   import { localDb } from "#lib/data/db/local-db.svelte.js";
+  import { gradingScales } from "#lib/data/grading-scales.svelte.js";
 
   let { scales }: { scales: Scale<T>[] } = $props();
   let selectedReference = $state<number>();
   let hoveredReference = $state<number>();
   let usage = $state<Record<string, number>>();
   let width = $state(0);
+
+  /**
+   * The scale labelling the shared difficulty axis (issue #478): difficulty references are plain
+   * numbers, so a normal linear axis picks sensible tick values and each number is replaced by
+   * its equivalent grade. The user's preferred scale is used when it serves the chart's grade
+   * type, the first displayed scale otherwise.
+   */
+  const labelScale = $derived.by(() => {
+    const type = scales[0]!.gradeType;
+    if (type === "route" || type === "boulder" || type === "viaFerrata") {
+      const preferred = getScale(gradingScales.effective(type));
+      if (preferred && (preferred.gradeType === type || (preferred.alsoFor?.includes(type) ?? false))) {
+        return preferred;
+      }
+    }
+    return scales[0]!;
+  });
 
   const references = $derived(
     [...new Set(scales.flatMap((scale) => [...scale.gradeMapping.values()]))].sort((a, b) => a - b),
@@ -87,7 +104,13 @@
               aria-label="Grade comparison point cloud"
               onmouseleave={() => (hoveredReference = undefined)}
             >
-              <Axis placement="left" grid rule={false} />
+              <!-- The linear difficulty axis, tick numbers replaced by equivalent grades (issue #478) -->
+              <Axis
+                placement="left"
+                grid
+                rule={false}
+                format={(reference: number) => getGradeFromReference(reference, labelScale) ?? ""}
+              />
               <Axis placement="bottom" format={() => ""} rule />
               <!-- Scale labels along the bottom -->
               {#each scales as scale (scale.id)}
@@ -149,7 +172,7 @@
                   onfocus={() => (hoveredReference = point.ref)}
                 >
                   <title>
-                    {point.scale.flags} {point.scale.name}: {point.grade} · level {point.ref}
+                    {point.scale.flags} {point.scale.name}: {point.grade} · level {point.ref} · ≈{getGradeFromReference(point.ref, labelScale)}
                   </title>
                   {#if active}
                     <circle {cx} {cy} r={8} class="fill-accent/50" />
