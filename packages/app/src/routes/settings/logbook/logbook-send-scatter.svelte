@@ -3,7 +3,7 @@
   import { scaleLinear, scaleUtc } from "d3-scale";
   import { STAT_STYLE_LABELS } from "@bloknote/osm-climbing";
   import { ascentColor, type SendPoint } from "./logbook-stats.js";
-  import ChartTooltip from "#components/charts/chart-tooltip.svelte";
+  import { hideChartTooltip, showChartTooltip } from "#components/charts/chart-tooltip-shared.svelte.js";
 
   let {
     points,
@@ -121,7 +121,7 @@
     panMoved = Math.max(panMoved, Math.abs(dx));
     if (panMoved > 3) {
       didPan = true;
-      hovered = undefined;
+      hideTip();
       const msPerPx = (panStart[1] - panStart[0]) / plotWidth();
       view = clampView(panStart[0] - dx * msPerPx, panStart[1] - panStart[0]);
     }
@@ -136,23 +136,20 @@
   }
 
   // -------------------------------------------------------------------------------------------
-  // Hover tooltip (issue #485): route name, grade, style and ascent of the hovered send
+  // Hover tooltip (issue #485): route name, grade, style and ascent of the hovered send, via the
+  // shared app tooltip (issue #517)
   // -------------------------------------------------------------------------------------------
 
-  let hovered = $state<(typeof data)[number]>();
-  let tipX = $state(0);
-  let tipY = $state(0);
-
   function showTip(point: (typeof data)[number], event: PointerEvent) {
-    if (panning || !wrapper) return;
-    hovered = point;
-    const rect = wrapper.getBoundingClientRect();
-    tipX = Math.min(Math.max(event.clientX - rect.left, 56), Math.max(56, width - 56));
-    tipY = event.clientY - rect.top - 10;
+    if (panning) return;
+    showChartTooltip(event.clientX, event.clientY, point.name ?? "Unnamed climb", [
+      `${STAT_STYLE_LABELS[point.style as keyof typeof STAT_STYLE_LABELS] ?? point.style} · ${point.grade} · ${point.ascent}`,
+      point.date.toISOString().slice(0, 10),
+    ]);
   }
 
   function hideTip() {
-    hovered = undefined;
+    hideChartTooltip();
   }
 
   function choose(point: (typeof data)[number]) {
@@ -237,15 +234,5 @@
         </Layer>
       {/snippet}
     </Chart>
-  {/if}
-  {#if hovered}
-    <ChartTooltip x={tipX} y={tipY}>
-      <p class="font-semibold">{hovered.name ?? "Unnamed climb"}</p>
-      <p class="text-muted-foreground">
-        {STAT_STYLE_LABELS[hovered.style as keyof typeof STAT_STYLE_LABELS] ?? hovered.style} · {hovered.grade} ·
-        {hovered.ascent}
-      </p>
-      <p class="text-muted-foreground">{hovered.date.toISOString().slice(0, 10)}</p>
-    </ChartTooltip>
   {/if}
 </div>

@@ -2,7 +2,7 @@
   import { Chart, Layer, Rect } from "layerchart/svg";
   import { scaleBand, scaleLinear } from "d3-scale";
   import { ROUTE_STYLE_COLORS } from "@bloknote/osm-climbing";
-  import ChartTooltip from "#components/charts/chart-tooltip.svelte";
+  import { hideChartTooltip, showChartTooltip } from "#components/charts/chart-tooltip-shared.svelte.js";
   import type { CountDatum } from "./logbook-stats.js";
 
   let {
@@ -28,23 +28,16 @@
     });
   });
   let width = $state(0);
-  let wrapper = $state<HTMLElement>();
 
-  // Hover tooltip (issue #485): follows the pointer inside the chart wrapper
-  let hovered = $state<CountDatum>();
-  let tipX = $state(0);
-  let tipY = $state(0);
-
+  // Hover tooltip (issue #485): follows the pointer via the shared app tooltip (issue #517)
   function showTip(datum: CountDatum, event: PointerEvent) {
-    if (!wrapper) return;
-    hovered = datum;
-    const rect = wrapper.getBoundingClientRect();
-    tipX = Math.min(Math.max(event.clientX - rect.left, 48), Math.max(48, width - 48));
-    tipY = event.clientY - rect.top - 10;
+    showChartTooltip(event.clientX, event.clientY, datum.label, [
+      `${datum.count} logs · ${Math.round((datum.count / total) * 100)}%`,
+    ]);
   }
 </script>
 
-<div class="relative w-full" bind:clientWidth={width} bind:this={wrapper}>
+<div class="relative w-full" bind:clientWidth={width}>
   {#if width > 0}
     <Chart
       data={segments}
@@ -73,7 +66,7 @@
               }}
               onpointerenter={(event) => showTip(segment, event)}
               onpointermove={(event) => showTip(segment, event)}
-              onpointerleave={() => (hovered = undefined)}
+              onpointerleave={hideChartTooltip}
             >
               <Rect
                 x={context.xScale(segment.start)}
@@ -88,12 +81,6 @@
         </Layer>
       {/snippet}
     </Chart>
-  {/if}
-  {#if hovered}
-    <ChartTooltip x={tipX} y={tipY}>
-      <p class="font-medium capitalize">{hovered.label}</p>
-      <p class="text-muted-foreground">{hovered.count} logs · {Math.round((hovered.count / total) * 100)}%</p>
-    </ChartTooltip>
   {/if}
 </div>
 <div class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">

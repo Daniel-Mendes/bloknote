@@ -5610,7 +5610,7 @@ msgstr "Scroll to zoom, drag to pan"
 msgid "Unnamed climb"
 msgstr "Unnamed climb"
 
-#. 0: hovered.count; 1: Math.round((hovered.count / total) * 100)
+#. 0: datum.count; 1: Math.round((datum.count / total) * 100)
 #: src/routes/settings/logbook/logbook-style-bar.svelte
 msgid "{0} logs · {1}%"
 msgstr "{0} logs · {1}%"

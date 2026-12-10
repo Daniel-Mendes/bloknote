@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Axis, Chart, Layer, Rect, Text } from "layerchart/svg";
   import { scaleBand, scaleLinear } from "d3-scale";
-  import ChartTooltip from "#components/charts/chart-tooltip.svelte";
+  import { hideChartTooltip, showChartTooltip } from "#components/charts/chart-tooltip-shared.svelte.js";
   import type { CountDatum } from "./logbook-stats.js";
 
   let {
@@ -25,7 +25,6 @@
 
   const maximum = $derived(Math.max(1, ...data.map((datum) => datum.count)));
   let width = $state(0);
-  let wrapper = $state<HTMLElement>();
 
   function choose(datum: CountDatum, event?: KeyboardEvent) {
     if (event && event.key !== "Enter" && event.key !== " ") return;
@@ -33,21 +32,13 @@
     onclick(datum);
   }
 
-  // Hover tooltip (issue #485): follows the pointer inside the chart wrapper
-  let hovered = $state<CountDatum>();
-  let tipX = $state(0);
-  let tipY = $state(0);
-
+  // Hover tooltip (issue #485): follows the pointer via the shared app tooltip (issue #517)
   function showTip(datum: CountDatum, event: PointerEvent) {
-    if (!wrapper) return;
-    hovered = datum;
-    const rect = wrapper.getBoundingClientRect();
-    tipX = Math.min(Math.max(event.clientX - rect.left, 48), Math.max(48, width - 48));
-    tipY = event.clientY - rect.top - 10;
+    showChartTooltip(event.clientX, event.clientY, datum.label, [`${datum.count} ${label.toLowerCase()}`]);
   }
 </script>
 
-<div class="relative w-full" bind:clientWidth={width} bind:this={wrapper}>
+<div class="relative w-full" bind:clientWidth={width}>
   {#if width > 0}
     <Chart
       {data}
@@ -79,7 +70,7 @@
             onkeydown={(event) => choose(datum, event)}
             onpointerenter={(event) => showTip(datum, event)}
             onpointermove={(event) => showTip(datum, event)}
-            onpointerleave={() => (hovered = undefined)}
+            onpointerleave={hideChartTooltip}
           >
             <Rect
               {x}
@@ -115,11 +106,5 @@
       </Layer>
     {/snippet}
   </Chart>
-  {/if}
-  {#if hovered}
-    <ChartTooltip x={tipX} y={tipY}>
-      <p class="font-medium">{hovered.label}</p>
-      <p class="text-muted-foreground">{hovered.count} {label.toLowerCase()}</p>
-    </ChartTooltip>
   {/if}
 </div>

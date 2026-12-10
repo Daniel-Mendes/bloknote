@@ -12,7 +12,7 @@
   } from "@bloknote/osm-climbing";
   import type { ScaleId } from "@bloknote/holy-grade";
   import { Button } from "#components/ui/button/index.js";
-  import ChartTooltip from "./chart-tooltip.svelte";
+  import { hideChartTooltip, showChartTooltip } from "./chart-tooltip-shared.svelte.js";
   import plural from "../../../locales/plural.js";
   import { i18n } from "#lib/i18n.svelte.js";
 
@@ -118,20 +118,7 @@
   }
 
   // Hover tooltip (issue #485): per-style breakdown of the hovered grade bin, or the hovered
-  // stacked segment. Follows the pointer inside the chart wrapper.
-  let wrapper = $state<HTMLElement>();
-  let hovered = $state<{ title: string; lines: string[] }>();
-  let tipX = $state(0);
-  let tipY = $state(0);
-
-  function showTipAt(event: PointerEvent, title: string, lines: string[]) {
-    if (!wrapper) return;
-    hovered = { title, lines };
-    const rect = wrapper.getBoundingClientRect();
-    tipX = Math.min(Math.max(event.clientX - rect.left, 56), Math.max(56, width - 56));
-    tipY = event.clientY - rect.top - 10;
-  }
-
+  // stacked segment. The shared app tooltip follows the pointer (issue #517).
   function binLines(bin: GradeBin): string[] {
     return styles
       .map((style) => ({ style, count: countInGradeBin(stats, bin, style.style) }))
@@ -140,13 +127,17 @@
   }
 
   function showBinTip(bin: GradeBin, binCount: number, event: PointerEvent) {
-    if (binCount === 0) return;
-    showTipAt(event, `${bin.label} · ${plural(binCount, ["# climb", "# climbs"], i18n.locale)}`, binLines(bin));
+    if (binCount === 0) {
+      hideChartTooltip();
+      return;
+    }
+    showChartTooltip(event.clientX, event.clientY, `${bin.label} · ${plural(binCount, ["# climb", "# climbs"], i18n.locale)}`, binLines(bin));
   }
 
   function showSegmentTip(segment: (typeof segments)[number], event: PointerEvent) {
-    showTipAt(
-      event,
+    showChartTooltip(
+      event.clientX,
+      event.clientY,
       `${STAT_STYLE_LABELS[segment.style] ?? segment.style} · ${segment.bin.label}`,
       [plural(segment.count, ["# climb", "# climbs"], i18n.locale) ?? `${segment.count} climbs`],
     );
@@ -210,7 +201,6 @@
   <div
     class={compact ? "relative w-full max-w-72 min-w-0" : "relative w-full max-w-md min-w-0"}
     bind:clientWidth={width}
-    bind:this={wrapper}
   >
     {#if width > 0}
       <Chart
@@ -253,7 +243,7 @@
                 onkeydown={(event) => choose(bin, undefined, binCount, event)}
                 onpointerenter={(event) => showBinTip(bin, binCount, event)}
                 onpointermove={(event) => showBinTip(bin, binCount, event)}
-                onpointerleave={() => (hovered = undefined)}
+                onpointerleave={hideChartTooltip}
               >
                 <Rect
                   x={x - 4}
@@ -327,14 +317,6 @@
           </Layer>
         {/snippet}
       </Chart>
-    {/if}
-    {#if hovered}
-      <ChartTooltip x={tipX} y={tipY}>
-        <p class="font-medium">{hovered.title}</p>
-        {#each hovered.lines as line (line)}
-          <p class="text-muted-foreground">{line}</p>
-        {/each}
-      </ChartTooltip>
     {/if}
   </div>
 </figure>

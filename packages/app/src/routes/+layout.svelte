@@ -36,6 +36,7 @@
   import { showToast } from "#lib/components/toasts.svelte.js";
   import AppProvider from "#components/shell/providers/app-provider.svelte";
   import AppShell from "#components/shell/app-shell.svelte";
+  import SharedChartTooltip from "#components/charts/shared-chart-tooltip.svelte";
   import type { LayoutLoadType } from "./+layout";
   const { children, data }: { children: import("svelte").Snippet; data: LayoutLoadType } = $props();
 
@@ -231,6 +232,8 @@ const shell = $derived(
 <PreAlphaWarning />
 
 <ToastStack />
+
+<SharedChartTooltip />
 
 <style>
   .loader-bar {
