@@ -28,6 +28,7 @@
     onselectstyle,
     onselectungraded,
     compact = false,
+    chartHeight,
   }: {
     stats: StatDisciplineSummary;
     scale: ScaleId;
@@ -40,6 +41,8 @@
     onselectstyle: (style: StatStyleKey, count: number) => void;
     onselectungraded: (count: number) => void;
     compact?: boolean;
+    /** Resizable height in px (issue #508); falls back to the natural size */
+    chartHeight?: number;
   } = $props();
 
   const bins = $derived(getGradeBins(scale));
@@ -89,7 +92,7 @@
   const maximum = $derived(
     Math.max(1, ...bins.map((bin) => countInGradeBin(stats, bin))),
   );
-  const height = $derived(compact ? 140 : 170);
+  const resolvedHeight = $derived(chartHeight ?? (compact ? 140 : 170));
   const padding = $derived(
     compact
       ? { top: 4, right: 4, bottom: 32, left: 24 }
@@ -218,7 +221,7 @@
         {xDomain}
         xScale={scaleBand().paddingInner(0.24).paddingOuter(0.12)}
         yScale={scaleLinear()}
-        {height}
+        height={resolvedHeight}
         {width}
         {padding}
       >

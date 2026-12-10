@@ -402,20 +402,23 @@
           expanded={!!expandedCharts[chartId]}
           onexpand={() => toggleChart(chartId)}
         >
-          <GradeHistogram
-            stats={group.stats}
-            {scale}
-            label={styleLabel(group.style)}
-            selectedBin={selectedBinFor(group.style, scale)}
-            selectedStyle={filter?.kind === "bin" && (filter.style ?? "unknown") === group.style
-              ? group.style
-              : undefined}
-            onselectall={() => pick({ kind: "style", value: group.style })}
-            onselectstyle={() => pick({ kind: "style", value: group.style })}
-            onselectungraded={() => {}}
-            onselect={(bin: GradeBin) => selectBin(group.style, bin)}
-            onempty={showNotice}
-          />
+          {#snippet children(h)}
+            <GradeHistogram
+              stats={group.stats}
+              {scale}
+              label={styleLabel(group.style)}
+              selectedBin={selectedBinFor(group.style, scale)}
+              selectedStyle={filter?.kind === "bin" && (filter.style ?? "unknown") === group.style
+                ? group.style
+                : undefined}
+              onselectall={() => pick({ kind: "style", value: group.style })}
+              onselectstyle={() => pick({ kind: "style", value: group.style })}
+              onselectungraded={() => {}}
+              onselect={(bin: GradeBin) => selectBin(group.style, bin)}
+              onempty={showNotice}
+              chartHeight={h}
+            />
+          {/snippet}
         </LogbookChartCard>
       {/each}
       {#each sendGroups as [style, points] (style)}
@@ -426,7 +429,9 @@
           expanded={!!expandedCharts[chartId]}
           onexpand={() => toggleChart(chartId)}
         >
-          <LogbookSendScatter {points} onclick={(point) => pick({ kind: "day", value: point.date })} />
+          {#snippet children(h)}
+            <LogbookSendScatter {points} chartHeight={h} onclick={(point) => pick({ kind: "day", value: point.date })} />
+          {/snippet}
         </LogbookChartCard>
       {/each}
 
@@ -436,12 +441,15 @@
         expanded={!!expandedCharts.weekday}
         onexpand={() => toggleChart("weekday")}
       >
-        <LogbookBarChart
-          data={weekdays}
-          label="Logs by weekday"
-          selected={filter?.kind === "weekday" ? filter.value : undefined}
-          onclick={(datum) => pick({ kind: "weekday", value: datum.key })}
-        />
+        {#snippet children(h)}
+          <LogbookBarChart
+            data={weekdays}
+            label="Logs by weekday"
+            selected={filter?.kind === "weekday" ? filter.value : undefined}
+            chartHeight={h}
+            onclick={(datum) => pick({ kind: "weekday", value: datum.key })}
+          />
+        {/snippet}
       </LogbookChartCard>
       <LogbookChartCard
         title="Log types"
@@ -449,57 +457,69 @@
         expanded={!!expandedCharts.ascent}
         onexpand={() => toggleChart("ascent")}
       >
-        <LogbookBarChart
-          data={ascents}
-          label="Logs by ascent style"
-          selected={filter?.kind === "ascent" ? filter.value : undefined}
-          color={(datum) => ascentColor(datum.key)}
-          onclick={(datum) => pick({ kind: "ascent", value: datum.key })}
-        />
+        {#snippet children(h)}
+          <LogbookBarChart
+            data={ascents}
+            label="Logs by ascent style"
+            selected={filter?.kind === "ascent" ? filter.value : undefined}
+            color={(datum) => ascentColor(datum.key)}
+            chartHeight={h}
+            onclick={(datum) => pick({ kind: "ascent", value: datum.key })}
+          />
+        {/snippet}
       </LogbookChartCard>
 
       <div class="lg:col-span-2" id="logbook-activity">
         <LogbookChartCard title="Activity">
-          <LogbookCalendar
-            data={filteredData}
-            selected={filter?.kind === "day" ? filter.value : undefined}
-            selectedRange={filter?.kind === "range" ? filter.value : undefined}
-            onclick={(day) => pick({ kind: "day", value: day })}
-            onrange={(start, end) => pick({ kind: "range", value: `${start}/${end}` })}
-          />
+          {#snippet children(h)}
+            <LogbookCalendar
+              data={filteredData}
+              selected={filter?.kind === "day" ? filter.value : undefined}
+              selectedRange={filter?.kind === "range" ? filter.value : undefined}
+              onclick={(day) => pick({ kind: "day", value: day })}
+              onrange={(start, end) => pick({ kind: "range", value: `${start}/${end}` })}
+              chartHeight={h}
+            />
+          {/snippet}
         </LogbookChartCard>
       </div>
 
       <div class="lg:col-span-2">
         <LogbookChartCard title="Climber type">
-          <LogbookStyleBar
-            data={styles}
-            selected={filter?.kind === "style" ? filter.value : undefined}
-            onclick={(datum) => pick({ kind: "style", value: datum.key })}
-          />
+          {#snippet children(h)}
+            <LogbookStyleBar
+              data={styles}
+              selected={filter?.kind === "style" ? filter.value : undefined}
+              onclick={(datum) => pick({ kind: "style", value: datum.key })}
+              chartHeight={h}
+            />
+          {/snippet}
         </LogbookChartCard>
       </div>
 
       {#if mappedTicks > 0}
         <div class="lg:col-span-2">
           <LogbookChartCard title="Climbing heatmap">
-            {#await import("#lib/components/geo-heatmap.svelte")}
-              <div class="h-72 rounded-md bg-muted/40"></div>
-            {:then { default: GeoHeatmap }}
-              <GeoHeatmap
-                points={heatPoints(filteredData)}
-                routes={routeDots}
-                area={filter?.kind === "area" ? filter.value : undefined}
-                label="Map heatmap of climbing logs"
-                onopen={(href) => void goto(href)}
-                onselect={(bbox) => {
-                  // Shift+drag lasso (issue #406): select the logs inside the rectangle;
-                  // a shift+click clears the selection
-                  if (bbox) pick({ kind: "area", value: `${bbox.minLon},${bbox.minLat},${bbox.maxLon},${bbox.maxLat}` });
-                  else if (filter?.kind === "area") pick(filter);
-                }}
-              />
-            {/await}
+            {#snippet children(h)}
+              {#await import("#lib/components/geo-heatmap.svelte")}
+                <div class="h-72 rounded-md bg-muted/40" style:height={h ? `${h}px` : undefined}></div>
+              {:then { default: GeoHeatmap }}
+                <GeoHeatmap
+                  points={heatPoints(filteredData)}
+                  routes={routeDots}
+                  area={filter?.kind === "area" ? filter.value : undefined}
+                  label="Map heatmap of climbing logs"
+                  height={h}
+                  onopen={(href) => void goto(href)}
+                  onselect={(bbox) => {
+                    // Shift+drag lasso (issue #406): select the logs inside the rectangle;
+                    // a shift+click clears the selection
+                    if (bbox) pick({ kind: "area", value: `${bbox.minLon},${bbox.minLat},${bbox.maxLon},${bbox.maxLat}` });
+                    else if (filter?.kind === "area") pick(filter);
+                  }}
+                />
+              {/await}
+            {/snippet}
           </LogbookChartCard>
         </div>
       {/if}

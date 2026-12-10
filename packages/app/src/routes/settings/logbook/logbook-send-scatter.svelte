@@ -8,10 +8,15 @@
   let {
     points,
     onclick,
+    chartHeight,
   }: {
     points: SendPoint[];
     onclick: (point: SendPoint) => void;
+    /** Resizable height in px (issue #508); falls back to the natural size */
+    chartHeight?: number;
   } = $props();
+
+  const resolvedHeight = $derived(chartHeight ?? 190);
 
   const PADDING = { top: 8, right: 12, bottom: 34, left: 34 };
   /** Smallest visible window when zoomed: one week */
@@ -198,7 +203,7 @@
       xScale={scaleUtc()}
       yScale={scaleLinear()}
       {width}
-      height={190}
+      height={resolvedHeight}
       padding={PADDING}
     >
       {#snippet children()}

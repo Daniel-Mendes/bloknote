@@ -5762,3 +5762,7 @@ msgstr ""
 #: src/lib/components/editable/editable-grade-value.svelte
 msgid "Remove opinion"
 msgstr ""
+
+#: src/routes/settings/logbook/logbook-chart-card.svelte
+msgid "Drag to resize the chart, double-click to reset"
+msgstr ""

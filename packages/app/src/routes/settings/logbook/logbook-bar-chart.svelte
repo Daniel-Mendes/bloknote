@@ -10,13 +10,18 @@
     label,
     color = "var(--primary)",
     onclick,
+    chartHeight,
   }: {
     data: CountDatum[];
     selected?: string;
     label: string;
     color?: string | ((datum: CountDatum) => string);
     onclick: (datum: CountDatum) => void;
+    /** Resizable height in px (issue #508); falls back to the natural size */
+    chartHeight?: number;
   } = $props();
+
+  const resolvedHeight = $derived(chartHeight ?? 170);
 
   const maximum = $derived(Math.max(1, ...data.map((datum) => datum.count)));
   let width = $state(0);
@@ -53,7 +58,7 @@
       xScale={scaleBand().padding(0.25)}
       yScale={scaleLinear()}
       {width}
-      height={170}
+      height={resolvedHeight}
       padding={{ top: 8, right: 8, bottom: 34, left: 28 }}
     >
     {#snippet children({ context })}

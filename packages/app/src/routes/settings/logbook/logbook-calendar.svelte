@@ -11,6 +11,7 @@
     selectedRange,
     onclick,
     onrange,
+    chartHeight,
   }: {
     data: LogbookTickDatum[];
     selected?: string;
@@ -19,7 +20,11 @@
     onclick: (day: string) => void;
     /** Committed when the drag spans more than one day (issue #406) */
     onrange: (start: string, end: string) => void;
+    /** Resizable height in px (issue #508); falls back to the natural size */
+    chartHeight?: number;
   } = $props();
+
+  const resolvedHeight = $derived(chartHeight ?? 118);
 
   /** How many whole years back the shown window ends (issue #406) */
   let yearOffset = $state(0);
@@ -133,7 +138,7 @@
       xScale={scaleBand().paddingInner(0.18)}
       yScale={scaleBand().paddingInner(0.18)}
       {width}
-      height={118}
+      height={resolvedHeight}
       padding={{ top: 8, right: 6, bottom: 8, left: 0 }}
     >
     {#snippet children({ context })}

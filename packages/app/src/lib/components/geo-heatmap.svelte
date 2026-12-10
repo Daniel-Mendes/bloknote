@@ -27,6 +27,7 @@
     routes = [],
     /** Called with the feature's href when a route dot is clicked (issue #407) */
     onopen,
+    height,
   }: {
     points: HeatmapPoint[];
     label?: string;
@@ -36,6 +37,8 @@
     onselect?: (bbox: HeatmapBbox | undefined) => void;
     routes?: MapElementFeature[];
     onopen?: (href: string) => void;
+    /** Resizable height in px (issue #508); falls back to the natural size */
+    height?: number;
   } = $props();
   let host = $state<HTMLDivElement>();
   let ready = $state(false);
@@ -313,6 +316,7 @@
 <div
   bind:this={host}
   class="relative h-72 w-full overflow-hidden rounded-md {selecting ? 'cursor-crosshair' : ''}"
+  style:height={height ? `${height}px` : undefined}
   role="img"
   aria-label={label}
   onpointerdown={pointerDown}

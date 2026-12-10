@@ -5,8 +5,19 @@
   import ChartTooltip from "#components/charts/chart-tooltip.svelte";
   import type { CountDatum } from "./logbook-stats.js";
 
-  let { data, selected, onclick }: { data: CountDatum[]; selected?: string; onclick: (datum: CountDatum) => void } =
-    $props();
+  let {
+    data,
+    selected,
+    onclick,
+    chartHeight,
+  }: {
+    data: CountDatum[];
+    selected?: string;
+    onclick: (datum: CountDatum) => void;
+    /** Resizable height in px (issue #508); falls back to the natural size */
+    chartHeight?: number;
+  } = $props();
+  const resolvedHeight = $derived(chartHeight ?? 34);
   const total = $derived(Math.max(1, data.reduce((sum, datum) => sum + datum.count, 0)));
   const segments = $derived.by(() => {
     let offset = 0;
@@ -43,7 +54,7 @@
       yDomain={["all"]}
       xScale={scaleLinear()}
       yScale={scaleBand()}
-      height={34}
+      height={resolvedHeight}
       {width}
       padding={{ top: 2, right: 0, bottom: 2, left: 0 }}
     >
