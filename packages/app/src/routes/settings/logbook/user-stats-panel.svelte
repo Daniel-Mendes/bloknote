@@ -164,6 +164,7 @@
         // Ticks whose route is not resolved (or has no style tags) still land in the difficulty
         // graph their parsed grade implies, like the area charts do (issue #413)
         routeStyle: resolved?.style ?? (parsedGrade ? styleFromGradeScale(parsedGrade.scale) : undefined),
+        name: resolved?.name ?? tick.name,
         length: resolved?.length,
         coordinates: resolved?.coordinates,
       } satisfies LogbookTickDatum;
@@ -284,6 +285,13 @@
   function pick(next: LogbookFilter) {
     onfilter(next);
   }
+
+  /** Charts expanded to full width in the grid, by id (issue #485) */
+  let expandedCharts = $state<Record<string, boolean>>({});
+
+  function toggleChart(id: string) {
+    expandedCharts[id] = !expandedCharts[id];
+  }
 </script>
 
 {#if atproto.configured || atproto.ticks.length > 0 || atproto.stars.length > 0 || atproto.comments.length > 0 || atproto.ratings.length > 0}
@@ -333,7 +341,13 @@
     <div class="grid min-w-0 gap-3 lg:grid-cols-2">
       {#each difficultyGroups as group (group.style)}
         {@const scale = displayScale(disciplineForStyle(group.style))}
-        <LogbookChartCard title="{styleLabel(group.style)} difficulty">
+        {@const chartId = `diff-${group.style}`}
+        <LogbookChartCard
+          title="{styleLabel(group.style)} difficulty"
+          expandable
+          expanded={!!expandedCharts[chartId]}
+          onexpand={() => toggleChart(chartId)}
+        >
           <GradeHistogram
             stats={group.stats}
             {scale}
@@ -351,12 +365,23 @@
         </LogbookChartCard>
       {/each}
       {#each sendGroups as [style, points] (style)}
-        <LogbookChartCard title="{styleLabel(style)} sends over time">
+        {@const chartId = `send-${style}`}
+        <LogbookChartCard
+          title="{styleLabel(style)} sends over time"
+          expandable
+          expanded={!!expandedCharts[chartId]}
+          onexpand={() => toggleChart(chartId)}
+        >
           <LogbookSendScatter {points} onclick={(point) => pick({ kind: "day", value: point.date })} />
         </LogbookChartCard>
       {/each}
 
-      <LogbookChartCard title="Sends by weekday">
+      <LogbookChartCard
+        title="Sends by weekday"
+        expandable
+        expanded={!!expandedCharts.weekday}
+        onexpand={() => toggleChart("weekday")}
+      >
         <LogbookBarChart
           data={weekdays}
           label="Logs by weekday"
@@ -364,7 +389,12 @@
           onclick={(datum) => pick({ kind: "weekday", value: datum.key })}
         />
       </LogbookChartCard>
-      <LogbookChartCard title="Log types">
+      <LogbookChartCard
+        title="Log types"
+        expandable
+        expanded={!!expandedCharts.ascent}
+        onexpand={() => toggleChart("ascent")}
+      >
         <LogbookBarChart
           data={ascents}
           label="Logs by ascent style"

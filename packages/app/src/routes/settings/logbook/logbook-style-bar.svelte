@@ -2,6 +2,7 @@
   import { Chart, Layer, Rect } from "layerchart/svg";
   import { scaleBand, scaleLinear } from "d3-scale";
   import { ROUTE_STYLE_COLORS } from "@bloknote/osm-climbing";
+  import ChartTooltip from "#components/charts/chart-tooltip.svelte";
   import type { CountDatum } from "./logbook-stats.js";
 
   let { data, selected, onclick }: { data: CountDatum[]; selected?: string; onclick: (datum: CountDatum) => void } =
@@ -16,9 +17,23 @@
     });
   });
   let width = $state(0);
+  let wrapper = $state<HTMLElement>();
+
+  // Hover tooltip (issue #485): follows the pointer inside the chart wrapper
+  let hovered = $state<CountDatum>();
+  let tipX = $state(0);
+  let tipY = $state(0);
+
+  function showTip(datum: CountDatum, event: PointerEvent) {
+    if (!wrapper) return;
+    hovered = datum;
+    const rect = wrapper.getBoundingClientRect();
+    tipX = Math.min(Math.max(event.clientX - rect.left, 48), Math.max(48, width - 48));
+    tipY = event.clientY - rect.top - 10;
+  }
 </script>
 
-<div class="w-full" bind:clientWidth={width}>
+<div class="relative w-full" bind:clientWidth={width} bind:this={wrapper}>
   {#if width > 0}
     <Chart
       data={segments}
@@ -45,8 +60,10 @@
               onkeydown={(event) => {
                 if (event.key === "Enter" || event.key === " ") onclick(segment);
               }}
+              onpointerenter={(event) => showTip(segment, event)}
+              onpointermove={(event) => showTip(segment, event)}
+              onpointerleave={() => (hovered = undefined)}
             >
-              <title>{segment.label}: {segment.count}</title>
               <Rect
                 x={context.xScale(segment.start)}
                 y={context.yScale("all")}
@@ -60,6 +77,12 @@
         </Layer>
       {/snippet}
     </Chart>
+  {/if}
+  {#if hovered}
+    <ChartTooltip x={tipX} y={tipY}>
+      <p class="font-medium capitalize">{hovered.label}</p>
+      <p class="text-muted-foreground">{hovered.count} logs · {Math.round((hovered.count / total) * 100)}%</p>
+    </ChartTooltip>
   {/if}
 </div>
 <div class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">

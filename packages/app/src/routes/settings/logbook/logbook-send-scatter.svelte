@@ -1,7 +1,9 @@
 <script lang="ts">
   import { Axis, Chart, Layer, Point } from "layerchart/svg";
   import { scaleLinear, scaleUtc } from "d3-scale";
+  import { STAT_STYLE_LABELS } from "@bloknote/osm-climbing";
   import { ascentColor, type SendPoint } from "./logbook-stats.js";
+  import ChartTooltip from "#components/charts/chart-tooltip.svelte";
 
   let {
     points,
@@ -11,46 +13,181 @@
     onclick: (point: SendPoint) => void;
   } = $props();
 
+  const PADDING = { top: 8, right: 12, bottom: 34, left: 34 };
+  /** Smallest visible window when zoomed: one week */
+  const MIN_SPAN = 7 * 86_400_000;
+
   let width = $state(0);
+  let wrapper = $state<HTMLElement>();
 
   /** UTC dates for the time axis */
   const data = $derived(points.map((point) => ({ ...point, date: new Date(`${point.date}T12:00:00Z`) })));
   const ascents = $derived([...new Set(data.map((point) => point.ascent))]);
-  const domain = $derived(
+  const fullDomain = $derived(
     data.length > 0 ? ([data[0]!.date, data.at(-1)!.date] as [Date, Date]) : ([new Date(), new Date()] as [Date, Date]),
   );
   const maximum = $derived(Math.max(1, ...data.map((point) => point.reference)));
   /** Reference → displayed grade, for the y axis labels (issue #398) */
   const refLabels = $derived(new Map(data.map((point) => [point.reference, point.grade])));
   const refTicks = $derived([...new Set(data.map((point) => point.reference))].sort((a, b) => a - b));
+
+  // -------------------------------------------------------------------------------------------
+  // Zoom & pan of the time axis (issue #485): wheel zooms anchored at the pointer, dragging pans,
+  // double-click resets. The window is kept inside the full data range and never below MIN_SPAN.
+  // -------------------------------------------------------------------------------------------
+
+  /** The visible window as ms timestamps; undefined shows the whole range */
+  let view = $state<[number, number]>();
+
+  // Reset the zoom when the underlying data changes (e.g. the filter changed)
+  $effect(() => {
+    void data;
+    view = undefined;
+  });
+
+  const xDomain = $derived(view ? ([new Date(view[0]), new Date(view[1])] as [Date, Date]) : fullDomain);
+  const visible = $derived(data.filter((point) => point.date >= xDomain[0] && point.date <= xDomain[1]));
+  const zoomed = $derived(!!view);
+  const fullSpan = $derived(fullDomain[1].getTime() - fullDomain[0].getTime());
+
+  function plotWidth(): number {
+    return Math.max(1, width - PADDING.left - PADDING.right);
+  }
+
+  function clampView(lo: number, span: number): [number, number] {
+    span = Math.min(Math.max(span, Math.min(MIN_SPAN, fullSpan)), fullSpan);
+    const fullLo = fullDomain[0].getTime();
+    lo = Math.min(Math.max(lo, fullLo), fullLo + fullSpan - span);
+    return [lo, lo + span];
+  }
+
+  function wheel(node: HTMLElement) {
+    const listener = (event: WheelEvent) => {
+      if (data.length === 0 || !width) return;
+      event.preventDefault();
+      const rect = wrapper!.getBoundingClientRect();
+      const frac = Math.min(1, Math.max(0, (event.clientX - rect.left - PADDING.left) / plotWidth()));
+      const [lo, hi] = view ?? [fullDomain[0].getTime(), fullDomain[1].getTime()];
+      const anchor = lo + frac * (hi - lo);
+      const span = (hi - lo) * Math.exp(event.deltaY * 0.002);
+      view = clampView(anchor - frac * span, span);
+    };
+    node.addEventListener("wheel", listener, { passive: false });
+    return { destroy: () => node.removeEventListener("wheel", listener) };
+  }
+
+  let panning = $state(false);
+  let panStartX = 0;
+  let panMoved = 0;
+  let panStart: [number, number] | undefined;
+  /** Set when a drag turned into a pan, so the following click does not filter */
+  let didPan = false;
+
+  function pointerDown(event: PointerEvent) {
+    if (event.button !== 0) return;
+    panning = true;
+    didPan = false;
+    panMoved = 0;
+    panStartX = event.clientX;
+    panStart = view ?? [fullDomain[0].getTime(), fullDomain[1].getTime()];
+  }
+
+  function pointerMove(event: PointerEvent) {
+    if (!panning || !panStart) return;
+    const dx = event.clientX - panStartX;
+    panMoved = Math.max(panMoved, Math.abs(dx));
+    if (panMoved > 3) {
+      didPan = true;
+      hovered = undefined;
+      const msPerPx = (panStart[1] - panStart[0]) / plotWidth();
+      view = clampView(panStart[0] - dx * msPerPx, panStart[1] - panStart[0]);
+    }
+  }
+
+  function pointerUp() {
+    panning = false;
+  }
+
+  function resetView() {
+    view = undefined;
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // Hover tooltip (issue #485): route name, grade, style and ascent of the hovered send
+  // -------------------------------------------------------------------------------------------
+
+  let hovered = $state<(typeof data)[number]>();
+  let tipX = $state(0);
+  let tipY = $state(0);
+
+  function showTip(point: (typeof data)[number], event: PointerEvent) {
+    if (panning || !wrapper) return;
+    hovered = point;
+    const rect = wrapper.getBoundingClientRect();
+    tipX = Math.min(Math.max(event.clientX - rect.left, 56), Math.max(56, width - 56));
+    tipY = event.clientY - rect.top - 10;
+  }
+
+  function hideTip() {
+    hovered = undefined;
+  }
+
+  function choose(point: (typeof data)[number]) {
+    if (didPan) return;
+    onclick({ ...point, date: point.date.toISOString().slice(0, 10) });
+  }
 </script>
-<div class="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-  {#each ascents as ascent (ascent)}
-    <span class="inline-flex items-center gap-1">
-      <span class="size-2.5 rounded-xs" style:background-color={ascentColor(ascent)}></span>
-      {ascent}
-    </span>
-  {/each}
+<div class="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
+  <div class="flex flex-wrap items-center gap-3">
+    {#each ascents as ascent (ascent)}
+      <span class="inline-flex items-center gap-1">
+        <span class="size-2.5 rounded-xs" style:background-color={ascentColor(ascent)}></span>
+        {ascent}
+      </span>
+    {/each}
+  </div>
+  {#if zoomed}
+    <span>Double-click to reset the zoom</span>
+  {:else}
+    <span>Scroll to zoom, drag to pan</span>
+  {/if}
 </div>
-<div class="w-full select-none" bind:clientWidth={width} role="presentation">
-  {#if width > 0 && data.length > 0}
+<div
+  class="relative w-full touch-pan-y select-none"
+  bind:clientWidth={width}
+  bind:this={wrapper}
+  role="presentation"
+  use:wheel
+  class:cursor-grab={zoomed}
+  class:cursor-grabbing={panning}
+  onpointerdown={pointerDown}
+  onpointermove={pointerMove}
+  onpointerup={pointerUp}
+  onpointercancel={pointerUp}
+  onpointerleave={() => {
+    pointerUp();
+    hideTip();
+  }}
+  ondblclick={resetView}
+>
+  {#if width > 0 && visible.length > 0}
     <Chart
-      {data}
+      data={visible}
       x="date"
       y="reference"
-      xDomain={domain}
+      xDomain={xDomain}
       yDomain={[0, maximum * 1.05]}
       xScale={scaleUtc()}
       yScale={scaleLinear()}
       {width}
       height={190}
-      padding={{ top: 8, right: 12, bottom: 34, left: 34 }}
+      padding={PADDING}
     >
       {#snippet children()}
         <Layer role="img" aria-label="Sends over time">
           <Axis placement="left" grid rule={false} ticks={refTicks} format={(v) => refLabels.get(v) ?? ""} />
           <Axis placement="bottom" rule={false} />
-          {#each data as point, i (i)}
+          {#each visible as point, i (i)}
             <Point d={point}>
               {#snippet children({ x, y })}
                 <circle
@@ -62,19 +199,32 @@
                   role="button"
                   tabindex="0"
                   aria-label="{point.grade} {point.ascent} on {point.date}"
-                  onclick={() => onclick({ ...point, date: point.date.toISOString().slice(0, 10) })}
+                  onpointerenter={(event) => showTip(point, event)}
+                  onpointermove={(event) => showTip(point, event)}
+                  onpointerleave={hideTip}
+                  onclick={() => choose(point)}
                   onkeydown={(event) => {
                     if (event.key === "Enter" || event.key === " ")
-                      onclick({ ...point, date: point.date.toISOString().slice(0, 10) });
+                      choose(point);
                   }}
-                >
-                  <title>{point.grade} · {point.ascent}</title>
-                </circle>
+                ></circle>
               {/snippet}
             </Point>
           {/each}
         </Layer>
       {/snippet}
     </Chart>
+  {:else if width > 0}
+    <p class="py-8 text-center text-xs text-muted-foreground">No sends in the visible range. Double-click to reset the zoom.</p>
+  {/if}
+  {#if hovered}
+    <ChartTooltip x={tipX} y={tipY}>
+      <p class="font-semibold">{hovered.name ?? "Unnamed climb"}</p>
+      <p class="text-muted-foreground">
+        {STAT_STYLE_LABELS[hovered.style as keyof typeof STAT_STYLE_LABELS] ?? hovered.style} · {hovered.grade} ·
+        {hovered.ascent}
+      </p>
+      <p class="text-muted-foreground">{hovered.date.toISOString().slice(0, 10)}</p>
+    </ChartTooltip>
   {/if}
 </div>

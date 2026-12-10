@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Axis, Chart, Layer, Rect, Text } from "layerchart/svg";
   import { scaleBand, scaleLinear } from "d3-scale";
+  import ChartTooltip from "#components/charts/chart-tooltip.svelte";
   import type { CountDatum } from "./logbook-stats.js";
 
   let {
@@ -19,15 +20,29 @@
 
   const maximum = $derived(Math.max(1, ...data.map((datum) => datum.count)));
   let width = $state(0);
+  let wrapper = $state<HTMLElement>();
 
   function choose(datum: CountDatum, event?: KeyboardEvent) {
     if (event && event.key !== "Enter" && event.key !== " ") return;
     event?.preventDefault();
     onclick(datum);
   }
+
+  // Hover tooltip (issue #485): follows the pointer inside the chart wrapper
+  let hovered = $state<CountDatum>();
+  let tipX = $state(0);
+  let tipY = $state(0);
+
+  function showTip(datum: CountDatum, event: PointerEvent) {
+    if (!wrapper) return;
+    hovered = datum;
+    const rect = wrapper.getBoundingClientRect();
+    tipX = Math.min(Math.max(event.clientX - rect.left, 48), Math.max(48, width - 48));
+    tipY = event.clientY - rect.top - 10;
+  }
 </script>
 
-<div class="w-full" bind:clientWidth={width}>
+<div class="relative w-full" bind:clientWidth={width} bind:this={wrapper}>
   {#if width > 0}
     <Chart
       {data}
@@ -57,8 +72,10 @@
             class="group cursor-pointer outline-none"
             onclick={() => choose(datum)}
             onkeydown={(event) => choose(datum, event)}
+            onpointerenter={(event) => showTip(datum, event)}
+            onpointermove={(event) => showTip(datum, event)}
+            onpointerleave={() => (hovered = undefined)}
           >
-            <title>{datum.count} {datum.label}</title>
             <Rect
               {x}
               {y}
@@ -93,5 +110,11 @@
       </Layer>
     {/snippet}
   </Chart>
+  {/if}
+  {#if hovered}
+    <ChartTooltip x={tipX} y={tipY}>
+      <p class="font-medium">{hovered.label}</p>
+      <p class="text-muted-foreground">{hovered.count} {label.toLowerCase()}</p>
+    </ChartTooltip>
   {/if}
 </div>

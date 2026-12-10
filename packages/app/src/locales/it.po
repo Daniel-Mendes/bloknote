@@ -1567,8 +1567,10 @@ msgstr "Statistiche di arrampicata"
 msgid "{0} ungraded"
 msgstr "{0} senza grado"
 
-#~ msgid "{0} climbs"
-#~ msgstr "{0} scalate"
+#. 0: segment.count
+#: src/lib/components/charts/grade-histogram.svelte
+msgid "{0} climbs"
+msgstr "{0} scalate"
 
 #~ msgid "Single stacked distribution chart"
 #~ msgstr "Un unico grafico di distribuzione impilato"
@@ -3962,6 +3964,8 @@ msgstr ""
 
 #: src/lib/components/charts/grade-histogram.svelte
 #: src/lib/components/charts/grade-histogram.svelte
+#: src/lib/components/charts/grade-histogram.svelte
+#: src/lib/components/charts/grade-histogram.svelte
 #: src/lib/components/sector-stats.svelte
 msgid "# climb"
 msgid_plural "# climbs"
@@ -4482,10 +4486,8 @@ msgstr ""
 msgid "Alpinism"
 msgstr ""
 
-#. 0: labelById.get(bin.id)
-#: src/lib/components/charts/grade-histogram.svelte
-msgid "Show all climbs graded {0} in this place"
-msgstr ""
+#~ msgid "Show all climbs graded {0} in this place"
+#~ msgstr ""
 
 #~ msgid "Within place, e.g. europe/france"
 #~ msgstr ""
@@ -5595,4 +5597,37 @@ msgstr ""
 
 #: src/lib/components/bookmark-button.svelte
 msgid "<0/> On your to-do list"
+msgstr ""
+
+#: src/routes/settings/logbook/logbook-chart-card.svelte
+#: src/routes/settings/logbook/logbook-chart-card.svelte
+#: src/routes/settings/logbook/logbook-chart-card.svelte
+msgid "Collapse the chart"
+msgstr ""
+
+#: src/routes/settings/logbook/logbook-chart-card.svelte
+#: src/routes/settings/logbook/logbook-chart-card.svelte
+#: src/routes/settings/logbook/logbook-chart-card.svelte
+msgid "Expand the chart to full width"
+msgstr ""
+
+#: src/routes/settings/logbook/logbook-send-scatter.svelte
+msgid "Double-click to reset the zoom"
+msgstr ""
+
+#: src/routes/settings/logbook/logbook-send-scatter.svelte
+msgid "Scroll to zoom, drag to pan"
+msgstr ""
+
+#: src/routes/settings/logbook/logbook-send-scatter.svelte
+msgid "No sends in the visible range. Double-click to reset the zoom."
+msgstr ""
+
+#: src/routes/settings/logbook/logbook-send-scatter.svelte
+msgid "Unnamed climb"
+msgstr ""
+
+#. 0: hovered.count; 1: Math.round((hovered.count / total) * 100)
+#: src/routes/settings/logbook/logbook-style-bar.svelte
+msgid "{0} logs · {1}%"
 msgstr ""

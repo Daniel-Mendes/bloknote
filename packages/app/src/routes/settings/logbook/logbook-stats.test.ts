@@ -53,6 +53,20 @@ describe("logbook stats", () => {
       { date: "2026-01-20", reference: 320, grade: "6b", ascent: "redpoint", style: "sport" },
     ]);
   });
+
+  it("carries the route name into the send points for the hover tooltip (issue #485)", () => {
+    const data = [
+      datum(1, "2026-01-01", {
+        name: "Grey Arete",
+        grade: { scale: "French", v: "6a" },
+        gradeRef: 300,
+        routeStyle: "trad",
+      }),
+    ];
+    expect(sendPoints(data)).toEqual([
+      { date: "2026-01-01", reference: 300, grade: "6a", ascent: "redpoint", style: "trad", name: "Grey Arete" },
+    ]);
+  });
 });
 
 describe("logbook filters", () => {

@@ -12,6 +12,7 @@
   } from "@bloknote/osm-climbing";
   import type { ScaleId } from "@bloknote/holy-grade";
   import { Button } from "#components/ui/button/index.js";
+  import ChartTooltip from "./chart-tooltip.svelte";
   import plural from "../../../locales/plural.js";
   import { i18n } from "#lib/i18n.svelte.js";
 
@@ -112,6 +113,41 @@
     event?.preventDefault();
     onselect(bin, style, count);
   }
+
+  // Hover tooltip (issue #485): per-style breakdown of the hovered grade bin, or the hovered
+  // stacked segment. Follows the pointer inside the chart wrapper.
+  let wrapper = $state<HTMLElement>();
+  let hovered = $state<{ title: string; lines: string[] }>();
+  let tipX = $state(0);
+  let tipY = $state(0);
+
+  function showTipAt(event: PointerEvent, title: string, lines: string[]) {
+    if (!wrapper) return;
+    hovered = { title, lines };
+    const rect = wrapper.getBoundingClientRect();
+    tipX = Math.min(Math.max(event.clientX - rect.left, 56), Math.max(56, width - 56));
+    tipY = event.clientY - rect.top - 10;
+  }
+
+  function binLines(bin: GradeBin): string[] {
+    return styles
+      .map((style) => ({ style, count: countInGradeBin(stats, bin, style.style) }))
+      .filter((entry) => entry.count > 0)
+      .map((entry) => `${STAT_STYLE_LABELS[entry.style.style]}: ${entry.count}`);
+  }
+
+  function showBinTip(bin: GradeBin, binCount: number, event: PointerEvent) {
+    if (binCount === 0) return;
+    showTipAt(event, `${bin.label} · ${plural(binCount, ["# climb", "# climbs"], i18n.locale)}`, binLines(bin));
+  }
+
+  function showSegmentTip(segment: (typeof segments)[number], event: PointerEvent) {
+    showTipAt(
+      event,
+      `${STAT_STYLE_LABELS[segment.style] ?? segment.style} · ${segment.bin.label}`,
+      [plural(segment.count, ["# climb", "# climbs"], i18n.locale) ?? `${segment.count} climbs`],
+    );
+  }
 </script>
 
 <figure
@@ -169,8 +205,9 @@
     {/if}
   </div>
   <div
-    class={compact ? "w-full max-w-72 min-w-0" : "w-full max-w-md min-w-0"}
+    class={compact ? "relative w-full max-w-72 min-w-0" : "relative w-full max-w-md min-w-0"}
     bind:clientWidth={width}
+    bind:this={wrapper}
   >
     {#if width > 0}
       <Chart
@@ -211,10 +248,10 @@
                 class="group cursor-pointer outline-none"
                 onclick={() => choose(bin, undefined, binCount)}
                 onkeydown={(event) => choose(bin, undefined, binCount, event)}
+                onpointerenter={(event) => showBinTip(bin, binCount, event)}
+                onpointermove={(event) => showBinTip(bin, binCount, event)}
+                onpointerleave={() => (hovered = undefined)}
               >
-                <title>
-                  Show all climbs graded {labelById.get(bin.id)} in this place
-                </title>
                 <Rect
                   x={x - 4}
                   y={context.yScale(maximum) ?? 0}
@@ -257,10 +294,10 @@
                   choose(segment.bin, segment.style, segment.count)}
                 onkeydown={(event) =>
                   choose(segment.bin, segment.style, segment.count, event)}
+                onpointerenter={(event) => showSegmentTip(segment, event)}
+                onpointermove={(event) => showSegmentTip(segment, event)}
+                onpointerleave={(event) => showBinTip(segment.bin, countInGradeBin(stats, segment.bin), event)}
               >
-                <title>
-                  {`${segment.count} ${STAT_STYLE_LABELS[segment.style]} · ${segment.bin.label}`}
-                </title>
                 <Rect
                   {x}
                   {y}
@@ -287,6 +324,14 @@
           </Layer>
         {/snippet}
       </Chart>
+    {/if}
+    {#if hovered}
+      <ChartTooltip x={tipX} y={tipY}>
+        <p class="font-medium">{hovered.title}</p>
+        {#each hovered.lines as line (line)}
+          <p class="text-muted-foreground">{line}</p>
+        {/each}
+      </ChartTooltip>
     {/if}
   </div>
 </figure>

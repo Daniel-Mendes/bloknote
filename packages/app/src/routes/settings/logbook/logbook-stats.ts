@@ -8,6 +8,8 @@ export interface LogbookTickDatum {
   grade?: Grade;
   gradeRef?: number;
   routeStyle?: string;
+  /** Route name resolved from the local database, or the manual name of a subject-less tick */
+  name?: string;
   length?: number;
   coordinates?: { lat: number; lon: number };
 }
@@ -63,6 +65,8 @@ export interface SendPoint {
   grade: string;
   ascent: string;
   style: string;
+  /** Route name, for the hover tooltip (issue #485) */
+  name?: string;
 }
 
 /** Color of an ascent style dot, matching the ascent bar chart (issue #454) */
@@ -87,6 +91,7 @@ export function sendPoints(data: LogbookTickDatum[]): SendPoint[] {
       grade: item.grade.v,
       ascent: tickStyle(item.tick),
       style: item.routeStyle ?? "unknown",
+      name: item.name,
     });
   }
   return points.sort((a, b) => a.date.localeCompare(b.date));

@@ -1567,8 +1567,10 @@ msgstr "Climbing statistics"
 msgid "{0} ungraded"
 msgstr "{0} ungraded"
 
-#~ msgid "{0} climbs"
-#~ msgstr "{0} climbs"
+#. 0: segment.count
+#: src/lib/components/charts/grade-histogram.svelte
+msgid "{0} climbs"
+msgstr "{0} climbs"
 
 #~ msgid "Single stacked distribution chart"
 #~ msgstr "Single stacked distribution chart"
@@ -3959,6 +3961,8 @@ msgstr "The closest crag or sector is selected automatically. Use the breadcrumb
 
 #: src/lib/components/charts/grade-histogram.svelte
 #: src/lib/components/charts/grade-histogram.svelte
+#: src/lib/components/charts/grade-histogram.svelte
+#: src/lib/components/charts/grade-histogram.svelte
 #: src/lib/components/sector-stats.svelte
 msgid "# climb"
 msgid_plural "# climbs"
@@ -4476,10 +4480,8 @@ msgstr "<0/> Join the chat"
 msgid "Alpinism"
 msgstr "Alpinism"
 
-#. 0: labelById.get(bin.id)
-#: src/lib/components/charts/grade-histogram.svelte
-msgid "Show all climbs graded {0} in this place"
-msgstr "Show all climbs graded {0} in this place"
+#~ msgid "Show all climbs graded {0} in this place"
+#~ msgstr "Show all climbs graded {0} in this place"
 
 #~ msgid "Within place, e.g. europe/france"
 #~ msgstr "Within place, e.g. europe/france"
@@ -5589,3 +5591,36 @@ msgstr "Lists with this climb"
 #: src/lib/components/bookmark-button.svelte
 msgid "<0/> On your to-do list"
 msgstr "<0/> On your to-do list"
+
+#: src/routes/settings/logbook/logbook-chart-card.svelte
+#: src/routes/settings/logbook/logbook-chart-card.svelte
+#: src/routes/settings/logbook/logbook-chart-card.svelte
+msgid "Collapse the chart"
+msgstr "Collapse the chart"
+
+#: src/routes/settings/logbook/logbook-chart-card.svelte
+#: src/routes/settings/logbook/logbook-chart-card.svelte
+#: src/routes/settings/logbook/logbook-chart-card.svelte
+msgid "Expand the chart to full width"
+msgstr "Expand the chart to full width"
+
+#: src/routes/settings/logbook/logbook-send-scatter.svelte
+msgid "Double-click to reset the zoom"
+msgstr "Double-click to reset the zoom"
+
+#: src/routes/settings/logbook/logbook-send-scatter.svelte
+msgid "Scroll to zoom, drag to pan"
+msgstr "Scroll to zoom, drag to pan"
+
+#: src/routes/settings/logbook/logbook-send-scatter.svelte
+msgid "No sends in the visible range. Double-click to reset the zoom."
+msgstr "No sends in the visible range. Double-click to reset the zoom."
+
+#: src/routes/settings/logbook/logbook-send-scatter.svelte
+msgid "Unnamed climb"
+msgstr "Unnamed climb"
+
+#. 0: hovered.count; 1: Math.round((hovered.count / total) * 100)
+#: src/routes/settings/logbook/logbook-style-bar.svelte
+msgid "{0} logs · {1}%"
+msgstr "{0} logs · {1}%"
