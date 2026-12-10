@@ -59,7 +59,7 @@
     if (!entry) return;
     error = undefined;
     comment = entry.comment ?? "";
-    // Empty string shows the "Style..." placeholder instead of an empty dropdown (issue #293)
+    // Empty value shows the "No style / not known" placeholder instead of an empty dropdown (issue #293)
     style = entry.sendStyle ?? (entry.attemptStyle as TickStyle | undefined) ?? "";
   });
 
@@ -196,7 +196,8 @@
               bind:value={style}
               onchange={() => void update(entry, { ascent: style ? ascentFromStyle(style) : null })}
             >
-              <option value="">Style...</option>
+              <!-- Empty value shows the "No style / not known" placeholder instead of an empty dropdown (issue #293, #482) -->
+              <option value="">No style / not known</option>
               <optgroup label="Send">
                 <option value="redpoint">Redpoint</option>
                 <option value="onsight">Onsight</option>

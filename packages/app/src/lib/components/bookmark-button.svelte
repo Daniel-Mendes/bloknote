@@ -1,7 +1,8 @@
 <script lang="ts">
+  import { resolve } from "$app/paths";
   import { Button } from "#components/ui/button/index.js";
   import * as Dialog from "#components/ui/dialog/index.js";
-  import * as DropdownMenu from "#components/ui/dropdown-menu/index.js";
+  import * as Popover from "#components/ui/popover/index.js";
   import Input from "#components/ui/input/input.svelte";
   import { atproto } from "#lib/data/network/atproto.svelte.js";
   import { loginPrompt } from "#lib/data/login-prompt.svelte.js";
@@ -14,11 +15,12 @@
     class: className,
   }: {
     feature: OsmFeature;
-    /** Show the "Bookmark"/"Bookmarked" label next to the icon */
+    /** Show the "To-do"/"On to-do list" label next to the icon */
     labelled?: boolean;
     class?: string;
   } = $props();
 
+  let open = $state(false);
   let busy = $state(false);
   let error = $state<string>();
   let newListOpen = $state(false);
@@ -26,12 +28,32 @@
 
   const starred = $derived(atproto.isStarred(feature));
 
-  async function toggle() {
-    // Not connected: the click opens the shared Atmosphere login instead (issue #427)
+  function listContains(list: (typeof atproto.lists)[number]): boolean {
+    return list.items.some((item) => item.type === feature.type && item.id === feature.id);
+  }
+
+  async function onTriggerClick() {
+    // Not connected: the click opens the shared Atmosphere login instead of the popup (issue #427)
     if (!atproto.configured) {
       loginPrompt.open("atproto");
       return;
     }
+    // Always open the popup, even when already bookmarked (the popup then manages the lists).
+    // Quick bookmark (like the quick tick): star it right away, the popup picks the lists
+    open = true;
+    if (starred) return;
+    busy = true;
+    error = undefined;
+    try {
+      await atproto.toggleStar(feature);
+    } catch (e) {
+      error = e instanceof Error ? e.message : "Could not update bookmark";
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function toggleStar() {
     error = undefined;
     busy = true;
     try {
@@ -54,10 +76,6 @@
     }
   }
 
-  function listContains(list: (typeof atproto.lists)[number]): boolean {
-    return list.items.some((item) => item.type === feature.type && item.id === feature.id);
-  }
-
   async function createList() {
     error = undefined;
     try {
@@ -71,70 +89,89 @@
   }
 </script>
 
-<div class={cn("flex flex-col items-end gap-0.5", className)}>
-  {#if error}<span class="text-xs text-destructive">{error}</span>{/if}
-  <div class="flex items-center gap-1">
-    <Button
-      size={labelled ? "xs" : "icon-sm"}
-      variant={starred ? "secondary" : "outline"}
-      disabled={busy}
-      onclick={toggle}
-      title={atproto.configured
-        ? starred
-          ? "Remove from your to-do list"
-          : "Add this climb to your to-do list"
-        : "Connect Atmosphere to add climbs to your to-do list"}
-      aria-label={atproto.configured
-        ? starred
-          ? "Remove from your to-do list"
-          : "Add this climb to your to-do list"
-        : "Connect Atmosphere to add climbs to your to-do list"}
-    >
-      <span class="icon-[lucide--bookmark] shrink-0 size-4" class:text-amber-500={starred}></span>
-      {#if labelled}{starred ? "On to-do list" : "To-do"}{/if}
-    </Button>
+<Popover.Root bind:open>
+  <Popover.Trigger>
+    {#snippet child({ props })}
+      <Button
+        {...props}
+        size={labelled ? "xs" : "icon-sm"}
+        variant={starred ? "secondary" : "outline"}
+        disabled={busy}
+        onclick={onTriggerClick}
+        class={cn(className)}
+        title={atproto.configured
+          ? starred
+            ? "Edit the lists with this climb"
+            : "Add this climb to your to-do list"
+          : "Connect Atmosphere to add climbs to your to-do list"}
+        aria-label={atproto.configured
+          ? starred
+            ? "Edit the lists with this climb"
+            : "Add this climb to your to-do list"
+          : "Connect Atmosphere to add climbs to your to-do list"}
+      >
+        <span class="icon-[lucide--bookmark] shrink-0 size-4" class:text-amber-500={starred}></span>
+        {#if labelled}{starred ? "On to-do list" : "To-do"}{/if}
+      </Button>
+    {/snippet}
+  </Popover.Trigger>
+
+  <Popover.Content class="w-72" side="bottom" align="end">
     {#if atproto.configured}
-      <DropdownMenu.DropdownMenu>
-        <DropdownMenu.DropdownMenuTrigger>
-          {#snippet child({ props })}
-            <Button
-              {...props}
-              size="icon-sm"
-              variant="outline"
-              title="Add to a list"
-              aria-label="Add to a list"
-            >
-              <span class="icon-[lucide--list-plus] shrink-0 size-4"></span>
-            </Button>
-          {/snippet}
-        </DropdownMenu.DropdownMenuTrigger>
-        <DropdownMenu.DropdownMenuContent align="end" class="max-h-72 w-56 overflow-y-auto">
-          <DropdownMenu.DropdownMenuLabel>Bookmark lists</DropdownMenu.DropdownMenuLabel>
+      <div class="flex flex-col gap-2.5">
+        <p class="text-sm font-semibold">Lists with this climb</p>
+
+        {#if error}
+          <p class="text-xs text-destructive">{error}</p>
+        {/if}
+
+        <!-- The to-do list itself: unchecking here removes the bookmark -->
+        <button
+          type="button"
+          class="flex w-full items-center gap-2 rounded px-1 py-0.5 text-start text-sm hover:bg-muted/50"
+          disabled={busy}
+          onclick={() => void toggleStar()}
+        >
+          <span class="icon-[lucide--check] shrink-0 size-3.5" class:invisible={!starred}></span>
+          On your to-do list
+        </button>
+
+        <!-- Named bookmark lists (issue #382): pick which ones include this climb -->
+        <div class="flex flex-col">
           {#each atproto.lists as list (list.uri ?? list.createdAt ?? list.name)}
-            <DropdownMenu.DropdownMenuCheckboxItem
-              checked={listContains(list)}
-              onCheckedChange={(checked) => list.uri && void toggleList(list.uri, checked)}
+            <button
+              type="button"
+              class="flex w-full items-center gap-2 rounded px-1 py-0.5 text-start text-sm hover:bg-muted/50"
+              disabled={busy || !list.uri}
+              onclick={() => list.uri && void toggleList(list.uri, !listContains(list))}
             >
-              {list.name}
-            </DropdownMenu.DropdownMenuCheckboxItem>
+              <span class="icon-[lucide--check] shrink-0 size-3.5" class:invisible={!listContains(list)}></span>
+              <span class="min-w-0 truncate">{list.name}</span>
+            </button>
           {:else}
-            <DropdownMenu.DropdownMenuItem disabled>No lists yet</DropdownMenu.DropdownMenuItem>
+            <p class="px-1 py-0.5 text-xs text-muted-foreground">No lists yet</p>
           {/each}
-          <DropdownMenu.DropdownMenuSeparator />
-          <DropdownMenu.DropdownMenuItem
+        </div>
+
+        <div class="flex items-center justify-between gap-2 border-t pt-2">
+          <a href={resolve("/settings/logbook")} class="text-xs text-primary hover:underline">See all lists</a>
+          <Button
+            size="xs"
+            variant="outline"
+            disabled={busy}
             onclick={() => {
               newListName = "";
               newListOpen = true;
             }}
           >
-            <span class="icon-[lucide--plus] shrink-0 size-4"></span>
-            New list...
-          </DropdownMenu.DropdownMenuItem>
-        </DropdownMenu.DropdownMenuContent>
-      </DropdownMenu.DropdownMenu>
+            <span aria-hidden="true" class="icon-[lucide--plus] shrink-0 size-3.5"></span>
+            New list
+          </Button>
+        </div>
+      </div>
     {/if}
-  </div>
-</div>
+  </Popover.Content>
+</Popover.Root>
 
 <Dialog.Dialog bind:open={newListOpen}>
   <Dialog.DialogContent class="sm:max-w-xs">

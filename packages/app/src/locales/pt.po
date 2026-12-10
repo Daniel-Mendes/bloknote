@@ -2028,6 +2028,7 @@ msgid "MultiLineString"
 msgstr ""
 
 #: src/lib/components/bookmark-button.svelte
+#: src/lib/components/bookmark-button.svelte
 msgid "Could not update bookmark"
 msgstr ""
 
@@ -3156,10 +3157,8 @@ msgstr ""
 #~ msgid "Tag, e.g. climbing:length>40"
 #~ msgstr ""
 
-#: src/lib/components/bookmark-button.svelte
-#: src/lib/components/bookmark-button.svelte
-msgid "Remove from your to-do list"
-msgstr ""
+#~ msgid "Remove from your to-do list"
+#~ msgstr ""
 
 #: src/lib/components/bookmark-button.svelte
 #: src/lib/components/bookmark-button.svelte
@@ -3314,9 +3313,8 @@ msgstr ""
 msgid "Open this page in the production instance"
 msgstr ""
 
-#: src/lib/components/tick-button.svelte
-msgid "Style..."
-msgstr ""
+#~ msgid "Style..."
+#~ msgstr ""
 
 #: src/routes/settings/logbook/ticks-list.svelte
 msgid "No style"
@@ -5232,23 +5230,19 @@ msgstr ""
 msgid "Could not create the list"
 msgstr ""
 
-#: src/lib/components/bookmark-button.svelte
-#: src/lib/components/bookmark-button.svelte
-msgid "Add to a list"
-msgstr ""
+#~ msgid "Add to a list"
+#~ msgstr ""
 
 #: src/lib/components/bookmark-button.svelte
 msgid "No lists yet"
 msgstr ""
 
-#: src/lib/components/bookmark-button.svelte
 #: src/routes/settings/logbook/user-stats-panel.svelte
 msgid "Bookmark lists"
 msgstr ""
 
-#: src/lib/components/bookmark-button.svelte
-msgid "<0/> New list..."
-msgstr ""
+#~ msgid "<0/> New list..."
+#~ msgstr ""
 
 #: src/lib/components/bookmark-button.svelte
 msgid "New bookmark list"
@@ -5576,4 +5570,29 @@ msgstr ""
 
 #: src/routes/world/[...slug]/children-table.svelte
 msgid "Climbing gyms"
+msgstr ""
+
+#: src/lib/components/tick-button.svelte
+msgid "No style / not known"
+msgstr ""
+
+#: src/lib/components/bookmark-button.svelte
+#: src/lib/components/bookmark-button.svelte
+msgid "Edit the lists with this climb"
+msgstr ""
+
+#: src/lib/components/bookmark-button.svelte
+msgid "See all lists"
+msgstr ""
+
+#: src/lib/components/bookmark-button.svelte
+msgid "<0/> New list"
+msgstr ""
+
+#: src/lib/components/bookmark-button.svelte
+msgid "Lists with this climb"
+msgstr ""
+
+#: src/lib/components/bookmark-button.svelte
+msgid "<0/> On your to-do list"
 msgstr ""

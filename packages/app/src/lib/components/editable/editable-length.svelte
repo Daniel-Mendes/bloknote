@@ -53,7 +53,7 @@
     <span class="flex items-baseline gap-1 text-muted-foreground" title={isBoulder ? "Boulder height" : "Route length"}>
       <EditableTextarea
         singleLine
-        class={cn("cursor-pointer px-1 -mx-1 focus:cursor-text", invalid && "text-destructive")}
+        class={cn("focus:cursor-text", appState.osmUser.loggedIn && "cursor-pointer", invalid && "text-destructive")}
         value={inputValue}
         placeholder={isBoulder ? "Height" : "Length"}
         oninput={(event) => {

@@ -59,7 +59,12 @@
   {#snippet children(tooltipProps)}
     <textarea
       class={cn(
-        "bg-none rounded-sm p-0 m-0 appearance-none field-sizing-content resize-none self-start outline-none hover:bg-accent focus:outline-1 focus:outline-offset-2 focus:outline-ring",
+        "bg-none rounded-sm m-0 appearance-none field-sizing-content resize-none self-start outline-none focus:outline-1 focus:outline-offset-2 focus:outline-ring",
+        // Left/right padding (issue #483) with a negative margin so the text stays aligned,
+        // like editable-length did before the padding moved here
+        "px-1 py-0 -mx-1",
+        // Only look editable when actually logged in to OSM (issue #483)
+        appState.osmUser.loggedIn ? "hover:bg-accent" : "cursor-default",
         singleLine && "whitespace-nowrap overflow-hidden",
         className,
       )}
