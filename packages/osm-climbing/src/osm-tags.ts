@@ -365,14 +365,16 @@ export function featureToTypeOSM(feature: OsmFeature): OSMClimbingFeatureType | 
 
   if (
     hasClimbingValue(tags.climbing, gymClimbingValues) ||
-    tags.leisure === "pitch" ||
-    (tags.sport === "climbing" && gymLeisureValues.has(tags.leisure || ""))
+    (tags.sport === "climbing" && tags.leisure !== "pitch" && gymLeisureValues.has(tags.leisure || ""))
   ) {
     return "gym";
   }
 
-  // The world import also includes climbing POIs without a more specific climbing tag.
-  if (tags.sport === "climbing") return "area";
+  // The world import also includes climbing POIs without a more specific climbing tag. A climbing
+  // pitch at leisure=pitch (often a kids playground boulder, issue #480) is not a gym and not an
+  // area either: it stays unclassified so the directory groups it under "Other places". A real
+  // gym tagged as a pitch is still recognized through its climbing tag above.
+  if (tags.sport === "climbing" && tags.leisure !== "pitch") return "area";
 }
 
 /** Lengths, counts and degrees: plain numbers */

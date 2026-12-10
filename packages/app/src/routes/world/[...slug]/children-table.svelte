@@ -198,8 +198,8 @@
   </Table.Root>
 {/if}
 
-{#if gymSlugs.length > 0 || otherSlugs.length > 0}
-  <h2 class="text-lg font-semibold">Other places</h2>
+{#if gymSlugs.length > 0}
+  <h2 class="text-lg font-semibold">Climbing gyms</h2>
   <Table.Root>
     <Table.Body>
       {#each gymSlugs as slug (slug)}
@@ -223,6 +223,15 @@
         </Table.Row>
         {/if}
       {/each}
+    </Table.Body>
+  </Table.Root>
+{/if}
+
+{#if otherSlugs.length > 0}
+  <!-- leisure=pitch climbing pitches and other unclassified places (issue #480) -->
+  <h2 class="text-lg font-semibold">Other places</h2>
+  <Table.Root>
+    <Table.Body>
       {#each otherSlugs as slug (slug)}
         {#if visible(slug)}
         {const child = $derived(itemChildren[slug]!)}

@@ -62,8 +62,11 @@ describe("featureToTypeOSM", () => {
     expect(featureToTypeOSM(feature({ highway: "via_ferrata", climbing: "via_ferrata" }))).toBe("route");
   });
 
-  it("classifies leisure=pitch as a gym", () => {
-    expect(featureToTypeOSM(feature({ leisure: "pitch" }))).toBe("gym");
+  it("does not classify leisure=pitch as a gym (issue #480)", () => {
+    expect(featureToTypeOSM(feature({ leisure: "pitch" }))).toBeUndefined();
+    expect(featureToTypeOSM(feature({ leisure: "pitch", sport: "climbing" }))).toBeUndefined();
+    // A real gym tagged as a pitch keeps its gym classification through its climbing tag
+    expect(featureToTypeOSM(feature({ leisure: "pitch", sport: "climbing", climbing: "indoor_wall" }))).toBe("gym");
   });
 
   it("classifies other climbing sport features as areas", () => {
@@ -349,8 +352,8 @@ describe("diagnostic whitelists", () => {
     expect(callRule(getTagRule("area", "fee"), "maybe")).toBe(false);
   });
 
-  it("accepts leisure=pitch (issue #248)", () => {
+  it("accepts leisure=pitch on gyms (issue #248), but pitch alone is not a gym (issue #480)", () => {
     expect(callRule(getTagRule("gym", "leisure"), "pitch")).toBe(true);
-    expect(featureToTypeOSM(feature({ leisure: "pitch" }))).toBe("gym");
+    expect(featureToTypeOSM(feature({ leisure: "pitch" }))).toBeUndefined();
   });
 });

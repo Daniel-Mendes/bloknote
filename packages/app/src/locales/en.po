@@ -5566,3 +5566,7 @@ msgstr "Remove the {0} grade"
 #: src/lib/components/editable/editable-grade-value.svelte
 msgid "Set the {0} grade"
 msgstr "Set the {0} grade"
+
+#: src/routes/world/[...slug]/children-table.svelte
+msgid "Climbing gyms"
+msgstr "Climbing gyms"

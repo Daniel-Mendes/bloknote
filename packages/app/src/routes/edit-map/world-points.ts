@@ -84,10 +84,10 @@ function getKind(tags: Record<string, string>): ClimbingPointKind {
       return "boulder";
   }
   if (tags.type === "site") return "area";
+  // leisure=pitch climbing pitches (often kids playground boulders) are not gyms (issue #480)
   if (
-    tags.leisure === "pitch" ||
-    ((tags.leisure === "sports_centre" || tags.leisure === "sports_hall" || tags.leisure === "fitness_centre") &&
-      tags.sport === "climbing")
+    (tags.leisure === "sports_centre" || tags.leisure === "sports_hall" || tags.leisure === "fitness_centre") &&
+    tags.sport === "climbing"
   ) {
     return "gym";
   }

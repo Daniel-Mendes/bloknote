@@ -74,7 +74,12 @@ export function featureToMapElement(
     ? "cliff"
     : isRoute
       ? "route"
-      : tags.sport === "climbing" && (tags.leisure === "sports_centre" || tags.leisure === "pitch")
+      : // leisure=pitch climbing pitches are not gyms (issue #480): they fall back to the area marker
+        tags.sport === "climbing" &&
+          (tags.leisure === "sports_centre" ||
+            tags.leisure === "sports_hall" ||
+            tags.leisure === "fitness_centre" ||
+            tags.leisure === "sport_centre")
         ? "gym"
         : "area";
 
