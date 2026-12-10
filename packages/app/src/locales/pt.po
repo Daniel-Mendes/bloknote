@@ -192,6 +192,7 @@ msgstr "Point"
 #: src/routes/print/+page.svelte
 #: src/routes/settings/logbook/tick-import.svelte
 #: src/routes/settings/logbook/ticks-list.svelte
+#: src/routes/settings/logbook/ticks-list.svelte
 #: src/routes/world/[...slug]/route-page.svelte
 msgid "Unnamed"
 msgstr "Sem nome"
@@ -2398,7 +2399,9 @@ msgstr ""
 
 #. 0: row.tick.routeName
 #. 0: labelFor(tick)
+#. 0: labelFor(tick)
 #: src/routes/settings/logbook/tick-import.svelte
+#: src/routes/settings/logbook/ticks-list.svelte
 #: src/routes/settings/logbook/ticks-list.svelte
 msgid "Matching OSM route for {0}"
 msgstr ""
@@ -2473,6 +2476,7 @@ msgstr ""
 msgid "Pending sync"
 msgstr ""
 
+#: src/routes/settings/logbook/ticks-list.svelte
 #: src/routes/settings/logbook/ticks-list.svelte
 msgid "Found in the OSM data:"
 msgstr ""
@@ -4651,10 +4655,8 @@ msgstr ""
 msgid "Comment {0}"
 msgstr ""
 
-#. 0: rematchFound.length; 1: rematchFound.length === 1 ? "log" \\: "logs"
-#: src/routes/settings/logbook/ticks-list.svelte
-msgid "Possible matches found in the map data for {0} unrecognized {1}."
-msgstr ""
+#~ msgid "Possible matches found in the map data for {0} unrecognized {1}."
+#~ msgstr ""
 
 #: src/routes/settings/logbook/ticks-list.svelte
 msgid "Review"
@@ -4906,6 +4908,7 @@ msgid "Pick the right route for each log below — changing the route links the 
 msgstr ""
 
 #: src/routes/settings/logbook/ticks-list.svelte
+#: src/routes/settings/logbook/ticks-list.svelte
 msgid "Changing the route links the log to it."
 msgstr ""
 
@@ -5107,6 +5110,7 @@ msgid "Still affected"
 msgstr ""
 
 #: src/routes/diagnostics/+page.svelte
+#: src/routes/settings/logbook/ticks-list.svelte
 msgid "Deleted from OSM"
 msgstr ""
 
@@ -5642,4 +5646,17 @@ msgstr ""
 
 #: src/routes/settings/logbook/logbook-calendar.svelte
 msgid "Darker squares mean more logs; the pie shows the ascent styles. Drag to select a date range."
+msgstr ""
+
+#: src/routes/settings/logbook/ticks-list.svelte
+msgid "The route was deleted from OpenStreetMap. The log keeps its last known name and grade, and is re-linked automatically when the route is recreated nearby."
+msgstr ""
+
+#: src/routes/settings/logbook/ticks-list.svelte
+msgid "Deleted from OpenStreetMap — the log keeps its last known name and grade, and its reference so it can be re-linked if the route is recreated."
+msgstr ""
+
+#. 0: rematchFound.length; 1: rematchFound.length === 1 ? "log" \\: "logs"
+#: src/routes/settings/logbook/ticks-list.svelte
+msgid "Possible matches found in the map data for {0} unmatched {1}."
 msgstr ""

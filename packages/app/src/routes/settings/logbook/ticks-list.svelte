@@ -14,7 +14,7 @@
   import { getParentSlug } from "#lib/helpers/slug.js";
   import type { Grade } from "#lib/types.js";
   import { ascentFromStyle, type TickStyle } from "@bloknote/common";
-  import { getFeature, type Key, type OsmFeature, type Tags } from "osm-api";
+  import { getFeature, getFeatureHistory, type Key, type OsmFeature, type Tags } from "osm-api";
   import TickOsmDialog from "#lib/components/tick-osm-dialog.svelte";
   import TickRouteEdit from "./tick-route-edit.svelte";
   import { matchesLogbookFilter, type LogbookFilter, type LogbookSortMode } from "./logbook-filter.js";
@@ -68,6 +68,14 @@
     notInDataset?: boolean;
     /** The dataset version the absence was checked against: a newer dataset may contain the element */
     datasetVersion?: string;
+    /**
+     * The element was deleted from OSM: the name, grade and position come from the last visible
+     * version in the element history, and the log may be re-linked to a recreated route (issue #494)
+     */
+    deleted?: boolean;
+    /** Position of the last visible version, for finding the replacement nearby (issue #494) */
+    latitude?: number;
+    longitude?: number;
   }
   let resolved = $state<Record<string, ResolvedRef>>({});
   /** Bumped to re-run the resolution after a failed database lookup */
@@ -94,6 +102,26 @@
     try {
       const [feature] = await getFeature(type as "node" | "way" | "relation", Number(id));
       const tags = feature?.tags ?? {};
+      // Deleted elements come back with visible=false: they are gone from OSM, not missing from a
+      // stale dataset. The element history still holds the last visible version: the log keeps its
+      // name, grade and position, and can be re-linked to a recreated route (issue #494)
+      if (feature && feature.visible === false) {
+        const versions = await getFeatureHistory(type as "node" | "way" | "relation", Number(id));
+        const last = versions.filter((v) => v.visible !== false).at(-1);
+        const tags = last?.tags ?? feature.tags ?? {};
+        return {
+          name: tags.name,
+          grade: getGrade(tags)?.v,
+          gradeRef: getGradeReference(tags),
+          style: extractRouteStyle(tags),
+          length: getLength(tags),
+          deleted: true,
+          // Only nodes carry a position in the history: the rematch by distance only runs for them
+          latitude: last?.type === "node" ? last.lat : undefined,
+          longitude: last?.type === "node" ? last.lon : undefined,
+          exists: false,
+        };
+      }
       return {
         name: tags.name,
         grade: getGrade(tags)?.v,
@@ -238,6 +266,75 @@
     };
   });
 
+  $effect(() => {
+    // Deleted elements (issue #494): a recreated route is usually a new node close to the old one.
+    // A single route with the same name within 1 km is the replacement: the log is re-linked to it
+    // right away. Ambiguous matches go through the same review banner as unrecognized imports,
+    // while no match at all leaves the log on the old reference so a later rematch can still find it.
+    const version = localDb.ready ? localDb.dataVersion : undefined;
+    const deletedTicks = atproto.ticks.filter((t) => {
+      if (!t.subject || !t.localId) return false;
+      const info = resolved[`${t.subject.type}-${t.subject.id}`];
+      return info?.deleted === true && info.latitude !== undefined && info.longitude !== undefined;
+    });
+    const toCheck = deletedTicks.filter((t) => {
+      const entry = rematch[t.localId!];
+      return entry === undefined || entry.version !== version;
+    });
+    if (toCheck.length === 0 || !localDb.ready) return;
+    let cancelled = false;
+    (async () => {
+      for (const tick of toCheck) {
+        if (cancelled) return;
+        const info = resolved[`${tick.subject!.type}-${tick.subject!.id}`]!;
+        const oldName = info.name?.trim().toLowerCase();
+        const nearby = await localDb.getNearbyElements(info.latitude!, info.longitude!, 1000);
+        if (cancelled) return;
+        const sameName = nearby.filter((c) => c.name && c.name.trim().toLowerCase() === oldName);
+        if (sameName.length === 1 && oldName) {
+          // Single unambiguous replacement: relink the log to the new element
+          const candidate = sameName[0]!;
+          const entry = Object.values(await localDb.getByOsmRefs([`${candidate.type}-${candidate.id}`]))[0];
+          if (cancelled) return;
+          if (entry) {
+            const feature = entry.data as OsmFeature;
+            await link(tick, {
+              slug: entry.slug,
+              name: feature.tags?.name ?? candidate.name!,
+              feature,
+            });
+          }
+          continue;
+        }
+        if (sameName.length === 0) {
+          // Remember that this dataset version holds no replacement: the log stays on the deleted
+          // element, and a newer dataset (or a later recreation) re-runs the search
+          rematch = { ...rematch, [tick.localId!]: { version, candidates: [] } };
+          continue;
+        }
+        // Several candidates with the same name: fetch their slugs and features for the review banner
+        const refs = sameName.map((c) => `${c.type}-${c.id}`);
+        const entries = Object.values(await localDb.getByOsmRefs(refs));
+        if (cancelled) return;
+        rematch = {
+          ...rematch,
+          [tick.localId!]: {
+            version,
+            candidates: entries.map((e) => ({
+              slug: e.slug,
+              name: (e.data as OsmFeature).tags?.name ?? "Unnamed",
+              grade: getGrade((e.data as OsmFeature).tags ?? {})?.v.v,
+              feature: e.data as OsmFeature,
+            })),
+          },
+        };
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  });
+
   function labelFor(tick: LocalTickEntry): string {
     if (tick.subject) {
       return (
@@ -364,13 +461,22 @@
         continue;
       }
       if (tick.subject) {
-        bucket(
-          "Missing from local data",
-          "Added to your logbook, but referencing map data that is not in your downloaded dataset yet. The data is fully refreshed every few days — come back then to see it placed in the hierarchy.",
-          // A data update only helps when the downloaded dataset is actually stale, i.e. a route
-          // of the logbook was found upstream but is absent from the local snapshot
-          localDb.upstreamChanged,
-        ).ticks.push(tick);
+        const info = resolved[`${tick.subject.type}-${tick.subject.id}`];
+        if (info?.deleted) {
+          bucket(
+            "Deleted from OSM",
+            "The route was deleted from OpenStreetMap. The log keeps its last known name and grade, and is re-linked automatically when the route is recreated nearby.",
+            false,
+          ).ticks.push(tick);
+        } else {
+          bucket(
+            "Missing from local data",
+            "Added to your logbook, but referencing map data that is not in your downloaded dataset yet. The data is fully refreshed every few days — come back then to see it placed in the hierarchy.",
+            // A data update only helps when the downloaded dataset is actually stale, i.e. a route
+            // of the logbook was found upstream but is absent from the local snapshot
+            localDb.upstreamChanged,
+          ).ticks.push(tick);
+        }
       } else {
         bucket(
           "Not in OSM yet",
@@ -623,7 +729,7 @@
       class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-xs"
     >
       <span>
-        Possible matches found in the map data for {rematchFound.length} unrecognized
+        Possible matches found in the map data for {rematchFound.length} unmatched
         {rematchFound.length === 1 ? "log" : "logs"}.
       </span>
       <Button size="xs" variant="outline" onclick={() => (reviewing = true)}>Review</Button>
@@ -776,9 +882,34 @@
           </div>
         {/if}
       {:else if !info?.slug}
-        <p class="text-xs text-muted-foreground">
-          Missing from your downloaded map data: updating your data will place this log under its crag.
-        </p>
+        {#if info?.deleted}
+          <p class="text-xs text-muted-foreground">
+            Deleted from OpenStreetMap — the log keeps its last known name and grade, and its reference so it
+            can be re-linked if the route is recreated.
+          </p>
+        {:else}
+          <p class="text-xs text-muted-foreground">
+            Missing from your downloaded map data: updating your data will place this log under its crag.
+          </p>
+        {/if}
+        {#if linked.length > 0}
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span class="text-muted-foreground">Found in the OSM data:</span>
+            <Select
+              aria-label="Matching OSM route for {labelFor(tick)}"
+              class="w-auto max-w-56"
+              value={linked[0]!.slug}
+              onchange={(e) => onLink(tick, (e.target as HTMLSelectElement).value)}
+            >
+              {#each linked as candidate (candidate.slug)}
+                <option value={candidate.slug}>
+                  {candidate.name}{candidate.grade ? ` (${candidate.grade})` : ""}
+                </option>
+              {/each}
+            </Select>
+            <span class="text-muted-foreground">Changing the route links the log to it.</span>
+          </div>
+        {/if}
       {/if}
     </li>
   {/snippet}
