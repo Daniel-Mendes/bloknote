@@ -4,6 +4,7 @@
   import UserStatsPanel from "./user-stats-panel.svelte";
   import TickImport from "./tick-import.svelte";
   import TicksList from "./ticks-list.svelte";
+  import RemoteLogbook from "./remote-logbook.svelte";
   import { page } from "$app/state";
   import { goto } from "$app/navigation";
   import {
@@ -15,6 +16,10 @@
     type LogbookSortMode,
   } from "./logbook-filter.js";
   import { browser } from "$app/env";
+
+  // Another climber's logbook (issue #516): a ?did= param (DID or handle) shows their public
+  // logs read-only instead of the local logbook
+  const remoteDid = $derived(page.url.searchParams.get("did") || undefined);
 
   let filter = $state<LogbookFilter | undefined>(
     browser ? readLogbookFilterFromParams(page.url.searchParams) : undefined,
@@ -34,20 +39,22 @@
   }
 </script>
 
-  {#if !atproto.configured}
-    <!-- Not connected (issue #263): the same Atmosphere login form as the account page -->
-    <section class="grid gap-4 border-t py-6 sm:grid-cols-[minmax(0,1fr)_minmax(16rem,20rem)] sm:items-start">
-      <div>
-        <h2 class="font-medium">Atmosphere</h2>
-        <p class="mt-1 text-sm text-muted-foreground">
-          Stores your personal climbing activity on the AT Protocol—logbook entries and ascents, comments, star ratings,
-          and bookmarked climbs—in your own data repository, separate from OpenStreetMap.
-        </p>
-      </div>
-      <AtprotoLogin />
-    </section>
-  {:else}
-    <TickImport />
-    <UserStatsPanel {filter} onfilter={setFilter} onlength={() => (sort = "length")} />
-    <TicksList {filter} bind:sort onclear={() => filter && setFilter(filter)} />
-  {/if}
+{#if remoteDid}
+  <RemoteLogbook did={remoteDid} />
+{:else if !atproto.configured}
+  <!-- Not connected (issue #263): the same Atmosphere login form as the account page -->
+  <section class="grid gap-4 border-t py-6 sm:grid-cols-[minmax(0,1fr)_minmax(16rem,20rem)] sm:items-start">
+    <div>
+      <h2 class="font-medium">Atmosphere</h2>
+      <p class="mt-1 text-sm text-muted-foreground">
+        Stores your personal climbing activity on the AT Protocol—logbook entries and ascents, comments, star ratings,
+        and bookmarked climbs—in your own data repository, separate from OpenStreetMap.
+      </p>
+    </div>
+    <AtprotoLogin />
+  </section>
+{:else}
+  <TickImport />
+  <UserStatsPanel {filter} onfilter={setFilter} onlength={() => (sort = "length")} />
+  <TicksList {filter} bind:sort onclear={() => filter && setFilter(filter)} />
+{/if}

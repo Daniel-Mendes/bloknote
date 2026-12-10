@@ -188,6 +188,8 @@ msgstr "Point"
 #: src/routes/explore/+page.svelte
 #: src/routes/print/+page.svelte
 #: src/routes/print/+page.svelte
+#: src/routes/settings/logbook/remote-logbook.svelte
+#: src/routes/settings/logbook/remote-logbook.svelte
 #: src/routes/settings/logbook/tick-import.svelte
 #: src/routes/settings/logbook/ticks-list.svelte
 #: src/routes/settings/logbook/ticks-list.svelte
@@ -5719,4 +5721,30 @@ msgstr ""
 
 #: src/routes/settings/logbook/user-stats-panel.svelte
 msgid "Filter the list for climbs without a star rating"
+msgstr ""
+
+#: src/routes/settings/logbook/remote-logbook.svelte
+msgid "Remote logbook"
+msgstr ""
+
+#. 0: name
+#: src/routes/settings/logbook/remote-logbook.svelte
+msgid "{0}'s logbook"
+msgstr ""
+
+#. 0: did
+#: src/routes/settings/logbook/remote-logbook.svelte
+msgid "Read-only view of another climber's public logs ({0})."
+msgstr ""
+
+#: src/routes/settings/logbook/remote-logbook.svelte
+msgid "View your logbook"
+msgstr ""
+
+#: src/routes/settings/logbook/remote-logbook.svelte
+msgid "Could not load this logbook. The account may not exist, or its repository is unavailable."
+msgstr ""
+
+#: src/routes/settings/logbook/remote-logbook.svelte
+msgid "No public logs."
 msgstr ""
