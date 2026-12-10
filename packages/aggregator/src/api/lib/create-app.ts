@@ -1,3 +1,4 @@
+import { cors } from "hono/cors";
 import type { Schema } from "hono";
 
 import { OpenAPIHono } from "@hono/zod-openapi";
@@ -16,6 +17,8 @@ export function createRouter() {
 
 export default function createApp() {
   const app = createRouter();
+  // Public read API consumed by the static app from other origins (issue #484)
+  app.use("*", cors());
   app.use(requestId()).use(pinoLogger());
 
   app.notFound(notFound);
