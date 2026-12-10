@@ -6,7 +6,9 @@
    */
   import type { Snippet } from "svelte";
   import type { WithChildren } from "bits-ui";
+  import { onMount } from "svelte";
   import { page } from "$app/state";
+  import { afterNavigate, goto } from "$app/navigation";
   import { resolve } from "$app/paths";
 
   import AppSidebar from "#components/shell/sidebar/app-sidebar.svelte";
@@ -42,6 +44,35 @@
     if (id === "/explore") return "Explore";
     return "Bloknote";
   });
+
+  // The back arrow returns to wherever the user was before entering the settings (issue #500):
+  // the last page visited outside of the settings is remembered, so the back button always goes
+  // there instead of walking back through the settings history. It sits in the top bar (issue
+  // #501), where it cannot be mistaken for the button closing the sidebar.
+  const RETURN_STORAGE_KEY = "bloknote:settings-return";
+  let hasPreviousPage = $state(false);
+  onMount(() => {
+    hasPreviousPage = window.history.length > 1;
+  });
+  afterNavigate((navigation) => {
+    const from = navigation.from?.url;
+    if (from && !from.pathname.startsWith(resolve("/settings"))) {
+      try {
+        sessionStorage.setItem(RETURN_STORAGE_KEY, from.pathname + from.search);
+      } catch {
+        // Session storage unavailable: the back button falls back to the map
+      }
+    }
+  });
+  function goBack() {
+    let target: string | null = null;
+    try {
+      target = sessionStorage.getItem(RETURN_STORAGE_KEY);
+    } catch {
+      // Session storage unavailable: fall back to the map
+    }
+    void goto(target ?? resolve("world"));
+  }
 </script>
 
 <svelte:head>
@@ -101,6 +132,18 @@
         </div>
       {/if}
       <UndoControls />
+      {#if !world && hasPreviousPage}
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          class="-me-1"
+          aria-label="Go back"
+          title="Go back"
+          onclick={goBack}
+        >
+          <span class="icon-[lucide--arrow-left] shrink-0 size-4"></span>
+        </Button>
+      {/if}
       {#if world}
         <ProfileButton />
       {/if}

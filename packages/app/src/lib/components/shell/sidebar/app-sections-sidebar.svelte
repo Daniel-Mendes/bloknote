@@ -1,11 +1,10 @@
 <script lang="ts">
   /**
    * The shell sidebar for the non-map pages (issues #497, #499, #500): the settings sections, or
-   * the docs sections when browsing the docs. The footer holds the Docs, About and GitHub links.
+   * the docs sections when browsing the docs. The footer holds the Docs and About links; the back
+   * arrow lives in the top bar (issue #501).
    */
-  import { onMount } from "svelte";
   import { page } from "$app/state";
-  import { afterNavigate, goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import * as Sidebar from "#components/ui/sidebar/index.js";
   import { DOC_SECTIONS } from "#lib/data/docs-sections.js";
@@ -28,34 +27,6 @@
   const userSections = DOC_SECTIONS.filter((s) => s.audience === "user");
   const technicalSections = DOC_SECTIONS.filter((s) => s.audience === "technical");
 
-  // The back arrow returns to wherever the user was before entering the settings (issue #500):
-  // the last page visited outside of the settings is remembered, so the back button always goes
-  // there instead of walking back through the settings history.
-  const RETURN_STORAGE_KEY = "bloknote:settings-return";
-  let hasPreviousPage = $state(false);
-  onMount(() => {
-    hasPreviousPage = window.history.length > 1;
-  });
-  afterNavigate((navigation) => {
-    const from = navigation.from?.url;
-    if (from && !from.pathname.startsWith(resolve("/settings"))) {
-      try {
-        sessionStorage.setItem(RETURN_STORAGE_KEY, from.pathname + from.search);
-      } catch {
-        // Session storage unavailable: the back button falls back to the map
-      }
-    }
-  });
-  function goBack() {
-    let target: string | null = null;
-    try {
-      target = sessionStorage.getItem(RETURN_STORAGE_KEY);
-    } catch {
-      // Session storage unavailable: fall back to the map
-    }
-    void goto(target ?? resolve("world"));
-  }
-
   let aboutOpen = $state(false);
 </script>
 
@@ -66,17 +37,6 @@
         <BloknoteLogo class="size-4" />
         Bloknote
       </a>
-      {#if !inDocs && hasPreviousPage}
-        <button
-          type="button"
-          class="ms-auto rounded-md p-1 text-muted-foreground transition-colors hover:text-foreground"
-          aria-label="Go back"
-          title="Go back"
-          onclick={goBack}
-        >
-          <span class="icon-[lucide--arrow-left] shrink-0 size-4"></span>
-        </button>
-      {/if}
     </div>
   </Sidebar.Header>
   <Sidebar.Content>
@@ -135,15 +95,6 @@
         <Sidebar.MenuButton onclick={() => (aboutOpen = true)} class="text-muted-foreground hover:text-foreground">
           <span class="icon-[lucide--info] shrink-0 size-4"></span>
           About Bloknote
-        </Sidebar.MenuButton>
-      </Sidebar.MenuItem>
-      <Sidebar.MenuItem>
-        <Sidebar.MenuButton>
-          {#snippet child({ props })}
-            <a {...props} href="https://github.com/ecstrema/bloknote" target="_blank" rel="noopener noreferrer">
-              <span class="icon-[lucide--github] shrink-0 size-4"></span>
-            </a>
-          {/snippet}
         </Sidebar.MenuButton>
       </Sidebar.MenuItem>
     </Sidebar.Menu>

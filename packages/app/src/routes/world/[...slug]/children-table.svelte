@@ -102,9 +102,6 @@
           role="link"
           onclick={(event) => clickRow(slug, event)}
           onkeydown={(event) => keyRow(slug, event)}
-          onmouseenter={(event) =>
-            sidebarChartPreview.show(child, slug, event.currentTarget as HTMLElement)}
-          onmouseleave={() => sidebarChartPreview.scheduleClose()}
         >
           <Table.Cell class="font-medium">
             <a href={resolve("/world/[...slug]", { slug })}>
@@ -118,8 +115,14 @@
               </span>
             {/if}
           </Table.Cell>
+          <!-- The graph popup opens from the tiny chart only, not from the whole row (issue #502) -->
           <Table.Cell class="w-32">
-            <MiniSectorStats {slug} />
+            <MiniSectorStats
+              {slug}
+              onmouseenter={(event) =>
+                sidebarChartPreview.show(child, slug, event.currentTarget as HTMLElement)}
+              onmouseleave={() => sidebarChartPreview.scheduleClose()}
+            />
           </Table.Cell>
           <Table.Cell class="w-8 text-center">
             {#if ticked(slug, child.feature)}

@@ -4050,8 +4050,9 @@ msgstr ""
 msgid "Unique climbed locations"
 msgstr ""
 
-#~ msgid "Climbs by difficulty"
-#~ msgstr ""
+#: src/routes/world/[...slug]/mini-sector-stats.svelte
+msgid "Climbs by difficulty"
+msgstr ""
 
 #~ msgid "Tick count by grade"
 #~ msgstr ""
@@ -5681,8 +5682,8 @@ msgstr ""
 msgid "from {0} vote{1}"
 msgstr ""
 
-#: src/lib/components/shell/sidebar/app-sections-sidebar.svelte
-#: src/lib/components/shell/sidebar/app-sections-sidebar.svelte
+#: src/lib/components/shell/app-shell.svelte
+#: src/lib/components/shell/app-shell.svelte
 msgid "Go back"
 msgstr ""
 
