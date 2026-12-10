@@ -98,7 +98,7 @@ export function sendPoints(data: LogbookTickDatum[]): SendPoint[] {
 }
 
 export function calendarDays(data: LogbookTickDatum[], now = new Date(), yearOffset = 0) {
-  // Ascent style of every tick per day: the calendar draws a small pie per day with it (issue #493)
+  // Ascent style of every tick per day: the calendar shows the breakdown of the hovered day (issue #506)
   const byDay = new Map<string, string[]>();
   for (const item of data) {
     const day = item.tick.climbedAt?.slice(0, 10);

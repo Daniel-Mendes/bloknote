@@ -13,12 +13,31 @@
   }: {
     title: string;
     action?: Snippet;
-    /** Clicking the title or the expand icon toggles full width in the grid (issue #485) */
+    /** Clicking the title, the expand icon, or the chart body toggles full width (issue #485, #507) */
     expandable?: boolean;
     expanded?: boolean;
     onexpand?: () => void;
     children: Snippet;
   } = $props();
+
+  /** Clicking the chart body expands it (issue #507): the charts' bars, dots and filter buttons
+   * keep their own behavior, so clicks on interactive elements are ignored. Attached with an
+   * action: the chart body is not an interactive element, so the click belongs to it. */
+  function expandOnClick(node: HTMLElement, toggle?: () => void) {
+    let listener: ((event: MouseEvent) => void) | undefined;
+    function set(toggle?: () => void) {
+      if (listener) node.removeEventListener("click", listener);
+      listener = undefined;
+      if (!toggle) return;
+      listener = (event) => {
+        if ((event.target as HTMLElement).closest('a, button, [role="button"]')) return;
+        toggle();
+      };
+      node.addEventListener("click", listener);
+    }
+    set(toggle);
+    return { update: set, destroy: () => set() };
+  }
 </script>
 
 <section class={cn("flex min-w-0 flex-col gap-2 rounded-md border p-3.5", expanded && "lg:col-span-2")}>
@@ -51,5 +70,7 @@
       {@render action?.()}
     {/if}
   </div>
-  {@render children()}
+  <div use:expandOnClick={expandable && onexpand ? onexpand : undefined}>
+    {@render children()}
+  </div>
 </section>

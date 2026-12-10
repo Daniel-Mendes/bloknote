@@ -4977,8 +4977,9 @@ msgstr ""
 msgid "One year forward"
 msgstr ""
 
-#~ msgid "Darker squares mean more logs. Drag to select a date range."
-#~ msgstr ""
+#: src/routes/settings/logbook/logbook-calendar.svelte
+msgid "Darker squares mean more logs. Drag to select a date range."
+msgstr ""
 
 #~ msgid "Scroll to zoom, drag to pan, double-click to reset"
 #~ msgstr ""
@@ -5605,9 +5606,8 @@ msgstr ""
 msgid "Scroll to zoom, drag to pan"
 msgstr ""
 
-#: src/routes/settings/logbook/logbook-send-scatter.svelte
-msgid "No sends in the visible range. Double-click to reset the zoom."
-msgstr ""
+#~ msgid "No sends in the visible range. Double-click to reset the zoom."
+#~ msgstr ""
 
 #: src/routes/settings/logbook/logbook-send-scatter.svelte
 msgid "Unnamed climb"
@@ -5626,9 +5626,8 @@ msgstr ""
 msgid "Not part of a list yet."
 msgstr ""
 
-#: src/routes/settings/logbook/logbook-calendar.svelte
-msgid "Darker squares mean more logs; the pie shows the ascent styles. Drag to select a date range."
-msgstr ""
+#~ msgid "Darker squares mean more logs; the pie shows the ascent styles. Drag to select a date range."
+#~ msgstr ""
 
 #: src/routes/settings/logbook/ticks-list.svelte
 msgid "The route was deleted from OpenStreetMap. The log keeps its last known name and grade, and is re-linked automatically when the route is recreated nearby."

@@ -75,20 +75,40 @@
     return count ? 0.3 + (count / max) * 0.7 : 0.08;
   }
 
-  /** Semi-transparent pie of the day's ascent styles, drawn over the activity square (issue #493) */
-  function pieSlice(cx: number, cy: number, r: number, start: number, end: number): string {
-    const x0 = cx + r * Math.cos(start);
-    const y0 = cy + r * Math.sin(start);
-    const x1 = cx + r * Math.cos(end);
-    const y1 = cy + r * Math.sin(end);
-    const large = end - start > Math.PI ? 1 : 0;
-    return `M ${cx} ${cy} L ${x0} ${y0} A ${r} ${r} 0 ${large} 1 ${x1} ${y1} Z`;
+  /** The day hovered in the grid: its ascent-style breakdown shows above the chart (issue #506) */
+  let hovered = $state<(typeof days)[number]>();
+
+  /** Attached with an action: the plain chart wrapper is not an interactive element */
+  function clearHoverOnLeave(node: HTMLElement) {
+    const listener = () => (hovered = undefined);
+    node.addEventListener("mouseleave", listener);
+    return { destroy: () => node.removeEventListener("mouseleave", listener) };
   }
+
+  /** Count of the hovered day's logs per ascent style, in a stable order */
+  const hoveredKinds = $derived.by(() => {
+    if (!hovered || hovered.kinds.length === 0) return [];
+    const counts = new Map<string, number>();
+    for (const kind of hovered.kinds) counts.set(kind, (counts.get(kind) ?? 0) + 1);
+    return [...counts.entries()];
+  });
 </script>
 
 <div class="flex items-center justify-between gap-2">
-  <p class="text-[11px] text-muted-foreground">
-    Darker squares mean more logs; the pie shows the ascent styles. Drag to select a date range.
+  <!-- The hovered day's ascent-style breakdown replaces the hint while hovering (issue #506) -->
+  <p class="min-h-4 text-[11px] text-muted-foreground">
+    {#if hovered && hovered.count > 0}
+      <span class="font-medium text-foreground">{hovered.key}</span> · {hovered.count}
+      {hovered.count === 1 ? "log" : "logs"}
+      {#each hoveredKinds as [kind, count] (kind)}
+        <span class="ms-2 inline-flex items-center gap-1">
+          <span class="size-2 rounded-xs" style:background-color={ascentColor(kind)}></span>
+          {count} {kind}
+        </span>
+      {/each}
+    {:else}
+      Darker squares mean more logs. Drag to select a date range.
+    {/if}
   </p>
   <div class="flex items-center gap-1">
     <span class="text-[11px] tabular-nums text-muted-foreground">
@@ -102,7 +122,7 @@
     </Button>
   </div>
 </div>
-<div class="w-full pb-1" bind:clientWidth={width}>
+<div class="w-full pb-1" bind:clientWidth={width} use:clearHoverOnLeave>
   {#if width > 0}
     <Chart
       data={days}
@@ -129,7 +149,10 @@
             aria-label="Filter {day.key}: {day.count} logs"
             aria-pressed={active || inSelection}
             onpointerdown={(event) => pointerDown(day, event)}
-            onpointerenter={() => pointerEnter(day)}
+            onpointerenter={() => {
+              pointerEnter(day);
+              hovered = day;
+            }}
             onkeydown={(event) => {
               if (day.count > 0 && (event.key === "Enter" || event.key === " ")) onclick(day.key);
             }}
@@ -147,25 +170,6 @@
               stroke={active || inSelection ? "var(--foreground)" : undefined}
               stroke-width={1}
             />
-            {#if day.kinds.length > 0}
-              <!-- Pie of the day's ascent styles, in the colors of the ascent bar chart (issue #493) -->
-              {@const cell = Math.min(context.xScale.bandwidth?.() ?? 0, context.yScale.bandwidth?.() ?? 0)}
-              {@const r = Math.max(0, cell / 2 - 1)}
-              {@const cx = context.xScale(day.week) + (context.xScale.bandwidth?.() ?? 0) / 2}
-              {@const cy = context.yScale(day.weekday) + (context.yScale.bandwidth?.() ?? 0) / 2}
-              {#if day.kinds.length === 1}
-                <circle {cx} {cy} {r} fill={ascentColor(day.kinds[0]!)} opacity={0.75} />
-              {:else}
-                {@const step = (Math.PI * 2) / day.kinds.length}
-                {#each day.kinds as kind, i (i)}
-                  <path
-                    d={pieSlice(cx, cy, r, -Math.PI / 2 + i * step, -Math.PI / 2 + (i + 1) * step)}
-                    fill={ascentColor(kind)}
-                    opacity={0.75}
-                  />
-                {/each}
-              {/if}
-            {/if}
           </g>
         {/each}
       </Layer>

@@ -29,7 +29,6 @@
   const maximum = $derived(Math.max(1, ...data.map((point) => point.reference)));
   /** Reference → displayed grade, for the y axis labels (issue #398) */
   const refLabels = $derived(new Map(data.map((point) => [point.reference, point.grade])));
-  const refTicks = $derived([...new Set(data.map((point) => point.reference))].sort((a, b) => a - b));
 
   // -------------------------------------------------------------------------------------------
   // Zoom & pan of the time axis (issue #485): wheel zooms anchored at the pointer, dragging pans,
@@ -49,6 +48,25 @@
   const visible = $derived(data.filter((point) => point.date >= xDomain[0] && point.date <= xDomain[1]));
   const zoomed = $derived(!!view);
   const fullSpan = $derived(fullDomain[1].getTime() - fullDomain[0].getTime());
+
+  // The y axis adapts to the zoom (issue #510): the domain spans the visible sends only, with
+  // evenly spaced numeric ticks labeled with their grade.
+  const visibleMaximum = $derived(Math.max(1, ...visible.map((point) => point.reference)));
+  const yDomain = $derived([0, (visible.length > 0 ? visibleMaximum : maximum) * 1.05] as [number, number]);
+
+  /** Grade label of the nearest known reference, for the evenly spaced y ticks (issue #510) */
+  function gradeLabelFor(value: number): string {
+    let best: string | undefined;
+    let bestDistance = Infinity;
+    for (const [reference, label] of refLabels) {
+      const distance = Math.abs(reference - value);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        best = label;
+      }
+    }
+    return best ?? "";
+  }
 
   function plotWidth(): number {
     return Math.max(1, width - PADDING.left - PADDING.right);
@@ -170,13 +188,13 @@
   }}
   ondblclick={resetView}
 >
-  {#if width > 0 && visible.length > 0}
+  {#if width > 0 && data.length > 0}
     <Chart
       data={visible}
       x="date"
       y="reference"
       xDomain={xDomain}
-      yDomain={[0, maximum * 1.05]}
+      {yDomain}
       xScale={scaleUtc()}
       yScale={scaleLinear()}
       {width}
@@ -185,7 +203,7 @@
     >
       {#snippet children()}
         <Layer role="img" aria-label="Sends over time">
-          <Axis placement="left" grid rule={false} ticks={refTicks} format={(v) => refLabels.get(v) ?? ""} />
+          <Axis placement="left" grid rule={false} format={gradeLabelFor} />
           <Axis placement="bottom" rule={false} />
           {#each visible as point, i (i)}
             <Point d={point}>
@@ -214,8 +232,6 @@
         </Layer>
       {/snippet}
     </Chart>
-  {:else if width > 0}
-    <p class="py-8 text-center text-xs text-muted-foreground">No sends in the visible range. Double-click to reset the zoom.</p>
   {/if}
   {#if hovered}
     <ChartTooltip x={tipX} y={tipY}>

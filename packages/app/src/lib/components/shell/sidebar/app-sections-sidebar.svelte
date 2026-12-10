@@ -16,8 +16,8 @@
 
   const sections = [
     { label: "Settings", href: resolve("/settings"), exact: true },
-    { label: "Logbook", href: resolve("/settings/logbook"), exact: false },
     { label: "Account", href: resolve("/settings/account"), exact: false },
+    { label: "Logbook", href: resolve("/settings/logbook"), exact: false },
   ];
 
   function isActive(href: string, exact: boolean): boolean {
@@ -45,10 +45,12 @@
            (issue #499). No settings item shows up here. -->
       <Sidebar.Group>
         <Sidebar.GroupContent>
-          <Sidebar.Menu>
+          <!-- Less compact than the map sidebar: the settings/docs pages have plenty of space
+               below the sections (issue #504) -->
+          <Sidebar.Menu class="gap-1">
             {#each userSections as section (section.id)}
               <Sidebar.MenuItem>
-                <Sidebar.MenuButton href={resolve("/docs/[section]", { section: section.id })} isActive={isActive(resolve("/docs/[section]", { section: section.id }), false)}>
+                <Sidebar.MenuButton size="lg" href={resolve("/docs/[section]", { section: section.id })} isActive={isActive(resolve("/docs/[section]", { section: section.id }), false)}>
                   {section.title}
                 </Sidebar.MenuButton>
               </Sidebar.MenuItem>
@@ -56,7 +58,7 @@
             <Sidebar.Separator />
             {#each technicalSections as section (section.id)}
               <Sidebar.MenuItem>
-                <Sidebar.MenuButton href={resolve("/docs/[section]", { section: section.id })} isActive={isActive(resolve("/docs/[section]", { section: section.id }), false)}>
+                <Sidebar.MenuButton size="lg" href={resolve("/docs/[section]", { section: section.id })} isActive={isActive(resolve("/docs/[section]", { section: section.id }), false)}>
                   {section.title}
                 </Sidebar.MenuButton>
               </Sidebar.MenuItem>
@@ -67,10 +69,10 @@
     {:else}
       <Sidebar.Group>
         <Sidebar.GroupContent>
-          <Sidebar.Menu>
+          <Sidebar.Menu class="gap-1">
             {#each sections as section (section.href)}
               <Sidebar.MenuItem>
-                <Sidebar.MenuButton href={section.href} isActive={isActive(section.href, section.exact)}>
+                <Sidebar.MenuButton size="lg" href={section.href} isActive={isActive(section.href, section.exact)}>
                   {section.label}
                 </Sidebar.MenuButton>
               </Sidebar.MenuItem>
