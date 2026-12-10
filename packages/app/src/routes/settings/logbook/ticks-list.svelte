@@ -529,6 +529,8 @@
   const SAVE_DELAY_MS = 2500;
   const saveTimers: Record<string, ReturnType<typeof setTimeout>> = {};
   let saving = $state<Record<string, boolean>>({});
+  /** Local id of the log whose comment field is expanded to its own row (issue #511) */
+  let commentExpanded = $state<string>();
 
   function scheduleSave(tick: LocalTickEntry) {
     const id = tick.localId!;
@@ -845,14 +847,18 @@
             <span aria-hidden="true" class="icon-[lucide--trash-2] size-3.5"></span>
           </Button>
         </span>
+        <!-- Compact comment (issue #511): a small field on the log's row, expanding to its own
+             full-width row when clicked (focused) -->
+        <Input
+          class={commentExpanded === tick.localId ? "w-full text-xs" : "min-w-16 w-auto flex-1 text-xs"}
+          value={tick.comment ?? ""}
+          placeholder="Comment"
+          aria-label="Comment on {labelFor(tick)}"
+          onfocus={() => (commentExpanded = tick.localId!)}
+          onblur={() => (commentExpanded = undefined)}
+          oninput={(e) => setComment(tick, (e.target as HTMLInputElement).value)}
+        />
       </div>
-      <Input
-        class="w-full text-xs"
-        value={tick.comment ?? ""}
-        placeholder="Comment"
-        aria-label="Comment on {labelFor(tick)}"
-        oninput={(e) => setComment(tick, (e.target as HTMLInputElement).value)}
-      />
 
       {#if !tick.subject}
         <p class="text-xs text-muted-foreground">
