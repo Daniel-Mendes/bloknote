@@ -1697,7 +1697,6 @@ msgid "Comments ({0})"
 msgstr "Kommentare ({0})"
 
 #: src/lib/components/shell/app-shell.svelte
-#: src/lib/components/shell/sidebar/app-sections-sidebar.svelte
 #: src/routes/+page.svelte
 msgid "Docs"
 msgstr "Docs"
@@ -1787,8 +1786,8 @@ msgstr[1] "# Objekte geändert"
 
 #. 0: days
 #. 0: days
+#: src/lib/components/about-dialog.svelte
 #: src/routes/+layout.svelte
-#: src/routes/settings/about-dialog.svelte
 msgid "{0} days ago"
 msgstr "vor {0} Tagen"
 
@@ -3015,68 +3014,65 @@ msgstr ""
 #~ msgid "Bloknote{0}"
 #~ msgstr ""
 
-#: src/routes/settings/+page.svelte
-#: src/routes/settings/+page.svelte
-#: src/routes/settings/about-dialog.svelte
+#: src/lib/components/about-dialog.svelte
 msgid "About Bloknote"
 msgstr ""
 
-#: src/routes/settings/+page.svelte
-msgid "What Bloknote is, the version you are running, and the state of your downloaded data"
-msgstr ""
+#~ msgid "What Bloknote is, the version you are running, and the state of your downloaded data"
+#~ msgstr ""
 
-#: src/routes/settings/about-dialog.svelte
+#: src/lib/components/about-dialog.svelte
 msgid "Full dataset downloaded"
 msgstr ""
 
 #. 0: Math.min(100, Math.round((localDb.loaded / localDb.total) * 100))
-#: src/routes/settings/about-dialog.svelte
+#: src/lib/components/about-dialog.svelte
 msgid "Downloading… {0}%"
 msgstr ""
 
-#: src/routes/settings/about-dialog.svelte
+#: src/lib/components/about-dialog.svelte
 msgid "Downloading…"
 msgstr ""
 
-#: src/routes/settings/about-dialog.svelte
+#: src/lib/components/about-dialog.svelte
 msgid "Local storage unavailable"
 msgstr ""
 
-#: src/routes/settings/about-dialog.svelte
+#: src/lib/components/about-dialog.svelte
 msgid "Only the pages you visited are stored"
 msgstr ""
 
-#: src/routes/settings/about-dialog.svelte
+#: src/lib/components/about-dialog.svelte
 msgid "A free and open-source climbing directory built on OpenStreetMap: the places and their grades come straight from the map, your edits are changesets on OpenStreetMap, and your logbook lives on the AT Protocol. Read the <0>documentation</0> for the details."
 msgstr ""
 
-#: src/routes/settings/about-dialog.svelte
+#: src/lib/components/about-dialog.svelte
 msgid "Version"
 msgstr ""
 
 #. 0: dataAgeLabel(); 1: localDb.dataVersion ?? "none"
-#: src/routes/settings/about-dialog.svelte
+#: src/lib/components/about-dialog.svelte
 msgid "<0>Climbing data</0> from {0} (version {1})"
 msgstr ""
 
-#: src/routes/settings/about-dialog.svelte
+#: src/lib/components/about-dialog.svelte
 msgid "Checking…"
 msgstr ""
 
-#: src/routes/settings/about-dialog.svelte
+#: src/lib/components/about-dialog.svelte
 msgid "Check for updates"
 msgstr ""
 
-#: src/routes/settings/about-dialog.svelte
+#: src/lib/components/about-dialog.svelte
 msgid "Reload to update"
 msgstr ""
 
-#: src/routes/settings/about-dialog.svelte
+#: src/lib/components/about-dialog.svelte
 msgid "Download new climbing data"
 msgstr ""
 
 #. 0: checkedLabel
-#: src/routes/settings/about-dialog.svelte
+#: src/lib/components/about-dialog.svelte
 msgid "Everything is up to date (checked at {0})."
 msgstr ""
 
@@ -3086,8 +3082,8 @@ msgstr ""
 #~ msgid "Report an issue"
 #~ msgstr ""
 
+#: src/lib/components/about-dialog.svelte
 #: src/lib/components/error-dialog.svelte
-#: src/routes/settings/about-dialog.svelte
 msgid "Close"
 msgstr ""
 
@@ -3567,6 +3563,7 @@ msgstr ""
 msgid "How climbing areas are carved out of the world map."
 msgstr ""
 
+#: src/lib/components/shell/sidebar/app-sections-sidebar.svelte
 #: src/routes/+page.svelte
 msgid "<0/> Docs"
 msgstr ""
@@ -3705,9 +3702,8 @@ msgstr ""
 msgid "Comments"
 msgstr ""
 
-#: src/lib/components/route-rating.svelte
-msgid "Your rating"
-msgstr ""
+#~ msgid "Your rating"
+#~ msgstr ""
 
 #: src/lib/components/route-rating.svelte
 #: src/lib/components/route-rating.svelte
@@ -4399,23 +4395,23 @@ msgstr ""
 #~ msgid "Your ticks are still visible below, but syncing them needs you to reconnect your account."
 #~ msgstr ""
 
-#: src/routes/settings/about-dialog.svelte
+#: src/lib/components/about-dialog.svelte
 msgid "Delete all downloaded climbing data? It will be re-downloaded from scratch."
 msgstr ""
 
-#: src/routes/settings/about-dialog.svelte
+#: src/lib/components/about-dialog.svelte
 msgid "Reset the app? Offline caching is disabled and the page reloads from the network."
 msgstr ""
 
-#: src/routes/settings/about-dialog.svelte
+#: src/lib/components/about-dialog.svelte
 msgid "Clear downloaded data"
 msgstr ""
 
-#: src/routes/settings/about-dialog.svelte
+#: src/lib/components/about-dialog.svelte
 msgid "Reset the app"
 msgstr ""
 
-#: src/routes/settings/about-dialog.svelte
+#: src/lib/components/about-dialog.svelte
 msgid "Clearing the data forces a full redownload on the next load. Resetting the app additionally disables offline caching (the service worker) and drops the cached app files."
 msgstr ""
 
@@ -4461,15 +4457,15 @@ msgstr ""
 msgid "Try again"
 msgstr ""
 
-#: src/routes/settings/about-dialog.svelte
+#: src/lib/components/about-dialog.svelte
 msgid "<0/> Star on GitHub"
 msgstr ""
 
-#: src/routes/settings/about-dialog.svelte
+#: src/lib/components/about-dialog.svelte
 msgid "<0/> Report an issue"
 msgstr ""
 
-#: src/routes/settings/about-dialog.svelte
+#: src/lib/components/about-dialog.svelte
 msgid "<0/> Join the chat"
 msgstr ""
 
@@ -5512,12 +5508,12 @@ msgstr ""
 msgid "<0/> Comment"
 msgstr ""
 
-#. 0: summary.ratings.count; 1: summary.ratings.count === 1 ? "" \\: "s"
+#. 0: stats.count; 1: stats.count === 1 ? "" \\: "s"
 #: src/lib/components/route-rating.svelte
 msgid "{0} rating{1} from the community"
 msgstr ""
 
-#. 0: summary.ticks.count; 1: summary.ticks.count === 1 ? "" \\: "s"
+#. 0: summaryData.ticks.count; 1: summaryData.ticks.count === 1 ? "" \\: "s"
 #: src/lib/components/route-rating.svelte
 msgid "{0} logged ascent{1}"
 msgstr ""
@@ -5675,3 +5671,24 @@ msgstr ""
 #: src/lib/components/bookmark-button.svelte
 msgid "<0/> Remove bookmark"
 msgstr ""
+
+#: src/lib/components/route-rating.svelte
+msgid "Rating"
+msgstr ""
+
+#. 0: stats.count; 1: stats.count === 1 ? "" \\: "s"
+#: src/lib/components/route-rating.svelte
+msgid "from {0} vote{1}"
+msgstr ""
+
+#: src/lib/components/shell/sidebar/app-sections-sidebar.svelte
+#: src/lib/components/shell/sidebar/app-sections-sidebar.svelte
+msgid "Go back"
+msgstr ""
+
+#: src/lib/components/shell/sidebar/app-sections-sidebar.svelte
+msgid "<0/> About Bloknote"
+msgstr ""
+
+#~ msgid "GitHub repository"
+#~ msgstr ""

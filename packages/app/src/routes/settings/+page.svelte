@@ -17,7 +17,6 @@
   import { setMode, userPrefersMode } from "#lib/data/mode.svelte.js";
   import { atproto } from "#lib/data/network/atproto.svelte.js";
   import { settings } from "#lib/data/settings.svelte.js";
-  import AboutDialog from "./about-dialog.svelte";
   import {
     gradingScales,
     type GradingScaleType,
@@ -65,7 +64,6 @@
 
   /** Scale hovered in the tables, shown on the left; falls back to the effective scales */
   let inspected = $state<ScaleInfo>();
-  let aboutOpen = $state(false);
   const defaultDetails = $derived(
     (["route", "boulder", "viaFerrata"] as const)
       .map((type) => getScale(gradingScales.effective(type)))
@@ -322,19 +320,3 @@
     <MapProviderToggles />
   </section>
 
-  <section
-    class="grid gap-4 border-b py-6 sm:grid-cols-[minmax(0,1fr)_minmax(16rem,20rem)] sm:items-center"
-  >
-    <div>
-      <h2 class="font-medium">About Bloknote</h2>
-      <p class="mt-1 text-sm text-muted-foreground">
-        What Bloknote is, the version you are running, and the state of your
-        downloaded data
-      </p>
-    </div>
-    <Button variant="outline" onclick={() => (aboutOpen = true)}>
-      About Bloknote
-    </Button>
-  </section>
-
-<AboutDialog bind:open={aboutOpen} />

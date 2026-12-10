@@ -1,6 +1,7 @@
 <script lang="ts">
   // The shell (sidebar with the sections) moved into the root layout (issue #497): the settings
-  // layout only keeps the legacy ?tab= redirect
+  // layout only keeps the legacy ?tab= redirect, and centers the content with a limited width
+  // like before (issue #500)
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { resolve } from "$app/paths";
@@ -19,5 +20,7 @@
   });
 </script>
 
-{@render children?.()}
+<div class="mx-auto w-full max-w-5xl">
+  {@render children?.()}
+</div>
 
