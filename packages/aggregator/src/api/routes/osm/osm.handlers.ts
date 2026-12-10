@@ -1,0 +1,67 @@
+import { AppRouteHandler } from "../../lib/types";
+import * as HttpStatusCodes from "../../http-status-codes.ts";
+
+import {
+  OsmBookmarksRoute,
+  OsmCommentsRoute,
+  OsmRatingsRoute,
+  OsmSummaryRoute,
+  OsmTicksRoute,
+} from "./osm.routes";
+
+import * as commentsRepository from "../../../repositories/osm/comments.repository.ts";
+import * as ticksRepository from "../../../repositories/osm/ticks.repository.ts";
+import * as bookmarksRepository from "../../../repositories/osm/bookmarks.repository.ts";
+import * as ratingsRepository from "../../../repositories/osm/ratings.repository.ts";
+import * as summaryRepository from "../../../repositories/osm/summary.repository.ts";
+
+export const summary: AppRouteHandler<OsmSummaryRoute> = async (c) => {
+  const { osm_type, osm_id } = c.req.valid("param");
+
+  const summary = summaryRepository.getSummary(osm_type, osm_id);
+
+  return c.json(
+    {
+      ratings: {
+        count: summary.ratings_count,
+        average: summary.ratings_average,
+      },
+      bookmarks: { count: summary.bookmarks_count },
+      ticks: { count: summary.ticks_count },
+      comments: { count: summary.comments_count },
+    },
+    HttpStatusCodes.OK,
+  );
+};
+
+export const comments: AppRouteHandler<OsmCommentsRoute> = async (c) => {
+  const { osm_type, osm_id } = c.req.valid("param");
+
+  const comments = commentsRepository.list(osm_type, osm_id);
+
+  return c.json(comments, HttpStatusCodes.OK);
+};
+
+export const ticks: AppRouteHandler<OsmTicksRoute> = async (c) => {
+  const { osm_type, osm_id } = c.req.valid("param");
+
+  const ticks = ticksRepository.list(osm_type, osm_id);
+
+  return c.json(ticks, HttpStatusCodes.OK);
+};
+
+export const bookmarks: AppRouteHandler<OsmBookmarksRoute> = async (c) => {
+  const { osm_type, osm_id } = c.req.valid("param");
+
+  const bookmarks = bookmarksRepository.list(osm_type, osm_id);
+
+  return c.json(bookmarks, HttpStatusCodes.OK);
+};
+
+export const ratings: AppRouteHandler<OsmRatingsRoute> = async (c) => {
+  const { osm_type, osm_id } = c.req.valid("param");
+
+  const ratings = ratingsRepository.list(osm_type, osm_id);
+
+  return c.json(ratings, HttpStatusCodes.OK);
+};

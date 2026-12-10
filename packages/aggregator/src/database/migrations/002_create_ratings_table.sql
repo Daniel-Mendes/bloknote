@@ -10,8 +10,10 @@ CREATE TABLE IF NOT EXISTS ratings (
   rating INTEGER NOT NULL
     CHECK (rating BETWEEN 0 AND 120),
 
-  created_at TEXT,
-  indexed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  created_at TEXT NOT NULL,
+  indexed_at TEXT NOT NULL DEFAULT (
+    strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+  )
 );
 
 CREATE INDEX IF NOT EXISTS idx_ratings_subject

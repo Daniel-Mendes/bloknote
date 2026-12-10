@@ -1,21 +1,29 @@
-import { Hono } from "hono";
+import { env } from "../config/env";
 
-import summary from "./routes/osm/summary";
-import ratings from "./routes/osm/ratings";
-import bookmarks from "./routes/osm/bookmarks";
-import comments from "./routes/osm/comments";
-import ticks from "./routes/osm/ticks";
+import configureOpenAPI from "./lib/configure-openapi";
+import createApp, { createRouter } from "./lib/create-app";
 
-const app = new Hono().basePath("/v1");
+import health from "./routes/health.route.ts";
+import osmRoutes from "./routes/osm/osm.index.ts";
 
-app.route("/", summary);
-app.route("/", ratings);
-app.route("/", bookmarks);
-app.route("/", comments);
-app.route("/", ticks);
+const app = createApp();
 
-app.get("/health", (c) => {
-  return c.json({ status: "ok" });
+configureOpenAPI(app);
+
+// Health check (no /v1 prefix)
+app.route("/", health);
+
+// Versioned API
+const api = createRouter().basePath(env.API_BASE_PATH);
+
+const routes = [osmRoutes];
+
+routes.forEach((route) => {
+  api.route("/", route);
 });
+
+app.route("/", api);
+
+export type AppType = typeof app;
 
 export default app;

@@ -17,8 +17,10 @@ CREATE TABLE IF NOT EXISTS ticks (
   location_hint TEXT CHECK (json_valid(location_hint)),
 
   climbed_at TEXT,
-  created_at TEXT,
-  indexed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  created_at TEXT NOT NULL,
+  indexed_at TEXT NOT NULL DEFAULT (
+    strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+  )
 );
 
 CREATE INDEX IF NOT EXISTS idx_ticks_subject

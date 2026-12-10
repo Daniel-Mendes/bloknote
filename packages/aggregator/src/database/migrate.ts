@@ -10,7 +10,7 @@ export async function migrate() {
   );
 `);
 
-  const migrationsDirectory = join(import.meta.dir, "./migrations");
+  const migrationsDirectory = join(import.meta.dir, "migrations");
 
   const migrations = (await readdir(migrationsDirectory))
     .filter((file) => file.endsWith(".sql"))
@@ -37,3 +37,5 @@ export async function migrate() {
     console.log(`Applied migration: ${migration}`);
   }
 }
+
+await migrate();

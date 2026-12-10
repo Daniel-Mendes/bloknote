@@ -1,7 +1,9 @@
 import { Database } from "bun:sqlite";
 import { join } from "node:path";
 
-export const db = new Database(join(import.meta.dir, "db.sqlite"), {
+import { env } from "../config/env";
+
+export const db = new Database(join(import.meta.dir, env.DATABASE_PATH), {
   create: true,
 });
 

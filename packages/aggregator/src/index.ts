@@ -1,5 +1,6 @@
 import { serve } from "bun";
 
+import { env } from "./config/env";
 import { migrate } from "./database/migrate";
 
 async function main() {
@@ -12,10 +13,13 @@ async function main() {
   // Start the HTTP API.
   serve({
     fetch: app.fetch,
-    port: 3000,
+    hostname: "0.0.0.0",
+    port: env.PORT,
   });
 
-  console.log("API listening on http://localhost:3000/v1/health");
+  console.log(
+    `API is running on http://localhost:${env.PORT}${env.API_BASE_PATH}`,
+  );
 
   // Start Jetstream in the background.
   void startIndexer().catch((error) => {
@@ -24,4 +28,7 @@ async function main() {
   });
 }
 
-main().catch(console.error);
+main().catch((error) => {
+  console.error("Failed to start aggregator:", error);
+  process.exitCode = 1;
+});

@@ -1,0 +1,13 @@
+import { createRouter } from "../../lib/create-app.ts";
+
+import * as routes from "./osm.routes.ts";
+import * as handlers from "./osm.handlers.ts";
+
+const router = createRouter()
+  .openapi(routes.summary, handlers.summary)
+  .openapi(routes.comments, handlers.comments)
+  .openapi(routes.ticks, handlers.ticks)
+  .openapi(routes.bookmarks, handlers.bookmarks)
+  .openapi(routes.ratings, handlers.ratings);
+
+export default router;
