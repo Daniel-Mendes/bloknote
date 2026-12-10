@@ -4907,10 +4907,8 @@ msgstr "No logs match this chart filter."
 msgid "No logs yet. Log them on a route page, or import a logbook above."
 msgstr "No logs yet. Log them on a route page, or import a logbook above."
 
-#. 0: stats.totalTicks; 1: stats.totalSends; 2: stats.totalAttempts; 3: routeCount; 4: sessionCount; 5: atproto.stars.length; 6: atproto.comments.length; 7: atproto.ratings.length
-#: src/routes/settings/logbook/user-stats-panel.svelte
-msgid "{0} logs ({1} sends, {2} attempts) · {3} routes · {4} sessions · {5} bookmarked · {6} comments · {7} ratings"
-msgstr "{0} logs ({1} sends, {2} attempts) · {3} routes · {4} sessions · {5} bookmarked · {6} comments · {7} ratings"
+#~ msgid "{0} logs ({1} sends, {2} attempts) · {3} routes · {4} sessions · {5} bookmarked · {6} comments · {7} ratings"
+#~ msgstr "{0} logs ({1} sends, {2} attempts) · {3} routes · {4} sessions · {5} bookmarked · {6} comments · {7} ratings"
 
 #~ msgid "Log count by grade"
 #~ msgstr "Log count by grade"
@@ -5692,3 +5690,33 @@ msgstr "<0/> About Bloknote"
 
 #~ msgid "GitHub repository"
 #~ msgstr "GitHub repository"
+
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "Filter the list for attempts"
+msgstr "Filter the list for attempts"
+
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "Show the activity chart"
+msgstr "Show the activity chart"
+
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "Show the bookmarked climbs"
+msgstr "Show the bookmarked climbs"
+
+#. 0: stats.totalTicks; 1: stats.totalSends; 0.0: stats.totalAttempts; 2: routeCount; 1.0: sessionCount; 2.0: atproto.stars.length; 3: atproto.comments.length; 4: atproto.ratings.length
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "{0} logs ({1} sends, <0>{0} attempts</0>) · {2} routes · <1>{0} sessions</1> · <2>{0} bookmarked</2> · {3} comments · {4} ratings"
+msgstr "{0} logs ({1} sends, <0>{0} attempts</0>) · {2} routes · <1>{0} sessions</1> · <2>{0} bookmarked</2> · {3} comments · {4} ratings"
+
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "Rated climbs"
+msgstr "Rated climbs"
+
+#. 0: ratingStats.unrated
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "{0} climbs without a rating"
+msgstr "{0} climbs without a rating"
+
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "Filter the list for climbs without a star rating"
+msgstr "Filter the list for climbs without a star rating"

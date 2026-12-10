@@ -250,6 +250,11 @@
         source: "activity-area",
         paint: { "line-color": "#3b82f6", "line-width": 1.5 },
       });
+      // No cluster pies in the heatmap (issue #509): only the heatmap itself, and the routes and
+      // crags once zoomed in enough. The base map's cluster layers come back on detach.
+      for (const id of ["clusters", "cluster-count"]) {
+        if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "none");
+      }
       ready = true;
     };
 
@@ -267,6 +272,10 @@
       disposed = true;
       ready = false;
       setHeatmapSelecting(false);
+      // Restore the base map's cluster layers for the next consumer (issue #509)
+      for (const id of ["clusters", "cluster-count"]) {
+        if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "visible");
+      }
       ro.disconnect();
       map.off("mouseenter", "activity-routes", enterRoutes);
       map.off("mouseleave", "activity-routes", leaveRoutes);

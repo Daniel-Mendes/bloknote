@@ -12,6 +12,8 @@ export interface LogbookTickDatum {
   name?: string;
   length?: number;
   coordinates?: { lat: number; lon: number };
+  /** Whether the tick's route carries a star rating; subject-less ticks cannot (issue #514) */
+  rated?: boolean;
 }
 
 export interface CountDatum {

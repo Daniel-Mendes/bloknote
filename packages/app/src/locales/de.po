@@ -4907,10 +4907,8 @@ msgstr ""
 msgid "No logs yet. Log them on a route page, or import a logbook above."
 msgstr ""
 
-#. 0: stats.totalTicks; 1: stats.totalSends; 2: stats.totalAttempts; 3: routeCount; 4: sessionCount; 5: atproto.stars.length; 6: atproto.comments.length; 7: atproto.ratings.length
-#: src/routes/settings/logbook/user-stats-panel.svelte
-msgid "{0} logs ({1} sends, {2} attempts) · {3} routes · {4} sessions · {5} bookmarked · {6} comments · {7} ratings"
-msgstr ""
+#~ msgid "{0} logs ({1} sends, {2} attempts) · {3} routes · {4} sessions · {5} bookmarked · {6} comments · {7} ratings"
+#~ msgstr ""
 
 #~ msgid "Log count by grade"
 #~ msgstr ""
@@ -5692,3 +5690,33 @@ msgstr ""
 
 #~ msgid "GitHub repository"
 #~ msgstr ""
+
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "Filter the list for attempts"
+msgstr ""
+
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "Show the activity chart"
+msgstr ""
+
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "Show the bookmarked climbs"
+msgstr ""
+
+#. 0: stats.totalTicks; 1: stats.totalSends; 0.0: stats.totalAttempts; 2: routeCount; 1.0: sessionCount; 2.0: atproto.stars.length; 3: atproto.comments.length; 4: atproto.ratings.length
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "{0} logs ({1} sends, <0>{0} attempts</0>) · {2} routes · <1>{0} sessions</1> · <2>{0} bookmarked</2> · {3} comments · {4} ratings"
+msgstr ""
+
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "Rated climbs"
+msgstr ""
+
+#. 0: ratingStats.unrated
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "{0} climbs without a rating"
+msgstr ""
+
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "Filter the list for climbs without a star rating"
+msgstr ""

@@ -7,10 +7,12 @@ export type LogbookFilterKind =
   | "period"
   | "weekday"
   | "ascent"
+  | "outcome"
   | "style"
   | "day"
   | "range"
-  | "area";
+  | "area"
+  | "unrated";
 
 /** Order of the ticks list; "length" is opened by clicking the climbed-distance stat (issue #398) */
 export type LogbookSortMode = "places" | "recent" | "name" | "grade" | "length";
@@ -27,6 +29,8 @@ export interface TickChartMeta {
   gradeRef?: number;
   style?: string;
   coordinates?: { lat: number; lon: number };
+  /** Whether the tick's route carries a star rating; subject-less ticks cannot (issue #514) */
+  rated?: boolean;
 }
 
 const kinds = new Set<LogbookFilterKind>([
@@ -35,10 +39,12 @@ const kinds = new Set<LogbookFilterKind>([
   "period",
   "weekday",
   "ascent",
+  "outcome",
   "style",
   "day",
   "range",
   "area",
+  "unrated",
 ]);
 
 export function gradeKey(grade: Grade): string {
@@ -86,6 +92,8 @@ const FILTER_PARAM_KEYS = [
   "period",
   "weekday",
   "ascent",
+  "outcome",
+  "unrated",
   "label",
 ];
 
@@ -130,6 +138,12 @@ export function writeLogbookFilterToParams(filter: LogbookFilter | undefined, ur
     case "ascent":
       url.searchParams.set("ascent", filter.value);
       break;
+    case "outcome":
+      url.searchParams.set("outcome", filter.value);
+      break;
+    case "unrated":
+      url.searchParams.set("unrated", "1");
+      break;
   }
 }
 
@@ -158,6 +172,9 @@ export function readLogbookFilterFromParams(params: Pick<URLSearchParams, "get">
   if (weekday) return { kind: "weekday", value: weekday };
   const ascent = params.get("ascent");
   if (ascent) return { kind: "ascent", value: ascent };
+  const outcome = params.get("outcome");
+  if (outcome) return { kind: "outcome", value: outcome };
+  if (params.get("unrated")) return { kind: "unrated", value: "1" };
   return parseLogbookFilter(params.get("tickFilter"));
 }
 
@@ -198,6 +215,10 @@ export function matchesLogbookFilter(
       return date !== undefined && String((new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7) === filter.value;
     case "ascent":
       return tickStyle(tick) === filter.value;
+    case "outcome":
+      return (tick.outcome ?? "send") === filter.value;
+    case "unrated":
+      return meta.rated !== true;
     case "style":
       return (meta.style ?? "unknown") === filter.value;
     case "day":
@@ -230,6 +251,8 @@ export function logbookFilterLabel(filter: LogbookFilter): string {
   if (filter.kind === "period") return filter.style ? `${filter.value} · ${filter.style}` : filter.value;
   if (filter.kind === "range") return filter.value.replace("/", " → ");
   if (filter.kind === "area") return "Map selection";
+  if (filter.kind === "outcome") return filter.value === "attempt" ? "Attempts" : "Sends";
+  if (filter.kind === "unrated") return "No star rating";
   if (filter.kind === "weekday") {
     return ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][
       Number(filter.value)

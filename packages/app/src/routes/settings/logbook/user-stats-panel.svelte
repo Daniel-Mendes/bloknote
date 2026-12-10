@@ -164,6 +164,8 @@
     ).size,
   );
   const routeCount = $derived(new Set(osmTicks.map((t) => refKey(t.subject!))).size);
+  /** Subjects carrying a star rating (issue #514) */
+  const ratedSubjects = $derived(new Set(atproto.ratings.map((rating) => refKey(rating.subject))));
   const tickData = $derived(
     atproto.ticks.map((tick) => {
       const resolved = tick.subject ? resolvedRefs[refKey(tick.subject)] : undefined;
@@ -180,6 +182,7 @@
         name: resolved?.name ?? tick.name,
         length: resolved?.length,
         coordinates: resolved?.coordinates,
+        rated: tick.subject ? ratedSubjects.has(refKey(tick.subject)) : false,
       } satisfies LogbookTickDatum;
     }),
   );
@@ -192,7 +195,7 @@
       ? tickData.filter((datum) =>
           matchesLogbookFilter(
             datum.tick,
-            { grade: datum.grade, style: datum.routeStyle, coordinates: datum.coordinates },
+            { grade: datum.grade, style: datum.routeStyle, coordinates: datum.coordinates, rated: datum.rated },
             filter,
           ),
         )
@@ -204,6 +207,21 @@
   const distance = $derived(distanceStats(filteredData));
   const streak = $derived(longestStreak(filteredData));
   const mappedTicks = $derived(heatPoints(filteredData).length);
+
+  /** Ascended routes with and without a star rating (issue #514) */
+  const ratingStats = $derived.by(() => {
+    const rated = new Set<string>();
+    const unrated = new Set<string>();
+    for (const datum of filteredData) {
+      if (!datum.tick.subject || datum.tick.outcome === "attempt") continue;
+      (datum.rated ? rated : unrated).add(refKey(datum.tick.subject));
+    }
+    return { rated: rated.size, unrated: unrated.size };
+  });
+
+  function scrollTo(id: string) {
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 
   /** One sends-over-time scatter per climbing style, dots colored by ascent type (issue #454) */
   const sendGroups = $derived.by(() => {
@@ -313,9 +331,31 @@
       <div>
         <h2 class="font-medium">Your climbing stats</h2>
         <p class="mt-1 text-sm text-muted-foreground">
-          {stats.totalTicks} logs ({stats.totalSends} sends, {stats.totalAttempts} attempts) · {routeCount} routes ·
-          {sessionCount} sessions · {atproto.stars.length} bookmarked · {atproto.comments.length} comments ·
-          {atproto.ratings.length} ratings
+          {stats.totalTicks} logs ({stats.totalSends} sends,
+          <button
+            type="button"
+            class="underline-offset-2 hover:text-foreground hover:underline"
+            title="Filter the list for attempts"
+            onclick={() => pick({ kind: "outcome", value: "attempt" })}
+          >
+            {stats.totalAttempts} attempts</button
+          >) · {routeCount} routes ·
+          <button
+            type="button"
+            class="underline-offset-2 hover:text-foreground hover:underline"
+            title="Show the activity chart"
+            onclick={() => scrollTo("logbook-activity")}
+          >
+            {sessionCount} sessions</button
+          > ·
+          <button
+            type="button"
+            class="underline-offset-2 hover:text-foreground hover:underline"
+            title="Show the bookmarked climbs"
+            onclick={() => scrollTo("logbook-bookmarked")}
+          >
+            {atproto.stars.length} bookmarked</button
+          > · {atproto.comments.length} comments · {atproto.ratings.length} ratings
         </p>
       </div>
       {#if filter}
@@ -326,14 +366,14 @@
       {/if}
     </div>
 
-    {#snippet metric(label: string, value: string, detail: string, onclick?: () => void)}
+    {#snippet metric(label: string, value: string, detail: string, onclick?: () => void, title?: string)}
       <div class="rounded-md border p-3">
         <p class="text-xs text-muted-foreground">{label}</p>
         {#if onclick}
           <button
             type="button"
             class="mt-1 text-xl font-semibold underline-offset-2 hover:underline"
-            title="Show the climbs by length"
+            title={title ?? "Show the climbs by length"}
             {onclick}
           >
             {value}
@@ -345,8 +385,9 @@
       </div>
     {/snippet}
 
-    <div class="grid gap-3 sm:grid-cols-3">
+    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       {@render metric("Distance climbed", `${(distance.meters / 1000).toFixed(distance.meters >= 10_000 ? 0 : 1)} km`, `${distance.missingRoutes} routes without a length`, onlength)}
+      {@render metric("Rated climbs", String(ratingStats.rated), `${ratingStats.unrated} climbs without a rating`, () => pick({ kind: "unrated", value: "1" }), "Filter the list for climbs without a star rating")}
       {@render metric("Longest streak", `${streak} days`, "Consecutive climbing days")}
       {@render metric("Mapped sends", String(mappedTicks), "Unique climbed locations")}
     </div>
@@ -417,7 +458,7 @@
         />
       </LogbookChartCard>
 
-      <div class="lg:col-span-2">
+      <div class="lg:col-span-2" id="logbook-activity">
         <LogbookChartCard title="Activity">
           <LogbookCalendar
             data={filteredData}
@@ -465,7 +506,7 @@
     </div>
 
     {#if atproto.stars.length > 0}
-      <div>
+      <div id="logbook-bookmarked">
         <h3 class="text-xs font-semibold uppercase text-muted-foreground">Bookmarked climbs</h3>
         <ul class="mt-1.5 flex flex-wrap gap-2 text-sm">
           {#each atproto.stars as star (star)}

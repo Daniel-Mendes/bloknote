@@ -3,7 +3,7 @@
   import { Button } from "#components/ui/button/index.js";
   import { Input } from "#components/ui/input/index.js";
   import { Select } from "#components/ui/select/index.js";
-  import { atproto, type LocalTickEntry } from "#lib/data/network/atproto.svelte.js";
+  import { atproto, sameElementRef, type LocalTickEntry } from "#lib/data/network/atproto.svelte.js";
   import { localDb } from "#lib/data/db/local-db.svelte.js";
   import { dataClient } from "#lib/data/network/data-client.js";
   import { fetchLatestDataUpdate } from "#lib/data/network/data-update.js";
@@ -386,6 +386,9 @@
           // by the style their parsed grade implies (issue #413)
           style: info?.style ?? (parsed ? styleFromGradeScale(parsed.scale) : undefined),
           gradeRef: info?.gradeRef ?? (parsed ? getGradeReference({ "climbing:grade": tick.grade } as Tags) : undefined),
+          rated: tick.subject
+            ? atproto.ratings.some((rating) => sameElementRef(rating.subject, tick.subject!))
+            : false,
         },
         filter,
       );
