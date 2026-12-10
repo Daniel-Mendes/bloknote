@@ -664,15 +664,17 @@
    * addClusterPieImages below adds the icon afterwards, which makes MapLibre reload the tile and
    * re-run the placement with its icon.
    */
-  function addClusterPieImage(map: MapLibreMap, clusterId: number) {
+  function addClusterPieImage(map: MapLibreMap, clusterId: number): boolean {
     const key = `pie-${clusterId}`;
-    if (map.hasImage(key)) return;
+    if (map.hasImage(key)) return true;
     const feature =
       map.querySourceFeatures("route-clusters").find((f) => f.properties?.cluster_id === clusterId) ??
       map.queryRenderedFeatures({ layers: ["clusters"] }).find((f) => f.properties?.cluster_id === clusterId);
-    if (!feature) return;
+    if (!feature) return false;
     const image = clusterPieImage(clusterPieCounts(feature.properties as Record<string, unknown>));
-    if (image) map.addImage(key, image, { pixelRatio: PIE_PIXEL_RATIO });
+    if (!image) return false;
+    map.addImage(key, image, { pixelRatio: PIE_PIXEL_RATIO });
+    return true;
   }
 
   /** Adds the pie icon of every cluster held by the loaded source tiles (issues #396, #472) */
@@ -1478,17 +1480,35 @@
 
       // Pie icons: resolved on demand when the cluster is queryable, and added for every cluster
       // of the loaded source tiles whenever they change — a placement that ran before its icon
-      // existed is re-run by MapLibre once the image is added (issue #472)
+      // existed is re-run by MapLibre once the image is added (issue #472). A missing image whose
+      // tile is not queryable yet is retried on every source update (issue #522): the resolver
+      // must stay synchronous, so the retry happens from the sourcedata/moveend handlers.
+      const pendingPies = new Set<number>();
       map.setMissingStyleImageResolver((id) => {
         const clusterId = /^pie-(\d+)$/.exec(id)?.[1];
-        if (clusterId !== undefined) addClusterPieImage(map, Number(clusterId));
+        if (clusterId === undefined) return;
+        if (!addClusterPieImage(map, Number(clusterId))) pendingPies.add(Number(clusterId));
       });
       map.on("sourcedata", (e) => {
-        if (e.sourceId === "route-clusters") addClusterPieImages(map);
+        if (e.sourceId !== "route-clusters") return;
+        addClusterPieImages(map);
+        for (const clusterId of [...pendingPies]) {
+          if (addClusterPieImage(map, clusterId)) pendingPies.delete(clusterId);
+        }
       });
       map.on("moveend", () => {
         addClusterPieImages(map);
         pruneClusterPies(map);
+        // Drop the retries of clusters no longer held by any loaded tile
+        const loaded = new Set(
+          map
+            .querySourceFeatures("route-clusters")
+            .map((f) => f.properties?.cluster_id as number | undefined)
+            .filter((id) => id !== undefined),
+        );
+        for (const clusterId of [...pendingPies]) {
+          if (!loaded.has(clusterId)) pendingPies.delete(clusterId);
+        }
       });
 
       map.on("click", (e) => {
