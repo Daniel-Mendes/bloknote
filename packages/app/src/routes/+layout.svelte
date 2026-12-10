@@ -149,6 +149,21 @@
     }
   });
 
+  /**
+   * Signs out and immediately restarts the OAuth flow with the known handle, opening the login
+   * page of the PDS directly instead of routing through the accounts page (issue #492). Falls
+   * back to the accounts page when the sign-in cannot start (e.g. offline).
+   */
+  function reconnectAtproto() {
+    const handle = atproto.session?.handle;
+    void atproto
+      .disconnect()
+      .then(() => (handle ? atproto.signIn(handle) : Promise.reject(new Error("No ATProto handle"))))
+      .catch(() => {
+        if (handle) window.location.href = resolve("/settings/account");
+      });
+  }
+
   $effect(() => {
     if (atproto.session && atproto.needsNewPermissions && !permissionsDismissed) {
       showToast("Reconnect your ATProto account", {
@@ -156,10 +171,7 @@
           "New features need permissions that your current connection is missing. Disconnect and reconnect your account to grant them.",
         timeout: 0,
         actions: [
-          {
-            label: "Reconnect",
-            onclick: () => (window.location.href = resolve("/settings/account")),
-          },
+          { label: "Reconnect", onclick: reconnectAtproto },
           { label: "Dismiss", variant: "outline", onclick: () => (permissionsDismissed = true) },
         ],
       });
@@ -171,7 +183,7 @@
         detail: "Your logs are still visible below, but syncing them needs you to reconnect your account.",
         timeout: 0,
         actions: [
-          { label: "Reconnect", onclick: () => (window.location.href = resolve("/settings/account")) },
+          { label: "Reconnect", onclick: reconnectAtproto },
           { label: "Dismiss", variant: "outline", onclick: () => (atproto.sessionExpired = false) },
         ],
       });

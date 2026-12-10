@@ -1692,6 +1692,9 @@ msgstr "<0/> Kommentar senden"
 #~ msgstr "Deine Begehungen ({0})"
 
 #: src/lib/components/route-logbook.svelte
+#: src/lib/components/route-logbook.svelte
+#: src/lib/components/route-logbook.svelte
+#: src/lib/components/route-logbook.svelte
 msgid "Climber"
 msgstr "Kletterer"
 
@@ -4981,9 +4984,8 @@ msgstr ""
 msgid "One year forward"
 msgstr ""
 
-#: src/routes/settings/logbook/logbook-calendar.svelte
-msgid "Darker squares mean more logs. Drag to select a date range."
-msgstr ""
+#~ msgid "Darker squares mean more logs. Drag to select a date range."
+#~ msgstr ""
 
 #~ msgid "Scroll to zoom, drag to pan, double-click to reset"
 #~ msgstr ""
@@ -5227,9 +5229,8 @@ msgstr ""
 #~ msgid "Add to a list"
 #~ msgstr ""
 
-#: src/lib/components/bookmark-button.svelte
-msgid "No lists yet"
-msgstr ""
+#~ msgid "No lists yet"
+#~ msgstr ""
 
 #: src/routes/settings/logbook/user-stats-panel.svelte
 msgid "Bookmark lists"
@@ -5622,4 +5623,16 @@ msgstr ""
 #. 0: hovered.count; 1: Math.round((hovered.count / total) * 100)
 #: src/routes/settings/logbook/logbook-style-bar.svelte
 msgid "{0} logs · {1}%"
+msgstr ""
+
+#: src/routes/+layout.svelte
+msgid "No ATProto handle"
+msgstr ""
+
+#: src/lib/components/bookmark-button.svelte
+msgid "Not part of a list yet."
+msgstr ""
+
+#: src/routes/settings/logbook/logbook-calendar.svelte
+msgid "Darker squares mean more logs; the pie shows the ascent styles. Drag to select a date range."
 msgstr ""

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { SvelteSet } from "svelte/reactivity";
+  import { SvelteMap, SvelteSet } from "svelte/reactivity";
   import { Button } from "#components/ui/button/index.js";
   import { Textarea } from "#components/ui/textarea/index.js";
   import { atproto, sameElementRef } from "#lib/data/network/atproto.svelte.js";
@@ -53,8 +53,31 @@
     };
   }
 
-  function authorLabel(comment: { author?: string }) {
-    return comment.author && !comment.author.startsWith("did:") ? comment.author : "Climber";
+  function authorLabel(comment: { author?: string; own?: boolean }): string {
+    if (!comment.author) return "Climber";
+    // Own comments carry the handle: show the display name shown on Bluesky (issue #491)
+    if (comment.own) return atproto.displayName ?? comment.author;
+    // The aggregator only knows the author DID: resolve the real name from the public Bluesky
+    // profile, falling back to the handle, then to the generic label (issue #491)
+    if (!comment.author.startsWith("did:")) return comment.author;
+    return displayNames.get(comment.author) ?? resolveDisplayName(comment.author);
+  }
+
+  /** Resolved display names of community comment authors, indexed by DID (issue #491) */
+  const displayNames = new SvelteMap<string, string>();
+  const resolvingNames = new Set<string>();
+
+  function resolveDisplayName(did: string): string {
+    if (!resolvingNames.has(did)) {
+      resolvingNames.add(did);
+      fetch(`https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile?actor=${encodeURIComponent(did)}`)
+        .then((res) => (res.ok ? res.json() : undefined))
+        .then((profile?: { displayName?: string; handle?: string }) => {
+          displayNames.set(did, profile?.displayName || profile?.handle || "Climber");
+        })
+        .catch(() => displayNames.set(did, "Climber"));
+    }
+    return "Climber";
   }
 
   async function onAddComment(event: SubmitEvent) {

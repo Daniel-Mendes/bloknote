@@ -136,7 +136,8 @@
           On your to-do list
         </button>
 
-        <!-- Named bookmark lists (issue #382): pick which ones include this climb -->
+        <!-- Named bookmark lists (issue #382): pick which ones include this climb. A bookmark is
+             standalone by default: the empty state says it is in no list yet (issue #489) -->
         <div class="flex flex-col">
           {#each atproto.lists as list (list.uri ?? list.createdAt ?? list.name)}
             <button
@@ -148,9 +149,10 @@
               <span class="icon-[lucide--check] shrink-0 size-3.5" class:invisible={!listContains(list)}></span>
               <span class="min-w-0 truncate">{list.name}</span>
             </button>
-          {:else}
-            <p class="px-1 py-0.5 text-xs text-muted-foreground">No lists yet</p>
           {/each}
+          {#if !atproto.lists.some((l) => listContains(l))}
+            <p class="px-1 py-0.5 text-xs text-muted-foreground">Not part of a list yet.</p>
+          {/if}
         </div>
 
         <div class="flex items-center justify-between gap-2 border-t pt-2">

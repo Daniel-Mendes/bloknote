@@ -282,6 +282,8 @@ class AtProtoClient {
   initializing = $state(false);
   /** Avatar URL of the connected Bluesky account, from the public profile (issue #273) */
   avatar = $state<string>();
+  /** Display name of the connected Bluesky account, from the public profile (issue #491) */
+  displayName = $state<string>();
   /**
    * Set when the PDS rejects a write with HTTP 403: the session was authorized
    * before some of the currently required scopes existed and must be re-granted
@@ -397,20 +399,23 @@ class AtProtoClient {
     this.session = { did: oauthSession.did, handle };
     localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(this.session));
     rememberHandle(handle);
-    // The avatar comes from the public Bluesky profile, not the scoped session (issue #273)
-    this.avatar = await this.#fetchBskyAvatar(oauthSession.did);
+    // The avatar and display name come from the public Bluesky profile, not the scoped session
+    // (issues #273 and #491)
+    const profile = await this.#fetchBskyProfile(oauthSession.did);
+    this.avatar = profile?.avatar;
+    this.displayName = profile?.displayName;
     await this.#hydrate();
   }
 
-  /** Reads the public Bluesky profile of the account for its avatar (issue #273) */
-  async #fetchBskyAvatar(did: string): Promise<string | undefined> {
+  /** Reads the public Bluesky profile of the account for its avatar and display name (issue #273) */
+  async #fetchBskyProfile(did: string): Promise<{ avatar?: string; displayName?: string } | undefined> {
     try {
       const res = await fetch(
         `https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile?actor=${encodeURIComponent(did)}`,
       );
       if (!res.ok) return undefined;
-      const data = (await res.json()) as { avatar?: string };
-      return data.avatar ?? undefined;
+      const data = (await res.json()) as { avatar?: string; displayName?: string };
+      return { avatar: data.avatar, displayName: data.displayName };
     } catch {
       return undefined;
     }
@@ -431,6 +436,7 @@ class AtProtoClient {
     this.#oauthSession = undefined;
     this.session = undefined;
     this.avatar = undefined;
+    this.displayName = undefined;
     this.bskyLanguages = [];
     if (browser) localStorage.removeItem(SESSION_STORAGE_KEY);
   }
@@ -656,7 +662,7 @@ class AtProtoClient {
       this.#markInsufficientScope(put);
       throw new Error(`Could not update the Bluesky profile (HTTP ${put.status})${await xrpcErrorMessage(put)}`);
     }
-    this.avatar = await this.#fetchBskyAvatar(session.did);
+    this.avatar = (await this.#fetchBskyProfile(session.did))?.avatar;
   }
 
   /**
@@ -729,6 +735,7 @@ class AtProtoClient {
     this.#clearLocalData();
     this.settings = undefined;
     this.avatar = undefined;
+    this.displayName = undefined;
     this.bskyLanguages = [];
     this.#settingsWriteFailed = false;
     this.needsNewPermissions = false;
@@ -1275,7 +1282,9 @@ class AtProtoClient {
     }
     this.lists = [record, ...this.lists];
     this.#persistLists();
-    return record;
+    // Return the reactive proxy stored in the list, not the raw record: mutating the raw object
+    // would not trigger updates, so the popup could not show or change the selection (issue #489)
+    return this.lists[0]!;
   }
 
   /** Edits the list name/description locally and in the PDS when synced */

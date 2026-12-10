@@ -98,10 +98,11 @@ export function sendPoints(data: LogbookTickDatum[]): SendPoint[] {
 }
 
 export function calendarDays(data: LogbookTickDatum[], now = new Date(), yearOffset = 0) {
-  const counts = new Map<string, number>();
+  // Ascent style of every tick per day: the calendar draws a small pie per day with it (issue #493)
+  const byDay = new Map<string, string[]>();
   for (const item of data) {
     const day = item.tick.climbedAt?.slice(0, 10);
-    if (day) counts.set(day, (counts.get(day) ?? 0) + 1);
+    if (day) byDay.set(day, [...(byDay.get(day) ?? []), tickStyle(item.tick)]);
   }
   // Year navigation (issue #406): a positive offset moves the window back in whole years
   const end = new Date(Date.UTC(now.getUTCFullYear() - yearOffset, now.getUTCMonth(), now.getUTCDate()));
@@ -109,13 +110,15 @@ export function calendarDays(data: LogbookTickDatum[], now = new Date(), yearOff
   start.setUTCDate(start.getUTCDate() - 364);
   return Array.from({ length: 365 }, (_, i) => {
     const date = new Date(start);
-    date.setUTCDate(start.getUTCDate() + i);
+    date.setUTCDate(date.getUTCDate() + i);
     const key = date.toISOString().slice(0, 10);
+    const kinds = byDay.get(key) ?? [];
     return {
       key,
       week: Math.floor(i / 7),
       weekday: (date.getUTCDay() + 6) % 7,
-      count: counts.get(key) ?? 0,
+      count: kinds.length,
+      kinds,
     };
   });
 }

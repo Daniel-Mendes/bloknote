@@ -2,7 +2,7 @@
   import { Chart, Layer, Rect } from "layerchart/svg";
   import { scaleBand } from "d3-scale";
   import type { LogbookTickDatum } from "./logbook-stats.js";
-  import { calendarDays } from "./logbook-stats.js";
+  import { ascentColor, calendarDays } from "./logbook-stats.js";
   import { Button } from "#components/ui/button/index.js";
 
   let {
@@ -74,10 +74,22 @@
   function opacity(count: number): number {
     return count ? 0.3 + (count / max) * 0.7 : 0.08;
   }
+
+  /** Semi-transparent pie of the day's ascent styles, drawn over the activity square (issue #493) */
+  function pieSlice(cx: number, cy: number, r: number, start: number, end: number): string {
+    const x0 = cx + r * Math.cos(start);
+    const y0 = cy + r * Math.sin(start);
+    const x1 = cx + r * Math.cos(end);
+    const y1 = cy + r * Math.sin(end);
+    const large = end - start > Math.PI ? 1 : 0;
+    return `M ${cx} ${cy} L ${x0} ${y0} A ${r} ${r} 0 ${large} 1 ${x1} ${y1} Z`;
+  }
 </script>
 
 <div class="flex items-center justify-between gap-2">
-  <p class="text-[11px] text-muted-foreground">Darker squares mean more logs. Drag to select a date range.</p>
+  <p class="text-[11px] text-muted-foreground">
+    Darker squares mean more logs; the pie shows the ascent styles. Drag to select a date range.
+  </p>
   <div class="flex items-center gap-1">
     <span class="text-[11px] tabular-nums text-muted-foreground">
       {days[0]!.key.slice(0, 4)} – {days.at(-1)!.key.slice(0, 4)}
@@ -135,6 +147,25 @@
               stroke={active || inSelection ? "var(--foreground)" : undefined}
               stroke-width={1}
             />
+            {#if day.kinds.length > 0}
+              <!-- Pie of the day's ascent styles, in the colors of the ascent bar chart (issue #493) -->
+              {@const cell = Math.min(context.xScale.bandwidth?.() ?? 0, context.yScale.bandwidth?.() ?? 0)}
+              {@const r = Math.max(0, cell / 2 - 1)}
+              {@const cx = context.xScale(day.week) + (context.xScale.bandwidth?.() ?? 0) / 2}
+              {@const cy = context.yScale(day.weekday) + (context.yScale.bandwidth?.() ?? 0) / 2}
+              {#if day.kinds.length === 1}
+                <circle {cx} {cy} {r} fill={ascentColor(day.kinds[0]!)} opacity={0.75} />
+              {:else}
+                {@const step = (Math.PI * 2) / day.kinds.length}
+                {#each day.kinds as kind, i (i)}
+                  <path
+                    d={pieSlice(cx, cy, r, -Math.PI / 2 + i * step, -Math.PI / 2 + (i + 1) * step)}
+                    fill={ascentColor(kind)}
+                    opacity={0.75}
+                  />
+                {/each}
+              {/if}
+            {/if}
           </g>
         {/each}
       </Layer>
