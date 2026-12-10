@@ -12,7 +12,7 @@
   import type { OsmFeature } from "osm-api";
   import { searchState } from "#lib/components/shell/sidebar/search-state.svelte.js";
   import MiniSectorStats from "./mini-sector-stats.svelte";
-  import { sectorTotals } from "./sector-totals.svelte.js";
+  import { sidebarChartPreview } from "#lib/components/shell/sidebar/chart-preview.svelte.js";
   import { atproto, sameElementRef } from "#lib/data/network/atproto.svelte.js";
   import TickButton from "#components/tick-button.svelte";
   import RouteRating from "#components/route-rating.svelte";
@@ -60,8 +60,6 @@
   const routeSlugs = $derived(allChildren?.route ?? []);
   const gymSlugs = $derived(allChildren?.gym ?? []);
   const otherSlugs = $derived(allChildren?.other ?? []);
-  // Size the mini charts relative to the busiest sector so they are comparable at a glance (issue #373)
-  const maxAreaTotal = $derived(Math.max(0, ...areaSlugs.map((s) => sectorTotals[s] ?? 0)));
   const hasChildren = $derived(
     areaSlugs.length > 0 || routeSlugs.length > 0 || gymSlugs.length > 0 || otherSlugs.length > 0,
   );
@@ -104,6 +102,9 @@
           role="link"
           onclick={(event) => clickRow(slug, event)}
           onkeydown={(event) => keyRow(slug, event)}
+          onmouseenter={(event) =>
+            sidebarChartPreview.show(child, slug, event.currentTarget as HTMLElement)}
+          onmouseleave={() => sidebarChartPreview.scheduleClose()}
         >
           <Table.Cell class="font-medium">
             <a href={resolve("/world/[...slug]", { slug })}>
@@ -118,11 +119,7 @@
             {/if}
           </Table.Cell>
           <Table.Cell class="w-32">
-            {#if child.feature.type !== "geographic"}
-              <MiniSectorStats {slug} maxTotal={maxAreaTotal} />
-            {:else}
-              <span class="text-xs text-muted-foreground">Region</span>
-            {/if}
+            <MiniSectorStats {slug} />
           </Table.Cell>
           <Table.Cell class="w-8 text-center">
             {#if ticked(slug, child.feature)}

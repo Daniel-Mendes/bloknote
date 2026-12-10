@@ -13,7 +13,9 @@ class SidebarChartPreview {
     const bounds = anchor.getBoundingClientRect();
     this.item = item;
     this.slug = slug;
-    this.left = bounds.right + 8;
+    // w-80 popup + 16px margin: keep it inside the viewport even when the anchor is a wide
+    // children-table row that reaches the right edge of the window
+    this.left = Math.min(bounds.right + 8, window.innerWidth - 336);
     this.top = Math.min(bounds.top, window.innerHeight - 520);
   }
 

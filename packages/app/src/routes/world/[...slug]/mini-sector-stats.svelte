@@ -3,9 +3,8 @@
   import { scaleBand, scaleLinear } from "d3-scale";
   import { localDb } from "#lib/data/db/local-db.svelte.js";
   import type { SectorStats } from "@bloknote/osm-climbing";
-  import { sectorTotals } from "./sector-totals.svelte.js";
 
-  let { slug, maxTotal = 0 }: { slug: string; maxTotal?: number } = $props();
+  let { slug }: { slug: string } = $props();
   let stats = $state.raw<SectorStats>();
 
   $effect(() => {
@@ -24,10 +23,6 @@
     };
   });
 
-  $effect(() => {
-    if (stats) sectorTotals[slug] = stats.total;
-  });
-
   const bins = $derived.by(() => {
     const counts = new Map<string, number>();
     for (const discipline of stats?.disciplines ?? []) {
@@ -40,11 +35,6 @@
     return [...counts].sort(([a], [b]) => Number(a) - Number(b)).map(([rank, count]) => ({ rank, count }));
   });
   const maximum = $derived(Math.max(1, ...bins.map((bin) => bin.count)));
-  // Chart size is proportional to the sector's total climbs relative to the busiest sibling,
-  // so it is easy to see which sectors have more routes (issue #373)
-  const chartWidth = $derived(
-    maxTotal > 0 && stats ? Math.max(16, Math.round((96 * stats.total) / maxTotal)) : 96,
-  );
 </script>
 
 {#if bins.length > 0}
@@ -57,7 +47,7 @@
       yDomain={[0, maximum]}
       xScale={scaleBand().paddingInner(0.18)}
       yScale={scaleLinear()}
-      width={chartWidth}
+      width={96}
       height={26}
       padding={0}
     >

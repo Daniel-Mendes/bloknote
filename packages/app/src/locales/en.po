@@ -4219,9 +4219,8 @@ msgstr "<0/> Show on map"
 msgid "{0} climbs by difficulty"
 msgstr "{0} climbs by difficulty"
 
-#: src/routes/world/[...slug]/children-table.svelte
-msgid "Region"
-msgstr "Region"
+#~ msgid "Region"
+#~ msgstr "Region"
 
 #: src/routes/world/[...slug]/overview-card.svelte
 msgid "Number of bolts"
