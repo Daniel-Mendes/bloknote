@@ -160,6 +160,58 @@ describe("getFeatureDiagnostics", () => {
     expect(diags.some((d) => d.id === "duplicate:grades")).toBe(false);
   });
 
+  it("flags grades of different disciplines and offers a split fix (issue #477)", () => {
+    const parent = { type: "relation", id: 2 } as OsmFeature;
+    const diags = getFeatureDiagnostics(
+      route({
+        sport: "climbing",
+        climbing: "route_bottom",
+        "climbing:sport": "yes",
+        name: "Dual",
+        "climbing:grade:french": "6a",
+        "climbing:grade:ice": "4",
+      }),
+      undefined,
+      parent,
+    );
+    const mixed = diags.find((d) => d.id === "duplicate:disciplines");
+    expect(mixed).toBeDefined();
+    // One "keep" fix per discipline, plus a split fix for the grade that determines a style
+    expect(mixed!.fixes?.filter((f) => !f.patch.splitRoute)).toHaveLength(2);
+    const split = mixed!.fixes?.find((f) => f.patch.splitRoute);
+    expect(split?.patch.splitRoute).toEqual({
+      gradeKey: "climbing:grade:ice",
+      styleKey: "climbing:ice",
+    });
+    // Way routes cannot be duplicated as a node: no split fix there
+    const wayRoute = { ...route({ "climbing:grade:french": "6a", "climbing:grade:ice": "4" }), type: "way" } as OsmFeature;
+    const wayDiags = getFeatureDiagnostics(wayRoute, undefined, parent);
+    expect(wayDiags.find((d) => d.id === "duplicate:disciplines")?.fixes?.some((f) => f.patch.splitRoute)).toBe(false);
+  });
+
+  it("does not offer a split for an aid rating on a free route (issue #477)", () => {
+    const parent = { type: "relation", id: 2 } as OsmFeature;
+    const diags = getFeatureDiagnostics(
+      route({
+        sport: "climbing",
+        climbing: "route_bottom",
+        "climbing:sport": "yes",
+        "climbing:aid": "yes",
+        name: "Aided free climb",
+        "climbing:grade:french": "6b",
+        "climbing:grade:aid": "A2",
+      }),
+      undefined,
+      parent,
+    );
+    const mixed = diags.find((d) => d.id === "duplicate:disciplines");
+    expect(mixed).toBeDefined();
+    // The free and aid grades of the same line are valid: only "keep one" fixes are offered, the
+    // dropped grade should then be mentioned in the description
+    expect(mixed!.fixes?.some((f) => f.patch.splitRoute)).toBe(false);
+    expect(mixed!.fixes).toHaveLength(2);
+  });
+
   it("does not treat SAC hiking difficulty as a second via ferrata grade", () => {
     const diags = getFeatureDiagnostics(
       route({

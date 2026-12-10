@@ -1472,9 +1472,11 @@ msgstr "Supprimer {0} élément{1} ?"
 msgid "This removes the selected items from the tree and marks them for deletion in your pending OpenStreetMap changeset."
 msgstr "Cette opération retire les éléments sélectionnés de l'arborescence et les marque pour suppression dans votre groupe de modifications OpenStreetMap en attente."
 
+#. 0: targetSlug
 #. 0: relationSlug
 #. 0: relationSlug
 #. 0: targetSlug
+#: src/lib/components/diagnostics-panel.svelte
 #: src/lib/components/diagnostics-panel.svelte
 #: src/lib/components/diagnostics-panel.svelte
 #: src/lib/components/diagnostics-panel.svelte
@@ -2807,8 +2809,10 @@ msgstr ""
 #~ msgid "Schall"
 #~ msgstr ""
 
-#~ msgid "UKTech"
-#~ msgstr ""
+#: src/lib/components/editable/editable-grade-value.svelte
+#: src/lib/components/editable/editable-grade-value.svelte
+msgid "UKTech"
+msgstr ""
 
 #~ msgid "Polish"
 #~ msgstr ""
@@ -4507,10 +4511,8 @@ msgstr ""
 msgid "Grade comparison point cloud"
 msgstr ""
 
-#. 0: point.scale.flags; 1: point.scale.name; 2: point.grade; 3: point.ref
-#: src/routes/grade-comparison/GradeComparisonChart.svelte
-msgid "{0} {1}: {2} · level {3}"
-msgstr ""
+#~ msgid "{0} {1}: {2} · level {3}"
+#~ msgstr ""
 
 #: src/routes/grade-comparison/GradeComparisonChart.svelte
 msgid "Hover or select a grade to compare it across these scales."
@@ -5532,4 +5534,42 @@ msgstr ""
 #. 0: summary.ticks.count; 1: summary.ticks.count === 1 ? "" \\: "s"
 #: src/lib/components/route-rating.svelte
 msgid "{0} logged ascent{1}"
+msgstr ""
+
+#. 0: point.scale.flags; 1: point.scale.name; 2: point.grade; 3: point.ref; 4: getGradeFromReference(point.ref, labelScale)
+#: src/routes/grade-comparison/GradeComparisonChart.svelte
+msgid "{0} {1}: {2} · level {3} · ≈{4}"
+msgstr ""
+
+#: src/lib/components/diagnostics-panel.svelte
+msgid "Only routes mapped as nodes can be split."
+msgstr ""
+
+#: src/lib/components/diagnostics-panel.svelte
+#: src/lib/components/diagnostics-panel.svelte
+msgid "Could not load the parent sector to split this route."
+msgstr ""
+
+#: src/lib/components/diagnostics-panel.svelte
+msgid "The grade to move is gone."
+msgstr ""
+
+#: src/lib/components/editable/editable-grade-value.svelte
+#: src/lib/components/editable/editable-grade-value.svelte
+msgid "UKAdj"
+msgstr ""
+
+#. 0: siblingScale.id
+#: src/lib/components/editable/editable-grade-value.svelte
+msgid "{0} grades"
+msgstr ""
+
+#. 0: siblingScale.id
+#: src/lib/components/editable/editable-grade-value.svelte
+msgid "Remove the {0} grade"
+msgstr ""
+
+#. 0: siblingScale.id
+#: src/lib/components/editable/editable-grade-value.svelte
+msgid "Set the {0} grade"
 msgstr ""

@@ -1472,9 +1472,11 @@ msgstr "Delete {0} item{1}?"
 msgid "This removes the selected items from the tree and marks them for deletion in your pending OpenStreetMap changeset."
 msgstr "This removes the selected items from the tree and marks them for deletion in your pending OpenStreetMap changeset."
 
+#. 0: targetSlug
 #. 0: relationSlug
 #. 0: relationSlug
 #. 0: targetSlug
+#: src/lib/components/diagnostics-panel.svelte
 #: src/lib/components/diagnostics-panel.svelte
 #: src/lib/components/diagnostics-panel.svelte
 #: src/lib/components/diagnostics-panel.svelte
@@ -2804,8 +2806,10 @@ msgstr "Huesler"
 #~ msgid "Schall"
 #~ msgstr "Schall"
 
-#~ msgid "UKTech"
-#~ msgstr "UKTech"
+#: src/lib/components/editable/editable-grade-value.svelte
+#: src/lib/components/editable/editable-grade-value.svelte
+msgid "UKTech"
+msgstr "UKTech"
 
 #~ msgid "Polish"
 #~ msgstr "Polish"
@@ -4501,10 +4505,8 @@ msgstr "Grade comparison chart"
 msgid "Grade comparison point cloud"
 msgstr "Grade comparison point cloud"
 
-#. 0: point.scale.flags; 1: point.scale.name; 2: point.grade; 3: point.ref
-#: src/routes/grade-comparison/GradeComparisonChart.svelte
-msgid "{0} {1}: {2} · level {3}"
-msgstr "{0} {1}: {2} · level {3}"
+#~ msgid "{0} {1}: {2} · level {3}"
+#~ msgstr "{0} {1}: {2} · level {3}"
 
 #: src/routes/grade-comparison/GradeComparisonChart.svelte
 msgid "Hover or select a grade to compare it across these scales."
@@ -5526,3 +5528,41 @@ msgstr "{0} rating{1} from the community"
 #: src/lib/components/route-rating.svelte
 msgid "{0} logged ascent{1}"
 msgstr "{0} logged ascent{1}"
+
+#. 0: point.scale.flags; 1: point.scale.name; 2: point.grade; 3: point.ref; 4: getGradeFromReference(point.ref, labelScale)
+#: src/routes/grade-comparison/GradeComparisonChart.svelte
+msgid "{0} {1}: {2} · level {3} · ≈{4}"
+msgstr "{0} {1}: {2} · level {3} · ≈{4}"
+
+#: src/lib/components/diagnostics-panel.svelte
+msgid "Only routes mapped as nodes can be split."
+msgstr "Only routes mapped as nodes can be split."
+
+#: src/lib/components/diagnostics-panel.svelte
+#: src/lib/components/diagnostics-panel.svelte
+msgid "Could not load the parent sector to split this route."
+msgstr "Could not load the parent sector to split this route."
+
+#: src/lib/components/diagnostics-panel.svelte
+msgid "The grade to move is gone."
+msgstr "The grade to move is gone."
+
+#: src/lib/components/editable/editable-grade-value.svelte
+#: src/lib/components/editable/editable-grade-value.svelte
+msgid "UKAdj"
+msgstr "UKAdj"
+
+#. 0: siblingScale.id
+#: src/lib/components/editable/editable-grade-value.svelte
+msgid "{0} grades"
+msgstr "{0} grades"
+
+#. 0: siblingScale.id
+#: src/lib/components/editable/editable-grade-value.svelte
+msgid "Remove the {0} grade"
+msgstr "Remove the {0} grade"
+
+#. 0: siblingScale.id
+#: src/lib/components/editable/editable-grade-value.svelte
+msgid "Set the {0} grade"
+msgstr "Set the {0} grade"

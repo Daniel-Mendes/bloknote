@@ -69,6 +69,18 @@
   );
   const currentGradeValue = $derived(grade ? (tags[gradeTagKey] ?? grade.v.v) : undefined);
 
+  /**
+   * UK routes carry two grades at once (issue #477): the adjectival grade describes the overall
+   * seriousness, the technical grade the hardest move. Whenever one of them is selected, the
+   * picker shows both lists side by side and each selection writes its own tag.
+   */
+  const siblingScaleId = $derived(
+    activeScale.id === "UKTech" ? ("UKAdj" as const) : activeScale.id === "UKAdj" ? ("UKTech" as const) : undefined,
+  );
+  const siblingScale = $derived(siblingScaleId ? getScale(siblingScaleId) : undefined);
+  const siblingTagKey = $derived(siblingScaleId ? (scaleIdToTag(siblingScaleId) as Key | undefined) : undefined);
+  const siblingValue = $derived(siblingTagKey ? tags[siblingTagKey] : undefined);
+
   function selectGrade(value: string) {
     applyPatch({ set: { [gradeTagKey]: value } });
   }
@@ -160,6 +172,9 @@
   <Popover.Content class="w-auto p-2">
     <div class="flex items-start gap-2">
       <div class="flex max-h-60 min-w-28 flex-col gap-0.5 overflow-y-auto pr-1" role="listbox" aria-label="Grades">
+        {#if siblingScale}
+          <p class="px-2 text-[11px] font-medium text-muted-foreground">{activeScale.id}</p>
+        {/if}
         {#each activeScale.gradeMapping.keys() as name (name)}
           {@const selected = currentGradeValue === name}
           <Button
@@ -179,6 +194,37 @@
           </Button>
         {/each}
       </div>
+
+      {#if siblingScale && siblingTagKey}
+        <!-- The paired UK grade list (issue #477): clicking the selected value again removes it -->
+        <div
+          class="flex max-h-60 min-w-24 flex-col gap-0.5 overflow-y-auto border-l pl-1"
+          role="listbox"
+          aria-label="{siblingScale.id} grades"
+        >
+          <p class="px-2 text-[11px] font-medium text-muted-foreground">{siblingScale.id}</p>
+          {#each siblingScale.gradeMapping.keys() as name (name)}
+            {@const selected = siblingValue === name}
+            <Button
+              variant={selected ? "secondary" : "ghost"}
+              size="sm"
+              class="w-full justify-between px-2 font-normal"
+              role="option"
+              aria-selected={selected}
+              title={selected ? `Remove the ${siblingScale.id} grade` : `Set the ${siblingScale.id} grade`}
+              onclick={() =>
+                applyPatch(selected ? { remove: [siblingTagKey] } : { set: { [siblingTagKey]: name } })}
+            >
+              <span>
+                <HolyGrade grade={{ v: name, scale: siblingScale.id }} convert={true} />
+              </span>
+              {#if selected}
+                <span class="icon-[lucide--check] shrink-0 size-3.5 text-muted-foreground"></span>
+              {/if}
+            </Button>
+          {/each}
+        </div>
+      {/if}
 
       <div class="flex min-w-36 flex-col gap-1.5 border-l pl-2">
         <Button

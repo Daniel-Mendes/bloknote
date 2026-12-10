@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { DataJSON } from "@bloknote/common";
-  import { getFeature, type OsmFeature } from "osm-api";
+  import { getFeature, type Key, type OsmFeature } from "osm-api";
   import { untrack } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
   import { getItemUrl } from "#components/shell/sidebar/utils.js";
@@ -199,6 +199,48 @@
         final.tags ??= {};
         for (const key of keys) delete final.tags[key];
         appState.osmUser.markAsDirty(node, `way-node/n${id}`, final);
+      }
+
+      // Splitting a route with grades of different disciplines (issue #477): a new route node is
+      // created in the same parent, receiving the moved grade and its style tag, which are
+      // removed from the original route.
+      if (patch.splitRoute) {
+        const { gradeKey, styleKey } = patch.splitRoute;
+        if (!(await ensureNodeLoaded(targetSlug))) {
+          fixError = `Could not load "${targetSlug}" to apply this fix.`;
+          return;
+        }
+        const splitFeature = appState.tree.getReactiveNode(targetSlug)?.feature;
+        if (!splitFeature || splitFeature.type !== "node") {
+          fixError = "Only routes mapped as nodes can be split.";
+          return;
+        }
+        const parentSlug = getParentSlug(targetSlug);
+        if (!parentSlug || !(await ensureNodeLoaded(parentSlug))) {
+          fixError = "Could not load the parent sector to split this route.";
+          return;
+        }
+        const parent = appState.tree.getReactiveNode(parentSlug);
+        if (!parent) {
+          fixError = "Could not load the parent sector to split this route.";
+          return;
+        }
+        const movedValue = splitFeature.tags?.[gradeKey];
+        if (!movedValue) {
+          fixError = "The grade to move is gone.";
+          return;
+        }
+        const newSlug = appState.createRoute(
+          parent,
+          parentSlug,
+          { lat: splitFeature.lat, lon: splitFeature.lon },
+          getLocalizedName(splitFeature),
+        );
+        const set: Partial<Record<Key, string>> = { [gradeKey]: movedValue };
+        if (styleKey) set[styleKey] = "yes";
+        appState.applyTagPatch(newSlug, { set });
+        appState.applyTagPatch(targetSlug, { remove: styleKey ? [gradeKey, styleKey] : [gradeKey] });
+        return;
       }
 
       // Replacing a relation member (issue #392) targets the parent relation, not the element

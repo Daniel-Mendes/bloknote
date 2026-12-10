@@ -40,6 +40,17 @@ export interface DiagnosticPatch {
     to: RelationMemberRef;
   };
   /**
+   * Splits a route carrying grades of different disciplines (issue #477): a new route node is
+   * created in the same parent, receiving the moved grade and its style tag, which are removed
+   * from the original route. Only offered for node routes.
+   */
+  splitRoute?: {
+    /** The grade tag moved to the new route (e.g. climbing:grade:wi) */
+    gradeKey: Key;
+    /** The style tag set on the new route (e.g. climbing:ice), when the grade determines one */
+    styleKey?: Key;
+  };
+  /**
    * Grade keys to remove from a node of a route way (issue #392): the node only carries the way
    * geometry and is usually not part of the data tree, so it is edited outside of it.
    */
@@ -271,6 +282,49 @@ export function getFeatureDiagnostics(
         label: `Keep ${keepKey} (${tags[keepKey]})`,
         patch: { remove: familyKeys.filter((key) => key !== keepKey) },
       })),
+    });
+  }
+
+  // Grades of different disciplines on the same route (issue #477): a sport and an ice grade
+  // describe two different climbs, with descriptions and pictures that cannot fit both. Aid
+  // ratings are the exception (an aid rating on a free climb is a valid combination): the
+  // recommended fix is then to keep the free grade and mention the aid rating in the description.
+  const families = [...gradesByFamily.entries()]
+    .filter(([family]) => family !== "generic")
+    .map(([family, keys]) => {
+      const scaleId = keys[0] === "climbing:grade" ? undefined : gradeTags.find(([tag]) => tag === keys[0])?.[1];
+      return { family, keys, style: styleFromGradeScale(scaleId as ScaleId | undefined) };
+    });
+  if (families.length > 1) {
+    const listed = families.flatMap((f) => f.keys.map((key) => `${key}=${tags[key]}`));
+    diagnostics.push({
+      id: "duplicate:disciplines",
+      severity: "error",
+      title: "Grades of different disciplines",
+      description: `Found grades of different disciplines: ${listed.join(", ")}. These describe different climbs: split the route in two (one per style), or keep the most relevant grade and mention the other one in the description (e.g. an aid rating on a free route).`,
+      tags: families.flatMap((f) => f.keys),
+      fixes: [
+        ...families.map((keep) => ({
+          label: `Keep only the ${keep.family} grade (${keep.keys.map((key) => tags[key]).join(", ")})`,
+          patch: { remove: families.filter((f) => f !== keep).flatMap((f) => f.keys) } as DiagnosticPatch,
+        })),
+        // Splitting needs a style the moved grade determines on its own (ice, boulder, mixed...):
+        // route-family grades say nothing about the style of the new route. Only node routes with
+        // a parent can be split: a way cannot be duplicated as a node from here.
+        ...(feature.type === "node" && parent !== undefined
+          ? families
+              .filter((f) => f.style && f.style !== "viaferrata" && f.style !== "aid")
+              .map((move) => ({
+                label: `Split in 2: move the ${move.family} grade (${move.keys.map((key) => tags[key]).join(", ")}) to a new route`,
+                patch: {
+                  splitRoute: {
+                    gradeKey: move.keys[0]!,
+                    styleKey: `climbing:${move.style}` as Key,
+                  },
+                } as DiagnosticPatch,
+              }))
+          : []),
+      ],
     });
   }
 
