@@ -445,8 +445,8 @@
       <EditableLength feature={item.feature} featureSlug={itemSlug} />
       <EditablePitches feature={item.feature} featureSlug={itemSlug} />
       <ClimbingStyles feature={item.feature} featureSlug={itemSlug} editable />
-      <!-- Route rating next to the style (issue #298) -->
-      <RouteRating feature={item.feature} />
+      <!-- Route rating next to the style (issue #298); community stats from the aggregator (issue #479) -->
+      <RouteRating feature={item.feature} community />
     {/if}
     {#if itemType === "route"}
       <!-- Quick tick button (issue #253), just to the left of the to-do list button -->

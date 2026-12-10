@@ -1,0 +1,59 @@
+import type { BasicOsmType } from "@bloknote/common";
+
+/**
+ * Base URL of the aggregator API: the backend indexing the Atmosphere records (comments,
+ * ratings, ticks, bookmarks) so every client can read the shared data without a PDS sync
+ * (issue #479). Overridable at build time for self-hosted deployments.
+ */
+const AGGREGATOR_URL: string = import.meta.env.VITE_AGGREGATOR_URL ?? "https://openclimbing-aggregator.onrender.com/v1";
+
+/** Shared stats of an OSM element, as served by the aggregator summary endpoint */
+export interface AggregatorSummary {
+  ratings: { count: number; average: number | null };
+  bookmarks: { count: number };
+  comments: { count: number };
+  ticks: { count: number };
+}
+
+/** A comment on an OSM element, as served by the aggregator (author is a DID) */
+export interface AggregatorComment {
+  uri: string;
+  cid: string;
+  author: string;
+  text: string;
+  created_at: string;
+}
+
+/** Result caches keyed by `type:id`: the route page, rating widget and logbook share them */
+const summaryCache = new Map<string, Promise<AggregatorSummary | undefined>>();
+const commentsCache = new Map<string, Promise<AggregatorComment[] | undefined>>();
+
+/**
+ * Fetches the shared stats of an OSM element from the aggregator (average rating, votes,
+ * ascents, comment count). Resolves undefined when the aggregator is unreachable (offline, or
+ * not deployed yet): the app keeps working without it.
+ */
+export function fetchOsmSummary(type: BasicOsmType, id: number): Promise<AggregatorSummary | undefined> {
+  const key = `${type}:${id}`;
+  let promise = summaryCache.get(key);
+  if (!promise) {
+    promise = fetch(`${AGGREGATOR_URL}/osm/${type}/${id}`)
+      .then((res) => (res.ok ? (res.json() as Promise<AggregatorSummary>) : undefined))
+      .catch(() => undefined);
+    summaryCache.set(key, promise);
+  }
+  return promise;
+}
+
+/** Fetches the community comments of an OSM element from the aggregator, same semantics as {@linkcode fetchOsmSummary} */
+export function fetchOsmComments(type: BasicOsmType, id: number): Promise<AggregatorComment[] | undefined> {
+  const key = `${type}:${id}`;
+  let promise = commentsCache.get(key);
+  if (!promise) {
+    promise = fetch(`${AGGREGATOR_URL}/osm/${type}/${id}/comments`)
+      .then((res) => (res.ok ? (res.json() as Promise<AggregatorComment[]>) : undefined))
+      .catch(() => undefined);
+    commentsCache.set(key, promise);
+  }
+  return promise;
+}

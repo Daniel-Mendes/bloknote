@@ -1688,11 +1688,10 @@ msgstr "<0/> Post comment"
 #~ msgstr "Your ticks ({0})"
 
 #: src/lib/components/route-logbook.svelte
-#: src/lib/components/route-logbook.svelte
 msgid "Climber"
 msgstr "Climber"
 
-#. 0: routeComments.length
+#. 0: merged.length
 #: src/lib/components/route-logbook.svelte
 msgid "Comments ({0})"
 msgstr "Comments ({0})"
@@ -3693,9 +3692,8 @@ msgstr "Your Bluesky profile prefers {0}, which Bloknote does not offer yet. <0>
 #~ msgid "Comments & Rating"
 #~ msgstr "Comments & Rating"
 
-#: src/lib/components/route-logbook.svelte
-msgid "Comments and bookmarks are currently private: only you can see them. Follow <0>issue #172</0> for shared, live comments across apps."
-msgstr "Comments and bookmarks are currently private: only you can see them. Follow <0>issue #172</0> for shared, live comments across apps."
+#~ msgid "Comments and bookmarks are currently private: only you can see them. Follow <0>issue #172</0> for shared, live comments across apps."
+#~ msgstr "Comments and bookmarks are currently private: only you can see them. Follow <0>issue #172</0> for shared, live comments across apps."
 
 #: src/lib/components/route-logbook.svelte
 #: src/lib/components/route-logbook.svelte
@@ -5038,7 +5036,7 @@ msgstr "<0/> Downloading all data..."
 msgid "Cancel reply"
 msgstr "Cancel reply"
 
-#. 0: replyTo.author ?? "Climber"
+#. 0: authorLabel(replyTo)
 #: src/lib/components/route-logbook.svelte
 msgid "<0/> Replying to {0} <1/>"
 msgstr "<0/> Replying to {0} <1/>"
@@ -5514,3 +5512,17 @@ msgstr "<0/> Move to sector..."
 #: src/lib/components/shell/sidebar/app-sidebar.svelte
 msgid "No sector relations in this place"
 msgstr "No sector relations in this place"
+
+#: src/lib/components/route-logbook.svelte
+msgid "<0/> Comment"
+msgstr "<0/> Comment"
+
+#. 0: summary.ratings.count; 1: summary.ratings.count === 1 ? "" \\: "s"
+#: src/lib/components/route-rating.svelte
+msgid "{0} rating{1} from the community"
+msgstr "{0} rating{1} from the community"
+
+#. 0: summary.ticks.count; 1: summary.ticks.count === 1 ? "" \\: "s"
+#: src/lib/components/route-rating.svelte
+msgid "{0} logged ascent{1}"
+msgstr "{0} logged ascent{1}"
