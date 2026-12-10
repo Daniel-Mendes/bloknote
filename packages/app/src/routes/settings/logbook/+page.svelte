@@ -1,5 +1,4 @@
 <script lang="ts">
-  import * as Tabs from "#components/ui/tabs/index.js";
   import { atproto } from "#lib/data/network/atproto.svelte.js";
   import AtprotoLogin from "#lib/components/atproto-login.svelte";
   import UserStatsPanel from "./user-stats-panel.svelte";
@@ -35,7 +34,6 @@
   }
 </script>
 
-<Tabs.Content value="logbook" class="flex flex-col gap-4">
   {#if !atproto.configured}
     <!-- Not connected (issue #263): the same Atmosphere login form as the account page -->
     <section class="grid gap-4 border-t py-6 sm:grid-cols-[minmax(0,1fr)_minmax(16rem,20rem)] sm:items-start">
@@ -53,4 +51,3 @@
     <UserStatsPanel {filter} onfilter={setFilter} onlength={() => (sort = "length")} />
     <TicksList {filter} bind:sort onclear={() => filter && setFilter(filter)} />
   {/if}
-</Tabs.Content>

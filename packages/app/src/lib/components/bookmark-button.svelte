@@ -125,17 +125,6 @@
           <p class="text-xs text-destructive">{error}</p>
         {/if}
 
-        <!-- The to-do list itself: unchecking here removes the bookmark -->
-        <button
-          type="button"
-          class="flex w-full items-center gap-2 rounded px-1 py-0.5 text-start text-sm hover:bg-muted/50"
-          disabled={busy}
-          onclick={() => void toggleStar()}
-        >
-          <span class="icon-[lucide--check] shrink-0 size-3.5" class:invisible={!starred}></span>
-          On your to-do list
-        </button>
-
         <!-- Named bookmark lists (issue #382): pick which ones include this climb. A bookmark is
              standalone by default: the empty state says it is in no list yet (issue #489) -->
         <div class="flex flex-col">
@@ -170,6 +159,20 @@
             New list
           </Button>
         </div>
+
+        {#if starred}
+          <!-- The bookmark itself is removed from here: the popup only manages the lists (issue #489) -->
+          <Button
+            size="xs"
+            variant="outline"
+            class="self-start text-destructive hover:text-destructive"
+            disabled={busy}
+            onclick={() => void toggleStar().then(() => (open = false))}
+          >
+            <span aria-hidden="true" class="icon-[lucide--trash-2] shrink-0 size-3.5"></span>
+            Remove bookmark
+          </Button>
+        {/if}
       </div>
     {/if}
   </Popover.Content>

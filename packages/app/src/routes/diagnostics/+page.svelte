@@ -217,7 +217,7 @@
 
 <svelte:head><title>{pageTitle("Bloknote - Pipeline diagnostics")}</title></svelte:head>
 
-<main class="mx-auto w-full max-w-3xl px-4 py-8">
+<main class="w-full px-4 py-8">
   <h1 class="text-2xl font-semibold">Pipeline diagnostics</h1>
   <p class="mt-2 text-sm text-muted-foreground">
     Places where the data generation pipeline could not produce a correct entry (issue #420). Every

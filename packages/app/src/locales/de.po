@@ -8,17 +8,15 @@ msgstr ""
 "Plural-Forms: nplurals=2\n"
 "X-Plurals-Order: one, other\n"
 
-#: src/routes/settings/+layout.svelte
 #: src/routes/settings/logbook/ticks-list.svelte
 msgid "World"
 msgstr "Welt"
 
+#: src/lib/components/shell/app-shell.svelte
 #: src/routes/+page.svelte
 #: src/routes/+page.svelte
 #: src/routes/+page.svelte
 #: src/routes/diagnostics/+page.svelte
-#: src/routes/docs/[section]/+page.svelte
-#: src/routes/settings/+layout.svelte
 msgid "Bloknote"
 msgstr "Bloknote"
 
@@ -231,9 +229,8 @@ msgstr "Technoklettern"
 msgid "Danger"
 msgstr "Gefahr"
 
-#: src/routes/grade-comparison/+layout.svelte
-msgid "Grade Comparison"
-msgstr "Gradvergleich"
+#~ msgid "Grade Comparison"
+#~ msgstr "Gradvergleich"
 
 #: src/routes/grade-comparison/+page.svelte
 msgid "Redirecting to <0>Route Grade Comparison</0> ..."
@@ -253,17 +250,14 @@ msgstr "Skala"
 #~ msgstr "Referenz"
 
 #: src/routes/explore/+page.svelte
-#: src/routes/settings/+layout.svelte
 msgid "<0/> Back"
 msgstr "<0/> Zurück"
 
-#: src/routes/docs/[section]/+page.svelte
-#: src/routes/settings/+layout.svelte
-msgid "Browse climbs"
-msgstr "Routen durchsuchen"
+#~ msgid "Browse climbs"
+#~ msgstr "Routen durchsuchen"
 
-#: src/routes/docs/[section]/+page.svelte
-#: src/routes/settings/+layout.svelte
+#: src/lib/components/shell/app-shell.svelte
+#: src/lib/components/shell/sidebar/app-sections-sidebar.svelte
 msgid "Settings"
 msgstr "Einstellungen"
 
@@ -921,9 +915,8 @@ msgstr "Halle"
 msgid "None"
 msgstr "Keine"
 
-#: src/routes/settings/+layout.svelte
-msgid "Profile"
-msgstr "Profil"
+#~ msgid "Profile"
+#~ msgstr "Profil"
 
 #: src/lib/components/trad-cam-icon.svelte
 msgid "Trad / mixed route"
@@ -1070,8 +1063,9 @@ msgstr "Zeichnen: {0}. Tippe auf das Bild, um Punkte hinzuzufügen, ziehe Punkte
 msgid "Drag a route onto the image to place its start, or tap a route to draw its path:"
 msgstr "Ziehe eine Route auf das Bild, um ihren Beginn zu platzieren, oder tippe auf eine Route, um ihren Verlauf zu zeichnen:"
 
+#: src/lib/components/shell/app-shell.svelte
+#: src/lib/components/shell/sidebar/app-sections-sidebar.svelte
 #: src/lib/components/topo/add-image-dialog.svelte
-#: src/routes/settings/+layout.svelte
 msgid "Account"
 msgstr "Konto"
 
@@ -1492,20 +1486,18 @@ msgstr "Korrektur konnte nicht angewendet werden."
 msgid "Profile & settings"
 msgstr "Profil & Einstellungen"
 
+#. 0: sectionName
 #. 0: data.section.title
-#. 0: tabLabel
+#: src/lib/components/shell/app-shell.svelte
 #: src/routes/docs/[section]/+page.svelte
-#: src/routes/settings/+layout.svelte
 msgid "{0} | Bloknote"
 msgstr "{0} | Bloknote"
 
-#: src/routes/settings/+layout.svelte
-msgid "<0/> Settings"
-msgstr "<0/> Einstellungen"
+#~ msgid "<0/> Settings"
+#~ msgstr "<0/> Einstellungen"
 
-#: src/routes/settings/+layout.svelte
-msgid "<0/> Account"
-msgstr "<0/> Konto"
+#~ msgid "<0/> Account"
+#~ msgstr "<0/> Konto"
 
 #: src/routes/settings/account/accounts-tab.svelte
 msgid "Stores the shared climbing directory—routes, sectors, crags, gyms, grades, and tags. Sign in to add, edit, reorganize, or fix climbing data and publish your changesets."
@@ -1651,7 +1643,7 @@ msgstr "Anzahl der Seillängen"
 msgid "Local grading schemes: <0/> (routes) · <1/> (boulders)"
 msgstr "Lokale Bewertungsskalen: <0/> (Routen) · <1/> (Boulder)"
 
-#: src/routes/world/[...slug]/+layout.svelte
+#: src/lib/components/shell/app-shell.svelte
 msgid "Bloknote home"
 msgstr "Bloknote-Startseite"
 
@@ -1704,8 +1696,9 @@ msgstr "Kletterer"
 msgid "Comments ({0})"
 msgstr "Kommentare ({0})"
 
+#: src/lib/components/shell/app-shell.svelte
+#: src/lib/components/shell/sidebar/app-sections-sidebar.svelte
 #: src/routes/+page.svelte
-#: src/routes/settings/+layout.svelte
 msgid "Docs"
 msgstr "Docs"
 
@@ -2059,13 +2052,11 @@ msgstr ""
 #~ msgid "Offline data & static builds"
 #~ msgstr ""
 
-#: src/routes/docs/[section]/+page.svelte
-msgid "User guide"
-msgstr ""
+#~ msgid "User guide"
+#~ msgstr ""
 
-#: src/routes/docs/[section]/+page.svelte
-msgid "Technical"
-msgstr ""
+#~ msgid "Technical"
+#~ msgstr ""
 
 #~ msgid "<0>The climbing map lives on OpenStreetMap</0> — the shared, free map of the world. Any crag, sector, or route you add or improve also benefits every other app, website, and mapper."
 #~ msgstr ""
@@ -2240,11 +2231,11 @@ msgstr ""
 #~ msgid "<0/> Print"
 #~ msgstr ""
 
-#: src/routes/settings/+layout.svelte
-msgid "<0/> Logbook"
-msgstr ""
+#~ msgid "<0/> Logbook"
+#~ msgstr ""
 
-#: src/routes/settings/+layout.svelte
+#: src/lib/components/shell/app-shell.svelte
+#: src/lib/components/shell/sidebar/app-sections-sidebar.svelte
 msgid "Logbook"
 msgstr ""
 
@@ -2736,12 +2727,12 @@ msgstr ""
 #~ msgstr ""
 
 #. 0: searchState.result?.matches.size ?? 0
-#: src/routes/world/[...slug]/+layout.svelte
+#: src/lib/components/shell/app-shell.svelte
 msgid "{0} results"
 msgstr ""
 
-#: src/routes/world/[...slug]/+layout.svelte
-#: src/routes/world/[...slug]/+layout.svelte
+#: src/lib/components/shell/app-shell.svelte
+#: src/lib/components/shell/app-shell.svelte
 msgid "Clear the active search"
 msgstr ""
 
@@ -3469,6 +3460,7 @@ msgstr ""
 msgid "Log your climbs on your ATProto identity: the data moves with you across apps."
 msgstr ""
 
+#: src/lib/components/shell/app-shell.svelte
 #: src/routes/+page.svelte
 msgid "Diagnostics"
 msgstr ""
@@ -3554,6 +3546,7 @@ msgstr ""
 msgid "See the <0>source on GitHub</0>."
 msgstr ""
 
+#: src/lib/components/shell/app-shell.svelte
 #: src/routes/+page.svelte
 msgid "Explore"
 msgstr ""
@@ -5094,7 +5087,7 @@ msgstr ""
 msgid "Connect Atmosphere to add climbs to your to-do list"
 msgstr ""
 
-#: src/routes/world/[...slug]/+layout.svelte
+#: src/lib/components/shell/app-shell.svelte
 msgid "Open the search settings"
 msgstr ""
 
@@ -5592,9 +5585,8 @@ msgstr ""
 msgid "Lists with this climb"
 msgstr ""
 
-#: src/lib/components/bookmark-button.svelte
-msgid "<0/> On your to-do list"
-msgstr ""
+#~ msgid "<0/> On your to-do list"
+#~ msgstr ""
 
 #: src/routes/settings/logbook/logbook-chart-card.svelte
 #: src/routes/settings/logbook/logbook-chart-card.svelte
@@ -5652,4 +5644,34 @@ msgstr ""
 #. 0: rematchFound.length; 1: rematchFound.length === 1 ? "log" \\: "logs"
 #: src/routes/settings/logbook/ticks-list.svelte
 msgid "Possible matches found in the map data for {0} unmatched {1}."
+msgstr ""
+
+#. 0: section.title
+#: src/lib/components/shell/app-shell.svelte
+msgid "Docs · {0}"
+msgstr ""
+
+#: src/lib/components/shell/app-shell.svelte
+msgid "Grade comparison"
+msgstr ""
+
+#: src/lib/components/shell/sidebar/app-sections-sidebar.svelte
+msgid "<0/> Bloknote"
+msgstr ""
+
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "List deleted"
+msgstr ""
+
+#. 0: list.name
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "{0} can be restored."
+msgstr ""
+
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "Restore"
+msgstr ""
+
+#: src/lib/components/bookmark-button.svelte
+msgid "<0/> Remove bookmark"
 msgstr ""

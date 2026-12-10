@@ -1,0 +1,113 @@
+<script lang="ts">
+  /**
+   * The application shell (issue #497): the sidebar and the header, shared by the map pages and
+   * the settings/docs/diagnostics/grade-comparison/explore pages. The map pages show the place
+   * tree and the breadcrumbs; the other ones show the sections sidebar and the section name.
+   */
+  import type { Snippet } from "svelte";
+  import type { WithChildren } from "bits-ui";
+  import { page } from "$app/state";
+  import { resolve } from "$app/paths";
+
+  import AppSidebar from "#components/shell/sidebar/app-sidebar.svelte";
+  import AppSectionsSidebar from "#components/shell/sidebar/app-sections-sidebar.svelte";
+  import AppTopNavigation from "#lib/components/shell/app-top-navigation.svelte";
+  import { Separator } from "#components/ui/separator/index.js";
+  import { Button } from "#components/ui/button/index.js";
+  import * as Sidebar from "#components/ui/sidebar/index.js";
+  import ProfileButton from "#components/shell/app-settings-menu.svelte";
+  import Head from "#components/shell/head.svelte";
+  import BloknoteLogo from "#components/bloknote-logo.svelte";
+  import UndoControls from "#components/shell/undo-controls.svelte";
+  import { searchState } from "#components/shell/sidebar/search-state.svelte.js";
+  import { pageTitle } from "#lib/page-title.js";
+  import { DOC_SECTIONS } from "#lib/data/docs-sections.js";
+
+  const { children }: WithChildren = $props();
+
+  const world = $derived(page.route?.id === "/world/[...slug]");
+
+  /** The name of the current section or docs page, shown in the header (issue #497) */
+  const sectionName = $derived.by(() => {
+    const id = page.route?.id ?? "";
+    if (id === "/settings/account") return "Account";
+    if (id === "/settings/logbook") return "Logbook";
+    if (id === "/settings") return "Settings";
+    if (id === "/docs/[section]") {
+      const section = DOC_SECTIONS.find((s) => s.id === (page.params as { section?: string }).section);
+      return section ? `Docs · ${section.title}` : "Docs";
+    }
+    if (id.startsWith("/diagnostics")) return "Diagnostics";
+    if (id.startsWith("/grade-comparison")) return "Grade comparison";
+    if (id === "/explore") return "Explore";
+    return "Bloknote";
+  });
+</script>
+
+<svelte:head>
+  {#if !world}
+    <title>{pageTitle(`${sectionName} | Bloknote`)}</title>
+  {/if}
+</svelte:head>
+
+<Head />
+<Sidebar.Provider>
+  {#if world}
+    <AppSidebar />
+  {:else}
+    <AppSectionsSidebar />
+  {/if}
+
+  <Sidebar.Inset class="min-w-0">
+    <header class="flex h-12 shrink-0 items-center gap-2 border-b px-3 max-w-screen overflow-auto no-scrollbar">
+      <Sidebar.Trigger class="-ms-1" />
+      <a href={resolve("/")} aria-label="Bloknote home" class="shrink-0">
+        <BloknoteLogo class="size-5" />
+      </a>
+      <Separator orientation="vertical" class="me-1 data-[orientation=vertical]:h-4" />
+
+      {#if world}
+        <AppTopNavigation />
+      {:else}
+        <span class="text-sm font-semibold">{sectionName}</span>
+      {/if}
+      <div class="grow"></div>
+      {#if world && searchState.active}
+        <!-- The single search indicator (issue #431): clicking opens the search settings, the
+             small x on hover clears the search -->
+        <div class="group/indicator flex shrink-0 items-center">
+          <Button
+            variant="secondary"
+            size="sm"
+            class="gap-1.5 rounded-e-none"
+            title="Open the search settings"
+            onclick={() => (searchState.optionsOpen = true)}
+          >
+            <span class="icon-[lucide--search] shrink-0 size-4 text-amber-500"></span>
+            <span class="max-w-48 truncate">
+              {searchState.filters.text.trim() || `${searchState.result?.matches.size ?? 0} results`}</span
+            >
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            class="rounded-s-none border-s border-input px-1 opacity-0 transition-opacity group-hover/indicator:opacity-100"
+            title="Clear the active search"
+            aria-label="Clear the active search"
+            onclick={() => searchState.clear()}
+          >
+            <span class="icon-[lucide--x] shrink-0 size-4"></span>
+          </Button>
+        </div>
+      {/if}
+      <UndoControls />
+      {#if world}
+        <ProfileButton />
+      {/if}
+    </header>
+
+    <div class="flex flex-1 flex-col gap-3 p-3">
+      {@render children?.()}
+    </div>
+  </Sidebar.Inset>
+</Sidebar.Provider>

@@ -50,8 +50,7 @@
   ];
 </script>
 
-<div class="mx-auto flex w-full max-w-6xl flex-col items-center justify-center gap-4 p-4 sm:p-8">
-  <h1 class="prose dark:prose-invert">Grade Comparison</h1>
+<div class="flex w-full flex-col gap-4">
   <nav class="inline-flex max-w-full items-center overflow-x-auto rounded-lg bg-muted p-[3px] text-muted-foreground">
     {#each links as link}
       {@const isActive = page.url.pathname.includes(`/grade-comparison/${link.id}`)}

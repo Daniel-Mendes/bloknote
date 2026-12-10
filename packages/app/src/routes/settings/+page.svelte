@@ -2,7 +2,6 @@
   import { resolve } from "$app/paths";
   import { Button } from "#components/ui/button/index.js";
   import { Select } from "#components/ui/select/index.js";
-  import * as Tabs from "#components/ui/tabs/index.js";
   import MapProviderToggles from "#components/map-provider-toggles.svelte";
   import {
     allBoulderScales,
@@ -169,7 +168,6 @@
   </div>
 {/snippet}
 
-<Tabs.Content value="settings">
   <section
     class="grid gap-4 border-t py-6 sm:grid-cols-[minmax(0,1fr)_minmax(16rem,20rem)] sm:items-center"
   >
@@ -338,6 +336,5 @@
       About Bloknote
     </Button>
   </section>
-</Tabs.Content>
 
 <AboutDialog bind:open={aboutOpen} />

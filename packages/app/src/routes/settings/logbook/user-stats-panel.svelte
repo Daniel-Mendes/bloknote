@@ -1,6 +1,7 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
-  import { atproto } from "#lib/data/network/atproto.svelte.js";
+  import { atproto, UndoableListDelete, type LocalListEntry } from "#lib/data/network/atproto.svelte.js";
+  import { getAppState } from "#lib/data/app-state.js";
   import { computeUserStats, type ClimbingGradeRef, type OsmElementRef } from "@bloknote/common";
   import PendingSyncBadge from "#lib/components/pending-sync-badge.svelte";
   import { localDb } from "#lib/data/db/local-db.svelte.js";
@@ -63,6 +64,18 @@
     /** Clicking the climbed distance opens the ticks ordered and editable by length (issue #398) */
     onlength: () => void;
   } = $props();
+
+  const appState = getAppState();
+
+  /** Deletes a list with an undo toast and ctrl+z support (issue #489) */
+  function deleteListWithUndo(list: LocalListEntry) {
+    appState.undoStack.do(new UndoableListDelete(list));
+    showToast("List deleted", {
+      detail: `${list.name} can be restored.`,
+      timeout: 6000,
+      actions: [{ label: "Restore", onclick: () => appState.undoStack.undo() }],
+    });
+  }
 
   type ResolvedRef = {
     slug: string;
@@ -508,7 +521,7 @@
                   variant="ghost"
                   title="Delete list"
                   aria-label="Delete list"
-                  onclick={() => void atproto.deleteList(list)}
+                  onclick={() => deleteListWithUndo(list)}
                 >
                   <span class="icon-[lucide--trash-2] size-3.5"></span>
                 </Button>

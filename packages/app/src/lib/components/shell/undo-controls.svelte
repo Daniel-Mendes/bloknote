@@ -10,7 +10,10 @@
   }
 
   function onKeydown(event: KeyboardEvent) {
-    if (!appState.osmUser.loggedIn || isEditableTarget(event.target)) return;
+    // The undo stack also holds non-OSM undoables (e.g. bookmark list deletions, issue #489), so
+    // the keyboard shortcuts work without an OSM login too: when there is nothing to undo the
+    // keys are not swallowed anyway
+    if (isEditableTarget(event.target)) return;
     const mod = event.metaKey || event.ctrlKey;
     if (!mod || event.altKey) return;
 
@@ -29,7 +32,7 @@
 
 <svelte:window onkeydown={onKeydown} />
 
-{#if appState.osmUser.loggedIn && (appState.undoStack.canUndo || appState.undoStack.canRedo)}
+{#if appState.undoStack.canUndo || appState.undoStack.canRedo}
   <div class="flex items-center gap-1">
     <Button
       variant="ghost"
@@ -41,15 +44,17 @@
     >
       <span class="icon-[lucide--undo-2] shrink-0 size-4"></span>
     </Button>
-    <Button
-      variant="ghost"
-      size="icon-sm"
-      disabled={!appState.undoStack.canRedo}
-      onclick={() => appState.undoStack.redo()}
-      aria-label="Redo"
-      title="Redo (Ctrl+Shift+Z)"
-    >
-      <span class="icon-[lucide--redo-2] shrink-0 size-4"></span>
-    </Button>
+    {#if appState.undoStack.canRedo}
+      <!-- The redo button only exists while a redo is actually available (issue #496) -->
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        onclick={() => appState.undoStack.redo()}
+        aria-label="Redo"
+        title="Redo (Ctrl+Shift+Z)"
+      >
+        <span class="icon-[lucide--redo-2] shrink-0 size-4"></span>
+      </Button>
+    {/if}
   </div>
 {/if}

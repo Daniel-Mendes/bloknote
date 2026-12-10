@@ -1320,6 +1320,22 @@ class AtProtoClient {
     this.#persistLists();
   }
 
+  /** Restores a deleted list: the record is written back at its previous uri (issue #489) */
+  async restoreList(list: LocalListEntry): Promise<void> {
+    if (!this.session) throw new Error("ATProto is not configured");
+    if (list.uri) {
+      try {
+        await this.#putRemoteRecord(LIST_COLLECTION, list.uri, remoteListRecord(list));
+      } catch (error) {
+        if (!this.#oauthSession) throw error;
+      }
+    }
+    if (!this.lists.some((l) => (list.uri ? l.uri === list.uri : l === list))) {
+      this.lists = [list, ...this.lists];
+      this.#persistLists();
+    }
+  }
+
   /** Adds the element to the list, or removes it when already in. Returns whether it is now in the list */
   async toggleListItem(list: LocalListEntry, feature: OsmFeature): Promise<boolean> {
     if (!this.session) throw new Error("ATProto is not configured");
@@ -1399,6 +1415,22 @@ class AtProtoClient {
       }
     }
     return entry;
+  }
+}
+
+/**
+ * Deleting a bookmark list is undoable: the restore toast button and ctrl+z go through the undo
+ * stack (issue #489). The record is written back at its previous uri, keeping list links stable.
+ */
+export class UndoableListDelete {
+  constructor(private list: LocalListEntry) {}
+
+  do(): void {
+    void atproto.deleteList(this.list).catch(() => {});
+  }
+
+  undo(): void {
+    void atproto.restoreList(this.list).catch(() => {});
   }
 }
 

@@ -225,7 +225,7 @@
   <meta name="description" content="Overview of the current search results." />
 </svelte:head>
 
-<div class="mx-auto flex w-full max-w-6xl flex-col gap-4 p-4 text-sm sm:p-8">
+<div class="flex w-full flex-col gap-4 p-4 text-sm sm:p-8">
   <div class="flex items-center justify-between gap-2">
     <h1 class="text-lg font-medium">Explore search results</h1>
     <div class="flex gap-1">

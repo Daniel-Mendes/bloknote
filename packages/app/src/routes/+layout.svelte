@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { navigating, updated } from "$app/state";
+  import { navigating, page, updated } from "$app/state";
   import { resolve } from "$app/paths";
   import { localDb, DATA_STALE_AFTER_DAYS } from "#lib/data/db/local-db.svelte.js";
   import { fetchLatestDataUpdate } from "#lib/data/network/data-update.js";
@@ -34,7 +34,10 @@
   import PreAlphaWarning from "#lib/components/shell/pre-alpha-warning.svelte";
   import ToastStack from "#lib/components/toast-stack.svelte";
   import { showToast } from "#lib/components/toasts.svelte.js";
-  const { children } = $props();
+  import AppProvider from "#components/shell/providers/app-provider.svelte";
+  import AppShell from "#components/shell/app-shell.svelte";
+  import type { LayoutLoadType } from "./+layout";
+  const { children, data }: { children: import("svelte").Snippet; data: LayoutLoadType } = $props();
 
   const DATA_REFRESH_INTERVAL = 6 * 60 * 60 * 1000;
   /** Set right before reloading for an app update, consumed after the reload to confirm it (issue #370) */
@@ -189,6 +192,12 @@
       });
     }
   });
+// The shell lives in the root layout (issue #497): the home page breaks out of it, and the api,
+// print, commons-oauth and edit-map routes opt out of it entirely
+const routeId = $derived(page.route?.id ?? "");
+const shell = $derived(
+  routeId !== "/" && !["/api", "/print", "/commons-oauth", "/edit-map"].some((route) => routeId.startsWith(route)),
+);
 </script>
 
 {#if downloading && downloadPercent !== undefined}
@@ -205,7 +214,15 @@
   </div>
 {/if}
 
-{@render children()}
+{#if shell}
+  <AppProvider slug={data.slug} currentItem={data.currentItem} additionalDataJSON={data.additionalData}>
+    <AppShell>
+      {@render children()}
+    </AppShell>
+  </AppProvider>
+{:else}
+  {@render children()}
+{/if}
 
 <EditNudge />
 
