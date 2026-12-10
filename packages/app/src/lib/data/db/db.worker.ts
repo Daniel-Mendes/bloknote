@@ -15,7 +15,7 @@ import {
 import type { OsmFeature } from "osm-api";
 import { getColorFromGrade } from "#lib/data/network/grade.js";
 import { buildSectorContour, extractRouteStyle, FEATURE_COLORS, ROUTE_STYLE_COLORS } from "@bloknote/osm-climbing";
-import type { DbRequest, DbResponse, MapElementFeature, NearbyCandidate, OsmRefEntry, TickRouteMatch } from "./types";
+import type { DbRequest, DbResponse, MapElementFeature, MapElementFeatureCollection, NearbyCandidate, OsmRefEntry, TickRouteMatch } from "./types";
 import {
   getSubtreeDiagnosticStatus,
   type DiagnosticStatus,
@@ -31,11 +31,16 @@ let dbPromise: Promise<{ db: Database; persistent: boolean; opfsUsable: boolean 
 const subtreeStatsCache = new Map<string, SectorStats>();
 const diagnosticsStatusCache = new Map<string, DiagnosticStatus | undefined>();
 let globalDiagnosticsCache: GlobalDiagnosticsResult | undefined;
+/** Full map feature collection, memoized per dataset version (issue #518): the map and the
+ * logbook heatmap both ask for it, and recomputing the ~100k-feature scan per request is slow. */
+let allMapElementsCache: { version: string; data: MapElementFeatureCollection } | undefined;
 let statsRevision = 0;
 
 function invalidateStats(slug: string) {
   statsRevision++;
   globalDiagnosticsCache = undefined;
+  // The map feature collection embeds the element data: any element write invalidates it
+  allMapElementsCache = undefined;
   let current: string | undefined = slug;
   while (current !== undefined) {
     subtreeStatsCache.delete(current);
@@ -142,6 +147,7 @@ async function installPool(sqlite3: Awaited<ReturnType<typeof sqlite3InitModule>
 function createSchema(db: Database) {
   subtreeStatsCache.clear();
   diagnosticsStatusCache.clear();
+  allMapElementsCache = undefined;
   db.exec(`
     DROP TABLE IF EXISTS elements;
     DROP TABLE IF EXISTS places;
@@ -698,6 +704,7 @@ async function handle(req: DbRequest): Promise<DbResponse> {
       subtreeStatsCache.clear();
       diagnosticsStatusCache.clear();
       globalDiagnosticsCache = undefined;
+      allMapElementsCache = undefined;
       return { id: req.id, type: "destroyed" };
     case "getNode": {
       const data = db.selectValue("SELECT data FROM elements WHERE slug = ?", [req.slug]) as string | undefined;
@@ -819,6 +826,10 @@ async function handle(req: DbRequest): Promise<DbResponse> {
       return { id: req.id, type: "topLevel", data };
     }
     case "getAllMapElements": {
+      const version = getMeta(db, "version") ?? "";
+      if (allMapElementsCache?.version === version) {
+        return { id: req.id, type: "allMapElements", data: allMapElementsCache.data };
+      }
       const rows = db.selectArrays(`
         SELECT slug, type, parent_slug, data
         FROM elements
@@ -1003,7 +1014,9 @@ async function handle(req: DbRequest): Promise<DbResponse> {
         }
       }
 
-      return { id: req.id, type: "allMapElements", data: { type: "FeatureCollection", features } };
+      const data: MapElementFeatureCollection = { type: "FeatureCollection", features };
+      allMapElementsCache = { version, data };
+      return { id: req.id, type: "allMapElements", data };
     }
     case "getOsmRefs": {
       const data: Record<string, OsmRefEntry> = {};
