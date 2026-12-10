@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { OsmNode, OsmRelation, OsmWay } from "osm-api";
-import { orderCreatedForDiffUpload } from "./osm.svelte.js";
+import { orderCreatedForDiffUpload, remapTemporaryRefs } from "./osm.svelte.js";
 
 function node(id: number, name: string): OsmNode {
   return {
@@ -89,5 +89,66 @@ describe("orderCreatedForDiffUpload with ways", () => {
     const n1 = node(-2, "A");
 
     expect(orderCreatedForDiffUpload([cliff, n1]).map((f) => f.id)).toEqual([-1, -2]);
+  });
+});
+
+describe("remapTemporaryRefs", () => {
+  function way(id: number, nodes: number[]): OsmWay {
+    return {
+      type: "way",
+      id,
+      version: 0,
+      changeset: 0,
+      timestamp: "",
+      uid: -1,
+      user: "",
+      nodes,
+      tags: { natural: "cliff" },
+    };
+  }
+
+  const remaps = new Map([
+    ["way:-10", 555],
+    ["node:-20", 66],
+  ]);
+
+  it("remaps relation members pointing at created elements", () => {
+    const crag = relation(1, "Crag", [
+      { type: "way", ref: -10, role: "" },
+      { type: "relation", ref: 42, role: "subarea" },
+    ]);
+
+    expect(remapTemporaryRefs(crag, remaps)).toBe(true);
+    expect(crag.members).toEqual([
+      { type: "way", ref: 555, role: "" },
+      { type: "relation", ref: 42, role: "subarea" },
+    ]);
+  });
+
+  it("remaps way node lists pointing at created nodes", () => {
+    const cliff = way(2, [-20, 12, 13]);
+
+    expect(remapTemporaryRefs(cliff, remaps)).toBe(true);
+    expect(cliff.nodes).toEqual([66, 12, 13]);
+  });
+
+  it("keeps references without a remap (still pending creations)", () => {
+    const sector = relation(1, "Sector", [{ type: "node", ref: -99, role: "" }]);
+    const cliff = way(2, [-99]);
+
+    expect(remapTemporaryRefs(sector, remaps)).toBe(false);
+    expect(remapTemporaryRefs(cliff, remaps)).toBe(false);
+    expect(sector.members[0]!.ref).toBe(-99);
+    expect(cliff.nodes).toEqual([-99]);
+  });
+
+  it("reports no change for nodes and features without temporary references", () => {
+    const route = node(1, "Route");
+    const crag = relation(2, "Crag", [{ type: "node", ref: 12, role: "" }]);
+    const cliff = way(3, [12, 13]);
+
+    expect(remapTemporaryRefs(route, remaps)).toBe(false);
+    expect(remapTemporaryRefs(crag, remaps)).toBe(false);
+    expect(remapTemporaryRefs(cliff, remaps)).toBe(false);
   });
 });

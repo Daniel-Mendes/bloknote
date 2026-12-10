@@ -101,6 +101,46 @@ export function orderCreatedForDiffUpload(features: OsmFeature[]): OsmFeature[] 
   return [...result, ...pending];
 }
 
+/**
+ * Remaps the temporary references of `feature` (relation members, way nodes) to the real ids
+ * assigned by a changeset push (issue #475): only the created features themselves get their new
+ * id in {@linkcode submitChanges}, so a relation modified to hold a freshly created member (or a
+ * created relation referencing created members) would keep the stale negative ref in the tree and
+ * local database until the next dataset update otherwise. Mutates `feature` and returns whether
+ * anything was remapped.
+ *
+ * `remaps` is keyed by static identifier (`relation:-12`, `node:-34`) and holds the real id.
+ * References without a remap stay untouched: they point at creations that are still pending and
+ * keep their temporary id until their own changeset is pushed.
+ */
+export function remapTemporaryRefs(feature: OsmFeature, remaps: ReadonlyMap<string, number>): boolean {
+  if (feature.type === "relation") {
+    let changed = false;
+    const members = feature.members.map((m) => {
+      if (m.ref >= 0) return m;
+      const to = remaps.get(getStaticIdentifier(m.type, m.ref));
+      if (to === undefined) return m;
+      changed = true;
+      return { ...m, ref: to };
+    });
+    if (changed) feature.members = members;
+    return changed;
+  }
+  if (feature.type === "way") {
+    let changed = false;
+    const nodes = feature.nodes.map((n) => {
+      if (n >= 0) return n;
+      const to = remaps.get(getStaticIdentifier("node", n));
+      if (to === undefined) return n;
+      changed = true;
+      return to;
+    });
+    if (changed) feature.nodes = nodes;
+    return changed;
+  }
+  return false;
+}
+
 export type FeatureDiff =
   | "deleted"
   | "created"
@@ -483,6 +523,21 @@ export class OsmUser {
               const feature = mapIdToModifiedFeature[getStaticIdentifier(featureType as OsmFeatureType, from)];
               if (feature) feature.version = newVersion;
             }
+          }
+        }
+      }
+      // Created elements have their real OSM ids now: remap the references other features hold
+      // to them (relation members, way node lists) so the tree and the local database mirror stop
+      // showing the stale temporary ids after the push (issue #475). Modified features whose
+      // references changed are re-mirrored into the database; created ones are re-mirrored by
+      // syncLocalNodesToDb below.
+      const remaps = new Map(idRemaps.map((r) => [getStaticIdentifier(r.type, r.from), r.to]));
+      if (remaps.size > 0) {
+        for (const [slug, { final }] of this.changes) {
+          if (final && remapTemporaryRefs(final, remaps)) {
+            void localDb.upsertElement(slug, snapshot(final)).catch((error) => {
+              console.error("Failed to re-mirror an OSM edit after the push", error);
+            });
           }
         }
       }
