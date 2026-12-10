@@ -15,6 +15,7 @@ import type * as BookmarkLex from "../lexicons/org/bloknote/osm/bookmark.defs.ts
 import type * as CommentLex from "../lexicons/org/bloknote/osm/comment.defs.ts";
 import type * as ListLex from "../lexicons/org/bloknote/osm/list.defs.ts";
 import type * as OsmDefs from "../lexicons/org/bloknote/osm/defs.defs.ts";
+import type * as OpinionLex from "../lexicons/org/bloknote/osm/opinion.defs.ts";
 import type * as RatingLex from "../lexicons/org/bloknote/osm/rating.defs.ts";
 
 /** Makes the generated record's $type optional (it is only stamped on the PDS record) and its
@@ -46,6 +47,9 @@ export type TickRecord = AppRecord<TickLex.Main, "climbedAt" | "createdAt">;
 export type CommentRecord = AppRecord<CommentLex.Main, "createdAt">;
 
 export type RatingRecord = AppRecord<RatingLex.Main, "createdAt">;
+
+/** Record corresponding to org.bloknote.osm.opinion: a suggested value for an OSM field (issue #512) */
+export type OpinionRecord = AppRecord<OpinionLex.Main, "createdAt">;
 
 export type StarRecord = AppRecord<BookmarkLex.Main, "createdAt">;
 

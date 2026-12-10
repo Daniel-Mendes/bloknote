@@ -5,6 +5,7 @@ import type {
   FeedSubscriptionRecord,
   ListRecord,
   OsmElementRef,
+  OpinionRecord,
   RatingRecord,
   SettingsRecord,
   StarRecord,
@@ -31,6 +32,7 @@ const STARS_STORAGE_KEY = "bloknote:atproto-stars";
 const LISTS_STORAGE_KEY = "bloknote:atproto-lists";
 const COMMENTS_STORAGE_KEY = "bloknote:atproto-comments";
 const RATINGS_STORAGE_KEY = "bloknote:atproto-ratings";
+const OPINIONS_STORAGE_KEY = "bloknote:atproto-opinions";
 /** URIs of ticks edited while offline, replayed to the PDS on the next sync (issue #282) */
 const TICK_EDITS_STORAGE_KEY = "bloknote:atproto-tick-edits";
 /** URIs of ticks deleted while offline, deleted from the PDS on the next sync (issue #282) */
@@ -42,6 +44,8 @@ const STAR_COLLECTION = "org.bloknote.osm.bookmark";
 const LIST_COLLECTION = "org.bloknote.osm.list";
 const COMMENT_COLLECTION = "org.bloknote.osm.comment";
 const RATING_COLLECTION = "org.bloknote.osm.rating";
+/** Suggested values for OSM fields (e.g. grade opinions), synced to the PDS (issue #512) */
+const OPINION_COLLECTION = "org.bloknote.osm.opinion";
 /** RSS feed subscriptions, synced to the PDS so readers can follow region changes (issue #380) */
 const FEED_SUBSCRIPTION_COLLECTION = "org.bloknote.feed.subscription";
 const SETTINGS_COLLECTION = "org.bloknote.actor.settings";
@@ -68,7 +72,7 @@ const PRODUCTION_CLIENT_ID = "https://ecstrema.github.io/bloknote/client-metadat
  * permission is needed. Must stay in sync with static/client-metadata.json.
  */
 const OAUTH_SCOPE =
-  "atproto repo:org.bloknote.logbook.tick?action=create&action=update&action=delete repo:org.bloknote.osm.bookmark?action=create&action=delete repo:org.bloknote.osm.list?action=create&action=update&action=delete repo:org.bloknote.osm.comment?action=create&action=delete repo:org.bloknote.osm.rating?action=create&action=delete repo:org.bloknote.actor.settings?action=create&action=update repo:org.bloknote.feed.subscription?action=create&action=delete blob:* repo:app.bsky.actor.profile?action=create&action=update rpc:app.bsky.actor.getPreferences?l=*";
+  "atproto repo:org.bloknote.logbook.tick?action=create&action=update&action=delete repo:org.bloknote.osm.bookmark?action=create&action=delete repo:org.bloknote.osm.list?action=create&action=update&action=delete repo:org.bloknote.osm.comment?action=create&action=delete repo:org.bloknote.osm.rating?action=create&action=delete repo:org.bloknote.osm.opinion?action=create&action=delete repo:org.bloknote.actor.settings?action=create&action=update repo:org.bloknote.feed.subscription?action=create&action=delete blob:* repo:app.bsky.actor.profile?action=create&action=update rpc:app.bsky.actor.getPreferences?l=*";
 
 export interface AtProtoSession {
   did: string;
@@ -100,6 +104,11 @@ export interface LocalCommentEntry extends CommentRecord {
 }
 
 export interface LocalRatingEntry extends RatingRecord {
+  uri?: string;
+  label?: string;
+}
+
+export interface LocalOpinionEntry extends OpinionRecord {
   uri?: string;
   label?: string;
 }
@@ -302,6 +311,7 @@ class AtProtoClient {
   lists = $state<LocalListEntry[]>(readJson<LocalListEntry[]>(LISTS_STORAGE_KEY, []));
   comments = $state<LocalCommentEntry[]>(readJson<LocalCommentEntry[]>(COMMENTS_STORAGE_KEY, []));
   ratings = $state<LocalRatingEntry[]>(readJson<LocalRatingEntry[]>(RATINGS_STORAGE_KEY, []));
+  opinions = $state<LocalOpinionEntry[]>(readJson<LocalOpinionEntry[]>(OPINIONS_STORAGE_KEY, []));
   /** Appearance and language synced from the ATProto account, applied by the root layout (issue #187) */
   settings = $state<SettingsRecord | undefined>(undefined);
   /**
@@ -470,12 +480,13 @@ class AtProtoClient {
     const session = this.#oauthSession;
     if (!session) return;
     try {
-      const [remoteTicks, remoteStars, remoteLists, remoteComments, remoteRatings] = await Promise.all([
+      const [remoteTicks, remoteStars, remoteLists, remoteComments, remoteRatings, remoteOpinions] = await Promise.all([
         this.#listRemote<LocalTickEntry>(TICK_COLLECTION).then((ticks) => ticks.map(normalizeTick)),
         this.#listRemote<LocalStarEntry>(STAR_COLLECTION),
         this.#listRemote<LocalListEntry>(LIST_COLLECTION),
         this.#listRemote<LocalCommentEntry>(COMMENT_COLLECTION),
         this.#listRemote<LocalRatingEntry>(RATING_COLLECTION),
+        this.#listRemote<LocalOpinionEntry>(OPINION_COLLECTION),
       ]);
       await this.#fetchRemoteSettings();
       // Preferred languages of the Bluesky account, fetched once per session (issue #284)
@@ -526,6 +537,7 @@ class AtProtoClient {
       this.lists = merge(this.lists, remoteLists as LocalListEntry[]);
       this.comments = merge(this.comments, remoteComments as LocalCommentEntry[]);
       this.ratings = merge(this.ratings, remoteRatings as LocalRatingEntry[]);
+      this.opinions = merge(this.opinions, remoteOpinions as LocalOpinionEntry[]);
       // Records logged offline were kept without a uri: push them to the PDS now that we are online
       await Promise.all([
         this.#uploadPending(TICK_COLLECTION, this.ticks),
@@ -533,6 +545,7 @@ class AtProtoClient {
         this.#uploadPending(LIST_COLLECTION, this.lists),
         this.#uploadPending(COMMENT_COLLECTION, this.comments),
         this.#uploadPending(RATING_COLLECTION, this.ratings),
+        this.#uploadPending(OPINION_COLLECTION, this.opinions),
       ]);
       // Then replay the ticks edited or deleted while offline (issue #282)
       await this.#replayPendingTickWrites();
@@ -541,6 +554,7 @@ class AtProtoClient {
       this.#persistLists();
       this.#persistComments();
       this.#persistRatings();
+      this.#persistOpinions();
       this.#lastHydrateAt = Date.now();
     } catch (error) {
       console.error("Could not load ATProto records from the PDS", error);
@@ -554,7 +568,7 @@ class AtProtoClient {
    */
   async #uploadPending(
     collection: string,
-    entries: Array<LocalTickEntry | LocalStarEntry | LocalListEntry | LocalCommentEntry | LocalRatingEntry>,
+    entries: Array<LocalTickEntry | LocalStarEntry | LocalListEntry | LocalCommentEntry | LocalRatingEntry | LocalOpinionEntry>,
   ) {
     await Promise.allSettled(
       entries
@@ -750,6 +764,7 @@ class AtProtoClient {
     this.lists = [];
     this.comments = [];
     this.ratings = [];
+    this.opinions = [];
     this.#pendingTickEdits.clear();
     this.#pendingTickDeletes.clear();
     if (browser) {
@@ -758,6 +773,7 @@ class AtProtoClient {
       localStorage.removeItem(LISTS_STORAGE_KEY);
       localStorage.removeItem(COMMENTS_STORAGE_KEY);
       localStorage.removeItem(RATINGS_STORAGE_KEY);
+      localStorage.removeItem(OPINIONS_STORAGE_KEY);
       localStorage.removeItem(TICK_EDITS_STORAGE_KEY);
       localStorage.removeItem(TICK_DELETES_STORAGE_KEY);
     }
@@ -902,6 +918,10 @@ class AtProtoClient {
 
   #persistRatings() {
     if (browser) localStorage.setItem(RATINGS_STORAGE_KEY, JSON.stringify(this.ratings));
+  }
+
+  #persistOpinions() {
+    if (browser) localStorage.setItem(OPINIONS_STORAGE_KEY, JSON.stringify(this.opinions));
   }
 
   async addTick(
@@ -1169,6 +1189,45 @@ class AtProtoClient {
     if (rating.uri) await this.#deleteRemoteRecord(RATING_COLLECTION, rating.uri);
     this.ratings = this.ratings.filter((r) => r !== rating);
     this.#persistRatings();
+  }
+
+  /** Records a suggested value for an OSM field, e.g. a grade opinion (issue #512) */
+  async addOpinion(feature: Pick<OsmFeature, "type" | "id" | "tags">, field: string, value: string): Promise<LocalOpinionEntry> {
+    if (!this.session) throw new Error("ATProto is not configured");
+    const entry: LocalOpinionEntry = {
+      subject: { type: feature.type, id: feature.id },
+      field,
+      value,
+      createdAt: new Date().toISOString(),
+      label: feature.tags?.name,
+    };
+    // Optimistic UI (issue #283): the opinion applies right away, #uploadPending retries on the
+    // next sync when the upload fails (e.g. while offline)
+    this.opinions = [entry, ...this.opinions];
+    this.#persistOpinions();
+    const local = this.opinions[0]!;
+    if (feature.id > 0) {
+      try {
+        local.uri = await this.#createRemoteRecord(OPINION_COLLECTION, {
+          subject: entry.subject,
+          field: entry.field,
+          value: entry.value,
+          createdAt: entry.createdAt,
+        });
+        this.#persistOpinions();
+      } catch (error) {
+        if (!this.#oauthSession) throw error;
+      }
+    }
+    return entry;
+  }
+
+  /** Deletes an opinion from the PDS (when synced) and from the local cache */
+  async deleteOpinion(opinion: LocalOpinionEntry): Promise<void> {
+    if (!this.session) throw new Error("ATProto is not configured");
+    if (opinion.uri) await this.#deleteRemoteRecord(OPINION_COLLECTION, opinion.uri);
+    this.opinions = this.opinions.filter((o) => o !== opinion);
+    this.#persistOpinions();
   }
 
   isStarred(feature: OsmFeature): boolean {

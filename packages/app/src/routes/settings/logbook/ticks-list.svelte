@@ -4,6 +4,7 @@
   import { Input } from "#components/ui/input/index.js";
   import { Select } from "#components/ui/select/index.js";
   import { atproto, sameElementRef, type LocalTickEntry } from "#lib/data/network/atproto.svelte.js";
+  import RouteRating from "#components/route-rating.svelte";
   import { localDb } from "#lib/data/db/local-db.svelte.js";
   import { dataClient } from "#lib/data/network/data-client.js";
   import { fetchLatestDataUpdate } from "#lib/data/network/data-update.js";
@@ -801,7 +802,14 @@
             style={info.style}
             length={info.length}
             gradeHint={tick.grade}
+            subject={tick.subject as { type: "node" | "way" | "relation"; id: number } | undefined}
           />
+          <!-- Star rating of the route, right from the log row (issue #512) -->
+          {#if atproto.configured && tick.subject}
+            <RouteRating
+              feature={{ type: tick.subject.type, id: tick.subject.id, tags: { name: labelFor(tick) } } as unknown as OsmFeature}
+            />
+          {/if}
         {:else if tick.grade}
           <span class="text-xs text-muted-foreground">{tick.grade}</span>
         {/if}

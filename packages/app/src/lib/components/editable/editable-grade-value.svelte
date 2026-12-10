@@ -8,6 +8,7 @@
   import { Button } from "#components/ui/button/index.js";
   import * as Popover from "#components/ui/popover/index.js";
   import { loginPrompt } from "#lib/data/login-prompt.svelte.js";
+  import { atproto } from "#lib/data/network/atproto.svelte.js";
   import { convertGrade, getGradeFromReference, getScale, type ScaleId } from "@bloknote/holy-grade";
   import type { Key, Tags } from "osm-api";
   import { Input } from "#components/ui/input/index.js";
@@ -18,6 +19,7 @@
     featureSlug,
     gradedProject = false,
     onpatch,
+    suggest = false,
   }: {
     grade: WithSourceTag<Grade> | undefined;
     /** The edited feature; only its tags are read, so a not-yet-integrated node can pass `{}` */
@@ -25,6 +27,9 @@
     featureSlug: string;
     gradedProject?: boolean;
     onpatch?: (patch: { set?: Partial<Record<Key, string>>; remove?: Key[] }) => void;
+    /** Suggestion mode (issue #512): the selection is a grade opinion on the ATProto account,
+     * not an OSM edit, so the login gate checks the Atmosphere connection instead */
+    suggest?: boolean;
   } = $props();
 
   const appState = getAppState();
@@ -166,8 +171,15 @@
       filter = "";
       return;
     }
-    // Not logged in: the grade could not be pushed to OSM, offer the shared login dialog instead
-    // of the picker (issue #435)
+    // Not logged in: the change could not be saved, offer the shared login dialog instead
+    // of the picker (issue #435). Suggestions go to the ATProto account (issue #512).
+    if (suggest) {
+      if (!atproto.configured) {
+        open = false;
+        loginPrompt.open("atproto");
+      }
+      return;
+    }
     if (!appState.osmUser.loggedIn) {
       open = false;
       loginPrompt.open("osm");
@@ -194,7 +206,9 @@
           {/if}
         </div>
       {:else}
-        <Button {...props} class="text-muted-foreground" variant="outline">Add Grade</Button>
+        <Button {...props} class="text-muted-foreground" variant="outline">
+          {suggest ? "Add grade opinion" : "Add Grade"}
+        </Button>
       {/if}
     {/snippet}
   </Popover.Trigger>
@@ -315,7 +329,7 @@
           onclick={deleteGrade}
         >
           <span class="icon-[lucide--trash-2] shrink-0 size-3.5"></span>
-          <span>Delete</span>
+          <span>{suggest ? "Remove opinion" : "Delete"}</span>
         </Button>
       </div>
     </div>

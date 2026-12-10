@@ -1,5 +1,6 @@
 <script lang="ts">
   import { getAppState } from "#lib/data/app-state.js";
+  import { atproto } from "#lib/data/network/atproto.svelte.js";
   import { ensureNodeInTree } from "#lib/data/tree.js";
   import { Select } from "#components/ui/select/index.js";
   import HolyGrade from "#components/grade/holy-grade.svelte";
@@ -30,6 +31,7 @@
     style,
     length,
     gradeHint,
+    subject,
   }: {
     slug: string;
     /** Route name, for the accessible labels */
@@ -40,6 +42,8 @@
     length?: number;
     /** Grade from the logbook entry, prefilled when the route does not have one yet */
     gradeHint?: string;
+    /** OSM element of the tick, for the grade suggestions recorded as opinions (issue #512) */
+    subject?: { type: "node" | "way" | "relation"; id: number };
   } = $props();
 
   const appState = getAppState();
@@ -68,6 +72,21 @@
     void integrate().then(() => appState.applyTagPatch(slug, patch));
   }
 
+  /** Grade suggestions (issue #512): each selection is an opinion on the Atmosphere account */
+  function patchOpinion(patch: { set?: Partial<Record<Key, string>>; remove?: Key[] }) {
+    if (!subject) return;
+    for (const [field, value] of Object.entries(patch.set ?? {})) {
+      if (value === undefined) continue;
+      void atproto.addOpinion({ type: subject.type, id: subject.id, tags: { name } }, field, value);
+    }
+    for (const field of patch.remove ?? []) {
+      const existing = atproto.opinions.find(
+        (o) => o.subject.type === subject.type && o.subject.id === subject.id && o.field === field,
+      );
+      if (existing) void atproto.deleteOpinion(existing);
+    }
+  }
+
   /**
    * The grade handed to the shared picker: the live tree value when the route is integrated,
    * otherwise the resolved map-data grade with its tag inferred from the scale. Empty tags stand
@@ -91,9 +110,13 @@
   }
 </script>
 
-{#if appState.osmUser.loggedIn}
-  <!-- The shared grade picker (issue #513): no text input, grades are picked from a list -->
-  <EditableGradeValue feature={feature ?? {}} grade={pickerGrade} featureSlug={slug} onpatch={patchTags} />
+{#if appState.osmUser.loggedIn && !pickerGrade}
+  <!-- The route has no grade: the picker edits the map info (issues #408, #513) -->
+  <EditableGradeValue feature={feature ?? {}} grade={undefined} featureSlug={slug} onpatch={patchTags} />
+{:else if atproto.configured && subject}
+  <!-- Grade suggestion (issue #512): clicking the grade opens the opinion picker, the selection
+       is recorded on the Atmosphere account instead of editing OSM -->
+  <EditableGradeValue feature={feature ?? {}} grade={pickerGrade} featureSlug={slug} suggest onpatch={patchOpinion} />
 {:else if shownGrade}
   <HolyGrade class="text-xs font-semibold" grade={shownGrade} />
 {:else if gradeHint}
