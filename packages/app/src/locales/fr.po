@@ -885,7 +885,6 @@ msgstr "Les deux"
 
 #: src/lib/components/map-legend.svelte
 #: src/lib/components/map-legend.svelte
-#: src/routes/settings/logbook/tick-route-edit.svelte
 #: src/routes/settings/logbook/ticks-list.svelte
 msgid "Grade"
 msgstr "Cotation"
@@ -5000,10 +4999,8 @@ msgstr ""
 msgid "{0} difficulty"
 msgstr ""
 
-#. 0: name
-#: src/routes/settings/logbook/tick-route-edit.svelte
-msgid "Route grade of {0}"
-msgstr ""
+#~ msgid "Route grade of {0}"
+#~ msgstr ""
 
 #. 0: name
 #: src/routes/settings/logbook/tick-route-edit.svelte
@@ -5754,4 +5751,13 @@ msgstr ""
 
 #: src/routes/settings/logbook/remote-logbook.svelte
 msgid "No public logs."
+msgstr ""
+
+#: src/lib/components/editable/editable-grade-value.svelte
+#: src/lib/components/editable/editable-grade-value.svelte
+msgid "Filter grades"
+msgstr ""
+
+#: src/lib/components/editable/editable-grade-value.svelte
+msgid "No grades"
 msgstr ""

@@ -9,7 +9,8 @@
   import * as Popover from "#components/ui/popover/index.js";
   import { loginPrompt } from "#lib/data/login-prompt.svelte.js";
   import { convertGrade, getGradeFromReference, getScale, type ScaleId } from "@bloknote/holy-grade";
-  import type { Key, OsmFeature } from "osm-api";
+  import type { Key, Tags } from "osm-api";
+  import { Input } from "#components/ui/input/index.js";
 
   const {
     grade,
@@ -19,7 +20,8 @@
     onpatch,
   }: {
     grade: WithSourceTag<Grade> | undefined;
-    feature: OsmFeature;
+    /** The edited feature; only its tags are read, so a not-yet-integrated node can pass `{}` */
+    feature: { tags?: Tags };
     featureSlug: string;
     gradedProject?: boolean;
     onpatch?: (patch: { set?: Partial<Record<Key, string>>; remove?: Key[] }) => void;
@@ -85,6 +87,33 @@
     applyPatch({ set: { [gradeTagKey]: value } });
   }
 
+  // Filtered grade picking (issue #513): typing shows the grades of every related scale that
+  // start with the query, labeled with their scale, so no scale switching is needed to enter a
+  // grade written in another system.
+  let filter = $state("");
+  const filteredGrades = $derived.by(() => {
+    const query = filter.trim().toLowerCase();
+    if (!query) return undefined;
+    const results: { scaleId: ScaleId; name: string }[] = [];
+    for (const scale of pickerScales) {
+      for (const name of scale.gradeMapping.keys()) {
+        if (name.toLowerCase().startsWith(query)) results.push({ scaleId: scale.id, name });
+        if (results.length >= 40) return results;
+      }
+    }
+    return results;
+  });
+
+  function selectFilteredGrade(scaleId: ScaleId, name: string) {
+    const key = scaleIdToTag(scaleId);
+    if (!key) return;
+    applyPatch({
+      set: { [key]: name },
+      remove: grade?.source && grade.source !== key ? [grade.source] : [],
+    });
+    filter = "";
+  }
+
   function applyPatch(patch: { set?: Partial<Record<Key, string>>; remove?: Key[] }) {
     if (onpatch) onpatch(patch);
     else appState.applyTagPatch(featureSlug, patch);
@@ -134,6 +163,7 @@
   onOpenChange={(isOpen) => {
     if (!isOpen) {
       choosingScale = false;
+      filter = "";
       return;
     }
     // Not logged in: the grade could not be pushed to OSM, offer the shared login dialog instead
@@ -170,29 +200,49 @@
   </Popover.Trigger>
 
   <Popover.Content class="w-auto p-2">
+    <!-- Filter across every related scale (issue #513): matches start with the query, labeled
+         with their scale -->
+    <Input bind:value={filter} placeholder="Filter grades" class="mb-1 h-7 w-full text-xs" aria-label="Filter grades" />
     <div class="flex items-start gap-2">
       <div class="flex max-h-60 min-w-28 flex-col gap-0.5 overflow-y-auto pr-1" role="listbox" aria-label="Grades">
         {#if siblingScale}
           <p class="px-2 text-[11px] font-medium text-muted-foreground">{activeScale.id}</p>
         {/if}
-        {#each activeScale.gradeMapping.keys() as name (name)}
-          {@const selected = currentGradeValue === name}
-          <Button
-            variant={selected ? "secondary" : "ghost"}
-            size="sm"
-            class="w-full justify-between px-2 font-normal"
-            role="option"
-            aria-selected={selected}
-            onclick={() => selectGrade(name)}
-          >
-            <span use:scrollIfSelected={selected}>
-              <HolyGrade grade={{ v: name, scale: activeScale.id }} convert={true} />
-            </span>
-            {#if selected}
-              <span class="icon-[lucide--check] shrink-0 size-3.5 text-muted-foreground"></span>
-            {/if}
-          </Button>
-        {/each}
+        {#if filteredGrades}
+          {#each filteredGrades as entry (entry.scaleId + entry.name)}
+            <Button
+              variant="ghost"
+              size="sm"
+              class="w-full justify-between gap-2 px-2 font-normal"
+              role="option"
+              onclick={() => selectFilteredGrade(entry.scaleId, entry.name)}
+            >
+              <HolyGrade grade={{ v: entry.name, scale: entry.scaleId }} convert={true} />
+              <span class="text-[11px] text-muted-foreground">{entry.scaleId}</span>
+            </Button>
+          {:else}
+            <p class="px-2 py-1 text-xs text-muted-foreground">No grades</p>
+          {/each}
+        {:else}
+          {#each activeScale.gradeMapping.keys() as name (name)}
+            {@const selected = currentGradeValue === name}
+            <Button
+              variant={selected ? "secondary" : "ghost"}
+              size="sm"
+              class="w-full justify-between px-2 font-normal"
+              role="option"
+              aria-selected={selected}
+              onclick={() => selectGrade(name)}
+            >
+              <span use:scrollIfSelected={selected}>
+                <HolyGrade grade={{ v: name, scale: activeScale.id }} convert={true} />
+              </span>
+              {#if selected}
+                <span class="icon-[lucide--check] shrink-0 size-3.5 text-muted-foreground"></span>
+              {/if}
+            </Button>
+          {/each}
+        {/if}
       </div>
 
       {#if siblingScale && siblingTagKey}

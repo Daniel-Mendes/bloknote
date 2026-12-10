@@ -1,16 +1,16 @@
 <script lang="ts">
   import { getAppState } from "#lib/data/app-state.js";
   import { ensureNodeInTree } from "#lib/data/tree.js";
-  import { Input } from "#components/ui/input/index.js";
   import { Select } from "#components/ui/select/index.js";
   import HolyGrade from "#components/grade/holy-grade.svelte";
-  import { tickGradeTags } from "#lib/data/parse/tick-grade.js";
+  import EditableGradeValue from "#components/editable/editable-grade-value.svelte";
   import {
     CLIMBING_STYLE_OPTIONS,
     getClimbingStyles,
     getGrade,
     getLength,
     ROUTE_STYLE_LABELS,
+    scaleIdToTag,
   } from "@bloknote/osm-climbing";
   import type { Key, OsmFeature } from "osm-api";
   import type { Grade } from "#lib/types.js";
@@ -63,22 +63,21 @@
     return (integrated ??= ensureNodeInTree(slug, appState));
   }
 
-  /**
-   * Sets the route grade from a logbook-style string ("6a", "5.10a", "E1 5b", ...): the specific
-   * OSM grade tags when the scale is recognized, the generic `climbing:grade` tag otherwise (the
-   * same tags the "Add to OSM" dialog imports)
-   */
-  function setGrade(value: string) {
-    const trimmed = value.trim();
-    if (!trimmed) return;
-    void integrate().then(() => {
-      appState.applyTagPatch(slug, {
-        set: Object.fromEntries(tickGradeTags(trimmed).map((tag) => [tag.key, tag.value])) as Partial<
-          Record<Key, string>
-        >,
-      });
-    });
+  /** Grade edits from the shared picker (issue #513): the route enters the tree on first edit */
+  function patchTags(patch: { set?: Partial<Record<Key, string>>; remove?: Key[] }) {
+    void integrate().then(() => appState.applyTagPatch(slug, patch));
   }
+
+  /**
+   * The grade handed to the shared picker: the live tree value when the route is integrated,
+   * otherwise the resolved map-data grade with its tag inferred from the scale. Empty tags stand
+   * in for the feature until the first edit integrates it (only its tags are read).
+   */
+  const pickerGrade = $derived.by(() => {
+    if (feature) return getGrade(tags);
+    if (!grade || grade.scale === "unknown") return undefined;
+    return { v: grade, source: scaleIdToTag(grade.scale) ?? ("climbing:grade" as const) };
+  });
 
   function setStyle(key: string) {
     void integrate().then(() => {
@@ -92,16 +91,11 @@
   }
 </script>
 
-{#if shownGrade}
+{#if appState.osmUser.loggedIn}
+  <!-- The shared grade picker (issue #513): no text input, grades are picked from a list -->
+  <EditableGradeValue feature={feature ?? {}} grade={pickerGrade} featureSlug={slug} onpatch={patchTags} />
+{:else if shownGrade}
   <HolyGrade class="text-xs font-semibold" grade={shownGrade} />
-{:else if appState.osmUser.loggedIn}
-  <Input
-    class="w-auto text-xs"
-    value={gradeHint ?? ""}
-    placeholder="Grade"
-    aria-label="Route grade of {name}"
-    onchange={(e) => setGrade((e.target as HTMLInputElement).value)}
-  />
 {:else if gradeHint}
   <span class="text-xs text-muted-foreground">{gradeHint}</span>
 {/if}

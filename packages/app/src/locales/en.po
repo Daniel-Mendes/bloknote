@@ -885,7 +885,6 @@ msgstr "Both"
 
 #: src/lib/components/map-legend.svelte
 #: src/lib/components/map-legend.svelte
-#: src/routes/settings/logbook/tick-route-edit.svelte
 #: src/routes/settings/logbook/ticks-list.svelte
 msgid "Grade"
 msgstr "Grade"
@@ -4993,10 +4992,8 @@ msgstr "Other"
 msgid "{0} difficulty"
 msgstr "{0} difficulty"
 
-#. 0: name
-#: src/routes/settings/logbook/tick-route-edit.svelte
-msgid "Route grade of {0}"
-msgstr "Route grade of {0}"
+#~ msgid "Route grade of {0}"
+#~ msgstr "Route grade of {0}"
 
 #. 0: name
 #: src/routes/settings/logbook/tick-route-edit.svelte
@@ -5748,3 +5745,12 @@ msgstr "Could not load this logbook. The account may not exist, or its repositor
 #: src/routes/settings/logbook/remote-logbook.svelte
 msgid "No public logs."
 msgstr "No public logs."
+
+#: src/lib/components/editable/editable-grade-value.svelte
+#: src/lib/components/editable/editable-grade-value.svelte
+msgid "Filter grades"
+msgstr "Filter grades"
+
+#: src/lib/components/editable/editable-grade-value.svelte
+msgid "No grades"
+msgstr "No grades"
