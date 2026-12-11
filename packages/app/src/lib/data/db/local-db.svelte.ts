@@ -1,5 +1,6 @@
 import { browser, version } from "$app/env";
 import { apiUrl } from "../network/api-url";
+import { settings } from "../settings.svelte";
 import type { DataJSON } from "@bloknote/common";
 import type { OsmFeature } from "osm-api";
 import type { SectorStats } from "@bloknote/osm-climbing";
@@ -13,6 +14,7 @@ import type {
   SearchFilters,
   TickRouteMatch,
   TopLevelPoint,
+  ViewportBbox,
 } from "./types";
 import { createDbTransport, type DbTransport } from "./db-transport";
 
@@ -130,7 +132,11 @@ class LocalDb {
   /** Opens the database and checks whether it holds the current data. Safe to call repeatedly. */
   init(): Promise<void> {
     if (!browser) return Promise.resolve();
-    this.initPromise ??= this.send({ type: "status", version: this.dataVersion ?? version }, "status")
+    this.initPromise ??= this.send(
+      // lowData caps the SQLite page cache in the worker (issue #518)
+      { type: "status", version: this.dataVersion ?? version, lowData: settings.lowData },
+      "status",
+    )
       .then((res) => {
         this.persistent = res.persistent;
         this.opfsAvailable = res.opfsUsable;
@@ -144,6 +150,33 @@ class LocalDb {
     return this.initPromise;
   }
 
+  /**
+   * Resolves the dataset download from data-version.json: NDJSON when published (issue #518),
+   * otherwise the legacy single-blob download.json.
+   */
+  async #datasetDownload(): Promise<{ version: string; url: string; bytes?: number; fallbackUrl?: string }> {
+    try {
+      const res = await fetch(apiUrl("", "data-version.json"), { cache: "no-store" });
+      if (res.ok) {
+        const data = (await res.json()) as { version: number; bytes?: number; ndjson_bytes?: number };
+        // Prefer the NDJSON dataset (issue #518): the worker parses and inserts it as the stream
+        // arrives, instead of materializing the whole ~44 MB JSON document in memory
+        if (typeof data.ndjson_bytes === "number" && data.ndjson_bytes > 0) {
+          return {
+            version: String(data.version),
+            url: apiUrl("", "download.ndjson"),
+            bytes: data.ndjson_bytes,
+            fallbackUrl: apiUrl("", "download.json"),
+          };
+        }
+        return { version: String(data.version), url: apiUrl("", "download.json"), bytes: data.bytes };
+      }
+    } catch {
+      // Fall through to the legacy dataset when the published version cannot be fetched
+    }
+    return { version: "unknown", url: apiUrl("", "download.json") };
+  }
+
   /** Downloads the whole dataset once and stores it. */
   async download(): Promise<void> {
     await this.init();
@@ -151,26 +184,13 @@ class LocalDb {
     this.status = "downloading";
     this.loaded = 0;
     this.total = undefined;
+    const dataset = await this.#datasetDownload();
     // Record the published dataset version rather than the app version, so the marker
     // stays comparable with the version passed to refresh() later on.
-    let version = this.dataVersion;
-    let bytes: number | undefined;
+    const version = dataset.version === "unknown" ? (this.dataVersion ?? "unknown") : dataset.version;
     try {
-      const res = await fetch(apiUrl("", "data-version.json"), { cache: "no-store" });
-      if (res.ok) {
-        const data = (await res.json()) as { version: number; bytes?: number };
-        version = String(data.version);
-        bytes = data.bytes;
-      }
-    } catch {
-      // Keep the previous marker when the published version cannot be fetched
-    }
-    try {
-      await this.send(
-        { type: "build", version: version ?? "unknown", url: apiUrl("", "download.json"), bytes },
-        "status",
-      );
-      localStorage.setItem(MARKER_KEY, version ?? "unknown");
+      await this.send({ type: "build", version, url: dataset.url, bytes: dataset.bytes, fallbackUrl: dataset.fallbackUrl }, "status");
+      localStorage.setItem(MARKER_KEY, version);
       this.#subtreeStats.clear();
       this.#gradeUsage = undefined;
       this.status = "ready";
@@ -185,9 +205,11 @@ class LocalDb {
     await this.init();
     if (this.status !== "ready") return;
 
-    const current = await this.send({ type: "status", version: dataVersion }, "status");
+    const dataset = await this.#datasetDownload();
+    const version = dataset.version === "unknown" ? dataVersion : dataset.version;
+    const current = await this.send({ type: "status", version }, "status");
     if (current.ready) {
-      localStorage.setItem(MARKER_KEY, dataVersion);
+      localStorage.setItem(MARKER_KEY, version);
       return;
     }
 
@@ -195,8 +217,8 @@ class LocalDb {
     this.loaded = 0;
     this.total = undefined;
     try {
-      await this.send({ type: "build", version: dataVersion, url: apiUrl("", "download.json"), bytes }, "status");
-      localStorage.setItem(MARKER_KEY, dataVersion);
+      await this.send({ type: "build", version, url: dataset.url, bytes: dataset.bytes ?? bytes, fallbackUrl: dataset.fallbackUrl }, "status");
+      localStorage.setItem(MARKER_KEY, version);
       this.#subtreeStats.clear();
       this.#gradeUsage = undefined;
       this.upstreamChanged = false;
@@ -275,8 +297,18 @@ class LocalDb {
     return (await this.send({ type: "getTopLevel" }, "topLevel")).data;
   }
 
-  async getAllMapElements(): Promise<MapElementFeatureCollection> {
-    return (await this.send({ type: "getAllMapElements" }, "allMapElements")).data;
+  /**
+   * The map features of the dataset, optionally scoped to a bounding box (issue #518): the map
+   * loads one viewport at a time instead of the whole ~100k-feature collection. Without a bbox
+   * the full memoized collection is returned (needed for world-view clustering).
+   */
+  async getMapElements(bbox?: ViewportBbox): Promise<MapElementFeatureCollection> {
+    return (await this.send({ type: "getMapElements", bbox }, "mapElements")).data;
+  }
+
+  /** Route point features of the dataset, optionally scoped to a bbox (logbook heatmap, issue #518) */
+  async getRouteDots(bbox?: ViewportBbox): Promise<MapElementFeatureCollection> {
+    return (await this.send({ type: "getRouteDots", bbox }, "routeDots")).data;
   }
 
   /** Looks elements up by OSM references like `way-123456`. Returns an entry only for the refs found. */

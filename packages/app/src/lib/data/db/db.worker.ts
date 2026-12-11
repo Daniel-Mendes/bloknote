@@ -15,7 +15,16 @@ import {
 import type { OsmFeature } from "osm-api";
 import { getColorFromGrade } from "#lib/data/network/grade.js";
 import { buildSectorContour, extractRouteStyle, FEATURE_COLORS, ROUTE_STYLE_COLORS } from "@bloknote/osm-climbing";
-import type { DbRequest, DbResponse, MapElementFeature, MapElementFeatureCollection, NearbyCandidate, OsmRefEntry, TickRouteMatch } from "./types";
+import type {
+  DbRequest,
+  DbResponse,
+  MapElementFeature,
+  MapElementFeatureCollection,
+  NearbyCandidate,
+  OsmRefEntry,
+  TickRouteMatch,
+  ViewportBbox,
+} from "./types";
 import {
   getSubtreeDiagnosticStatus,
   type DiagnosticStatus,
@@ -25,7 +34,7 @@ import { scanAllDiagnostics } from "./all-diagnostics.js";
 import { buildFilterQuery, toMatchQuery } from "./filter-query.js";
 
 /** Bump when the tables change: the database is then downloaded again */
-const SCHEMA = 8;
+const SCHEMA = 9;
 
 let dbPromise: Promise<{ db: Database; persistent: boolean; opfsUsable: boolean }> | undefined;
 const subtreeStatsCache = new Map<string, SectorStats>();
@@ -154,15 +163,33 @@ function createSchema(db: Database) {
     CREATE TABLE elements (
       slug TEXT PRIMARY KEY, parent_slug TEXT NOT NULL, data TEXT NOT NULL, type TEXT NOT NULL, grade_ref REAL,
       discipline TEXT, stat_style TEXT,
-      osm_ref TEXT
+      osm_ref TEXT,
+      lat REAL, lon REAL
     );
     CREATE INDEX elements_parent ON elements (parent_slug);
     CREATE INDEX elements_osm_ref ON elements (osm_ref);
+    -- Bbox columns for the viewport-scoped map queries (issue #518): a lat/lon index turns them
+    -- into range scans instead of a json_extract pass over every row
+    CREATE INDEX elements_geo ON elements (lat, lon);
     CREATE VIRTUAL TABLE places USING fts5(
       name, slug UNINDEXED,
       tokenize = 'unicode61 remove_diacritics 2', prefix = '2 3'
     );
   `);
+}
+
+/** Representative coordinates of an element for the lat/lon columns (null for regions) */
+function elementCoords(feature: DataJSON): [number | null, number | null] {
+  if (feature.type === "geographic") return [null, null];
+  const coords = getCoordinates(feature);
+  return [coords?.lat ?? null, coords?.lon ?? null];
+}
+
+/** Caps the SQLite page cache in low-data mode, paired with the existing low-data setting (issue #518) */
+function applyMemoryPragmas(db: Database, lowData: boolean | undefined) {
+  if (!lowData) return;
+  // Negative cache_size means kibibytes: ~2 MB instead of the larger default
+  db.exec("PRAGMA cache_size = -2000");
 }
 
 function getMeta(db: Database, key: string): string | undefined {
@@ -177,12 +204,18 @@ function postBuildProgress(loaded: number, total: number | undefined, phase: "do
   for (const id of buildIds) self.postMessage({ id, type: "progress", loaded, total, phase } satisfies DbResponse);
 }
 
-async function buildDatabase(url: string, version: string, bytes: number | undefined, id: number) {
+async function buildDatabase(
+  url: string,
+  version: string,
+  bytes: number | undefined,
+  fallbackUrl: string | undefined,
+  id: number,
+) {
   buildIds.add(id);
   // Several tabs can ask for the same build (a tab opened on an empty database, a replayed
   // request after a leader handoff): they share the running one instead of racing on downloads
   // and db.transaction (issue #208)
-  buildPromise ??= doBuild(url, version, bytes).finally(() => {
+  buildPromise ??= doBuild(url, version, bytes, fallbackUrl).finally(() => {
     buildPromise = undefined;
   });
   try {
@@ -192,17 +225,108 @@ async function buildDatabase(url: string, version: string, bytes: number | undef
   }
 }
 
-async function doBuild(url: string, version: string, bytes: number | undefined) {
-  const { db } = await openDb();
-  // A replayed request or another tab may already have built this exact version
-  if (getMeta(db, "version") === `${version}:${SCHEMA}`) return;
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`Failed to download ${url}: ${res.status}`);
-  // Prefer the exact decompressed size published in data-version.json: with gzip/brotli the
-  // transfer content-length is smaller than the bytes read from the decoded stream, which made
-  // the percentage go way above 100%. Fall back to content-length for unencoded responses.
-  const length = Number(res.headers.get("content-length"));
-  const total = bytes ?? (length > 0 && !res.headers.get("content-encoding") ? length : undefined);
+const INSERT_ELEMENT_SQL =
+  "INSERT INTO elements (slug, parent_slug, data, type, grade_ref, discipline, stat_style, osm_ref, lat, lon) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+
+/** Inserts one dataset record into the prepared statements, computing the indexed columns */
+function insertDatasetRecord(
+  slug: string,
+  feature: DataJSON,
+  data: string,
+  insertElement: ReturnType<Database["prepare"]>,
+  insertPlace: ReturnType<Database["prepare"]>,
+) {
+  const gradeRef = feature.type === "geographic" ? undefined : getGradeReference(feature.tags ?? {});
+  // computeClimbStats is the most expensive part of the build: compute it once per element
+  // and reuse it for both indexed columns
+  const stats = feature.type === "geographic" ? undefined : computeClimbStats(feature);
+  const [lat, lon] = elementCoords(feature);
+  insertElement
+    .bind([
+      slug,
+      getParentSlug(slug) ?? "",
+      data,
+      featureToType(feature) ?? "other",
+      gradeRef ?? null,
+      stats?.disciplines.map((entry) => entry.type).join(",") || null,
+      stats?.disciplines.flatMap((entry) => entry.styles.map((style) => style.style)).join(",") || null,
+      feature.type === "geographic" ? null : `${feature.type}-${feature.id}`,
+      lat,
+      lon,
+    ])
+    .stepReset();
+  const name = getName(feature);
+  // Route parts (positional slugs under a route) are not searchable: they have no page of
+  // their own, and matching one by name (ticks, logbook areas) would link to nothing
+  if (name && !isRoutePartSlug(slug)) insertPlace.bind([name, slug]).stepReset();
+}
+
+/** Drops the tables and prepares the insert statements, inside an open transaction */
+function beginBuild(db: Database) {
+  createSchema(db);
+  db.exec("DELETE FROM meta;");
+  return {
+    insertElement: db.prepare(INSERT_ELEMENT_SQL),
+    insertPlace: db.prepare("INSERT INTO places (name, slug) VALUES (?, ?)"),
+  };
+}
+
+/** Writes the version marker and commits; called only when every record was inserted */
+function commitBuild(db: Database, version: string) {
+  db.exec({ sql: "INSERT INTO meta (key, value) VALUES ('version', ?)", bind: [`${version}:${SCHEMA}`] });
+  db.exec("COMMIT");
+}
+
+/**
+ * Streams the NDJSON dataset (`slug\tfeature` per line, issue #518): records are parsed and
+ * inserted as the response arrives, so the decoded document never sits in memory, and each raw
+ * JSON line goes into the data column without a parse/stringify round trip. The old single-blob
+ * build held the whole string plus the parsed record map while building — a ~150–250 MB transient
+ * peak on top of SQLite WASM that exhausted the memory of old phones.
+ */
+async function buildFromNdjson(db: Database, res: Response, version: string, total: number | undefined) {
+  const reader = res.body!.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let loaded = 0;
+  db.exec("BEGIN");
+  const { insertElement, insertPlace } = beginBuild(db);
+  try {
+    const insertLine = (line: string) => {
+      const tab = line.indexOf("\t");
+      if (tab <= 0) return;
+      const slug = line.slice(0, tab);
+      const json = line.slice(tab + 1);
+      insertDatasetRecord(slug, JSON.parse(json) as DataJSON, json, insertElement, insertPlace);
+    };
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      loaded += value.length;
+      buffer += decoder.decode(value, { stream: true });
+      let newline: number;
+      while ((newline = buffer.indexOf("\n")) >= 0) {
+        const line = buffer.slice(0, newline);
+        buffer = buffer.slice(newline + 1);
+        if (line) insertLine(line);
+      }
+      // Parsing and inserting is slow: report progress so the UI can show how far along it is
+      postBuildProgress(loaded, total, "parsing");
+    }
+    const rest = buffer.trim();
+    if (rest) insertLine(rest);
+    commitBuild(db, version);
+  } catch (err) {
+    db.exec("ROLLBACK");
+    throw err;
+  } finally {
+    insertElement.finalize();
+    insertPlace.finalize();
+  }
+}
+
+/** Legacy fallback for datasets published before NDJSON: one JSON blob, fully materialized */
+async function buildFromJsonBlob(db: Database, res: Response, version: string, total: number | undefined) {
   const chunks: Uint8Array[] = [];
   let loaded = 0;
   const reader = res.body!.getReader();
@@ -213,51 +337,45 @@ async function doBuild(url: string, version: string, bytes: number | undefined) 
     loaded += value.length;
     postBuildProgress(loaded, total, "download");
   }
-
   const records: Record<string, DataJSON> = JSON.parse(await new Blob(chunks as BlobPart[]).text());
-
-  db.transaction(() => {
-    createSchema(db);
-    db.exec("DELETE FROM meta;");
-    const insertElement = db.prepare(
-      "INSERT INTO elements (slug, parent_slug, data, type, grade_ref, discipline, stat_style, osm_ref) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-    );
-    const insertPlace = db.prepare("INSERT INTO places (name, slug) VALUES (?, ?)");
-    try {
-      const slugs = Object.keys(records);
-      for (let i = 0; i < slugs.length; i++) {
-        const feature = records[slugs[i]!]!;
-        const gradeRef = feature.type === "geographic" ? undefined : getGradeReference(feature.tags ?? {});
-        // computeClimbStats is the most expensive part of the build: compute it once per element
-        // and reuse it for both indexed columns
-        const stats = feature.type === "geographic" ? undefined : computeClimbStats(feature);
-        insertElement
-          .bind([
-            slugs[i],
-            getParentSlug(slugs[i]!) ?? "",
-            JSON.stringify(feature),
-            featureToType(feature) ?? "other",
-            gradeRef ?? null,
-            stats?.disciplines.map((entry) => entry.type).join(",") || null,
-            stats?.disciplines.flatMap((entry) => entry.styles.map((style) => style.style)).join(",") || null,
-            feature.type === "geographic" ? null : `${feature.type}-${feature.id}`,
-          ])
-          .stepReset();
-        const name = getName(feature);
-        // Route parts (positional slugs under a route) are not searchable: they have no page of
-        // their own, and matching one by name (ticks, logbook areas) would link to nothing
-        if (name && !isRoutePartSlug(slugs[i]!)) insertPlace.bind([name, slugs[i]]).stepReset();
-        // Parsing and inserting is slow: report progress so the UI can show how far along it is
-        if (i % 2000 === 0) {
-          postBuildProgress(i, slugs.length, "parsing");
-        }
-      }
-    } finally {
-      insertElement.finalize();
-      insertPlace.finalize();
+  db.exec("BEGIN");
+  const { insertElement, insertPlace } = beginBuild(db);
+  try {
+    const slugs = Object.keys(records);
+    for (let i = 0; i < slugs.length; i++) {
+      const feature = records[slugs[i]!]!;
+      insertDatasetRecord(slugs[i]!, feature, JSON.stringify(feature), insertElement, insertPlace);
+      if (i % 2000 === 0) postBuildProgress(i, slugs.length, "parsing");
     }
-    db.exec({ sql: "INSERT INTO meta (key, value) VALUES ('version', ?)", bind: [`${version}:${SCHEMA}`] });
-  });
+    commitBuild(db, version);
+  } catch (err) {
+    db.exec("ROLLBACK");
+    throw err;
+  } finally {
+    insertElement.finalize();
+    insertPlace.finalize();
+  }
+}
+
+async function doBuild(url: string, version: string, bytes: number | undefined, fallbackUrl?: string) {
+  const { db } = await openDb();
+  // A replayed request or another tab may already have built this exact version
+  if (getMeta(db, "version") === `${version}:${SCHEMA}`) return;
+  let res = await fetch(url);
+  let ndjson = true;
+  if (!res.ok && fallbackUrl) {
+    // Older published datasets only ship the single-blob download.json
+    ndjson = false;
+    res = await fetch(fallbackUrl);
+  }
+  if (!res.ok) throw new Error(`Failed to download ${url}: ${res.status}`);
+  // Prefer the exact decompressed size published in data-version.json: with gzip/brotli the
+  // transfer content-length is smaller than the bytes read from the decoded stream, which made
+  // the percentage go way above 100%. Fall back to content-length for unencoded responses.
+  const length = Number(res.headers.get("content-length"));
+  const total = bytes ?? (length > 0 && !res.headers.get("content-encoding") ? length : undefined);
+  if (ndjson) await buildFromNdjson(db, res, version, total);
+  else await buildFromJsonBlob(db, res, version, total);
 }
 
 /**
@@ -685,10 +803,64 @@ async function scanAllDiagnosticsCached(db: Database): Promise<GlobalDiagnostics
   return globalDiagnosticsCache;
 }
 
+/** Map feature properties of a route, shared by the map queries (issue #518) */
+function routeFeatureProperties(slug: string, tags: Record<string, string>) {
+  const routeStyle = extractRouteStyle(tags);
+  const strokeColor = ROUTE_STYLE_COLORS[routeStyle] ?? "#64748b";
+  let fillColor = "#94a3b8";
+  let gradeStr: string | undefined;
+  const gradeObj = getGrade(tags)?.v;
+  if (gradeObj) {
+    gradeStr = gradeObj.v;
+    if (gradeObj.scale !== "unknown") {
+      fillColor = getColorFromGrade(gradeObj.v, gradeObj.scale);
+    }
+  }
+  return {
+    slug,
+    name: tags.name ?? "Unnamed",
+    elementType: "route" as const,
+    routeStyle,
+    grade: gradeStr,
+    fillColor,
+    strokeColor,
+    href: "",
+  };
+}
+
+/**
+ * Route point features straight from SQL (issue #518): the logbook heatmap used to pull the full
+ * map collection a second time just to filter route dots on the main thread. Route parts whose
+ * parent is itself a route are excluded, like the map collection does.
+ */
+function buildRouteDots(db: Database, bbox?: ViewportBbox): MapElementFeatureCollection {
+  const rows = db.selectArrays(
+    `SELECT slug, data FROM elements
+     WHERE type = 'route' AND lat IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM elements p WHERE p.slug = elements.parent_slug AND p.type = 'route')
+       ${bbox ? "AND lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?" : ""}`,
+    bbox ? [bbox.minLat, bbox.maxLat, bbox.minLon, bbox.maxLon] : [],
+  );
+  const features: MapElementFeature[] = [];
+  for (const [slug, dataJson] of rows) {
+    const item = JSON.parse(dataJson as string);
+    const lat = item.lat ?? item.center?.lat;
+    const lon = item.lon ?? item.center?.lon;
+    if (typeof lat !== "number" || typeof lon !== "number") continue;
+    features.push({
+      type: "Feature",
+      geometry: { type: "Point", coordinates: [lon, lat] },
+      properties: routeFeatureProperties(slug as string, item.tags ?? {}),
+    });
+  }
+  return { type: "FeatureCollection", features };
+}
+
 async function handle(req: DbRequest): Promise<DbResponse> {
   const { db, persistent, opfsUsable } = await openDb();
   switch (req.type) {
     case "status":
+      applyMemoryPragmas(db, req.lowData);
       return {
         id: req.id,
         type: "status",
@@ -697,7 +869,8 @@ async function handle(req: DbRequest): Promise<DbResponse> {
         opfsUsable,
       };
     case "build":
-      await buildDatabase(req.url, req.version, req.bytes, req.id);
+      applyMemoryPragmas(db, req.lowData);
+      await buildDatabase(req.url, req.version, req.bytes, req.fallbackUrl, req.id);
       return { id: req.id, type: "status", ready: true, persistent, opfsUsable };
     case "destroy":
       await destroyDb();
@@ -825,16 +998,21 @@ async function handle(req: DbRequest): Promise<DbResponse> {
       );
       return { id: req.id, type: "topLevel", data };
     }
-    case "getAllMapElements": {
+    case "getMapElements": {
       const version = getMeta(db, "version") ?? "";
-      if (allMapElementsCache?.version === version) {
-        return { id: req.id, type: "allMapElements", data: allMapElementsCache.data };
+      if (!req.bbox && allMapElementsCache?.version === version) {
+        return { id: req.id, type: "mapElements", data: allMapElementsCache.data };
       }
-      const rows = db.selectArrays(`
-        SELECT slug, type, parent_slug, data
-        FROM elements
-        WHERE type != 'geographic' AND (json_extract(data, '$.lat') IS NOT NULL OR json_extract(data, '$.center.lat') IS NOT NULL)
-      `);
+      // Without a bbox the whole collection is built (memoized per dataset version); a bbox query
+      // is an index range scan over the lat/lon columns, so the main thread only ever holds one
+      // screen of features instead of the ~100k of the full collection (issue #518)
+      const rows = db.selectArrays(
+        `SELECT slug, type, parent_slug, data
+         FROM elements
+         WHERE type != 'geographic' AND lat IS NOT NULL
+           ${req.bbox ? "AND lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?" : ""}`,
+        req.bbox ? [req.bbox.minLat, req.bbox.maxLat, req.bbox.minLon, req.bbox.maxLon] : [],
+      );
 
       const parsedItems: {
         slug: string;
@@ -919,27 +1097,7 @@ async function handle(req: DbRequest): Promise<DbResponse> {
         }
 
         if (type === "route") {
-          const routeStyle = extractRouteStyle(tags);
-          const strokeColor = ROUTE_STYLE_COLORS[routeStyle] ?? "#64748b";
-          let fillColor = "#94a3b8";
-          let gradeStr: string | undefined;
-          const gradeObj = getGrade(tags)?.v;
-          if (gradeObj) {
-            gradeStr = gradeObj.v;
-            if (gradeObj.scale !== "unknown") {
-              fillColor = getColorFromGrade(gradeObj.v, gradeObj.scale);
-            }
-          }
-          const properties = {
-            slug,
-            name: tags.name ?? "Unnamed",
-            elementType: "route" as const,
-            routeStyle,
-            grade: gradeStr,
-            fillColor,
-            strokeColor,
-            href: "",
-          };
+          const properties = routeFeatureProperties(slug, tags);
           // Routes mapped as ways are drawn along their nodes, like cliffs (issue #135)
           if (item.type === "way" && Array.isArray(item.nodes)) {
             const coords = item.nodes.map((id: number) => nodeCoords.get(id)).filter(Boolean) as [number, number][];
@@ -1015,9 +1173,12 @@ async function handle(req: DbRequest): Promise<DbResponse> {
       }
 
       const data: MapElementFeatureCollection = { type: "FeatureCollection", features };
-      allMapElementsCache = { version, data };
-      return { id: req.id, type: "allMapElements", data };
+      // Only the full collection is memoized: bbox results differ per viewport
+      if (!req.bbox) allMapElementsCache = { version, data };
+      return { id: req.id, type: "mapElements", data };
     }
+    case "getRouteDots":
+      return { id: req.id, type: "routeDots", data: buildRouteDots(db, req.bbox) };
     case "getOsmRefs": {
       const data: Record<string, OsmRefEntry> = {};
       for (const ref of req.refs) {
@@ -1053,11 +1214,12 @@ async function handle(req: DbRequest): Promise<DbResponse> {
       const { slug, feature } = req;
       const type = featureToType(feature) ?? "other";
       const parentSlug = slug.includes("/") ? slug.slice(0, slug.lastIndexOf("/")) : "";
+      const [lat, lon] = elementCoords(feature);
       const upsert = db.prepare(
-        `INSERT INTO elements (slug, parent_slug, data, type, grade_ref, discipline, stat_style, osm_ref) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO elements (slug, parent_slug, data, type, grade_ref, discipline, stat_style, osm_ref, lat, lon) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(slug) DO UPDATE SET parent_slug = excluded.parent_slug, data = excluded.data,
            type = excluded.type, grade_ref = excluded.grade_ref, discipline = excluded.discipline,
-           stat_style = excluded.stat_style, osm_ref = excluded.osm_ref`,
+           stat_style = excluded.stat_style, osm_ref = excluded.osm_ref, lat = excluded.lat, lon = excluded.lon`,
       );
       const name = getName(feature);
       upsert
@@ -1074,6 +1236,8 @@ async function handle(req: DbRequest): Promise<DbResponse> {
             .disciplines.flatMap((entry) => entry.styles.map((style) => style.style))
             .join(",") || null,
           `${feature.type}-${feature.id}`,
+          lat,
+          lon,
         ])
         .stepReset();
       db.exec({ sql: "DELETE FROM places WHERE slug = ?", bind: [slug] });
@@ -1096,8 +1260,8 @@ async function handle(req: DbRequest): Promise<DbResponse> {
         SELECT data FROM elements
         WHERE type != 'geographic'
           AND json_extract(data, '$.tags.name') IS NOT NULL
-          AND COALESCE(json_extract(data, '$.lat'), json_extract(data, '$.center.lat')) BETWEEN ? AND ?
-          AND COALESCE(json_extract(data, '$.lon'), json_extract(data, '$.center.lon')) BETWEEN ? AND ?
+          AND lat BETWEEN ? AND ?
+          AND lon BETWEEN ? AND ?
         LIMIT 500
         `,
         [req.lat - latDelta, req.lat + latDelta, req.lon - lonDelta, req.lon + lonDelta],

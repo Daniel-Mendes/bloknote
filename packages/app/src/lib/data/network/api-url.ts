@@ -5,6 +5,7 @@ export type ApiFile =
   | "children.json"
   | "cliffs.json"
   | "download.json"
+  | "download.ndjson"
   | "data-version.json"
   | "diagnostics.json";
 

@@ -25,6 +25,7 @@ const API_FILES = new Set([
   "children.json",
   "cliffs.json",
   "download.json",
+  "download.ndjson",
   "data-version.json",
   "diagnostics.json",
 ]);

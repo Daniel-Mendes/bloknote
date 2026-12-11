@@ -398,6 +398,9 @@ pub fn write_static_api(options: &StaticApiOptions, elements: &Elements, cliff_g
                             .collect(),
                     );
                     el.insert("geometry".to_string(), geometry);
+                    // The node id list duplicates the injected path (issue #518): the app draws
+                    // cliff ways from `geometry`, so `nodes` is dropped from the static output
+                    el.remove("nodes");
                 }
             }
 
@@ -685,8 +688,19 @@ fn write_static_api_metadata(world_directory: &Path, cache_file: &Path) {
     // Every node of the world, written once at the root for the app to download
     let mut download: serde_json::Map<String, Value> = serde_json::Map::new();
     visit(world_directory, "", &groups, &mut download);
-    let download_json = serde_json::to_string(&Value::Object(download)).expect("download.json serialization failed");
+    let download_json = serde_json::to_string(&download).expect("download.json serialization failed");
     let _ = std::fs::write(world_directory.join("download.json"), &download_json);
+    // NDJSON companion (issue #518): one `slug\tfeature` line per element, so clients can parse
+    // and insert records as the stream arrives instead of materializing the whole ~44 MB JSON
+    // document in memory (the tab separator cannot occur inside a JSON string, it is escaped).
+    let mut ndjson = String::with_capacity(download_json.len());
+    for (slug, feature) in download.iter() {
+        ndjson.push_str(slug);
+        ndjson.push('\t');
+        ndjson.push_str(&serde_json::to_string(feature).expect("download.ndjson serialization failed"));
+        ndjson.push('\n');
+    }
+    let _ = std::fs::write(world_directory.join("download.ndjson"), &ndjson);
     // The version is the generation date, so clients can show how old their downloaded data is.
     let generated_at = chrono::Utc::now();
     use chrono::Datelike;
@@ -699,6 +713,7 @@ fn write_static_api_metadata(world_directory: &Path, cache_file: &Path) {
             "version": version,
             "date": generated_at.to_rfc3339_opts(chrono::SecondsFormat::Millis, true),
             "bytes": download_json.len(),
+            "ndjson_bytes": ndjson.len(),
         }),
     );
 }

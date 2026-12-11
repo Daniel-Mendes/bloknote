@@ -76,11 +76,20 @@ export interface MapElementFeatureCollection {
   features: MapElementFeature[];
 }
 
+/** A bounding box in degrees, used by the viewport-scoped map queries (issue #518) */
+export interface ViewportBbox {
+  minLat: number;
+  minLon: number;
+  maxLat: number;
+  maxLon: number;
+}
+
 export type DbRequest =
-  | { id: number; type: "status"; version: string }
+  | { id: number; type: "status"; version: string; lowData?: boolean }
   | { id: number; type: "getTopLevel" }
-  | { id: number; type: "getAllMapElements" }
-  | { id: number; type: "build"; url: string; version: string; bytes?: number }
+  | { id: number; type: "getMapElements"; bbox?: ViewportBbox }
+  | { id: number; type: "getRouteDots"; bbox?: ViewportBbox }
+  | { id: number; type: "build"; url: string; version: string; bytes?: number; fallbackUrl?: string; lowData?: boolean }
   | { id: number; type: "getNode"; slug: string }
   | { id: number; type: "getChildren"; slug: string }
   | { id: number; type: "getSubtreeElements"; slug: string; limit?: number }
@@ -153,7 +162,9 @@ export type DbResponse =
   | { id: number; type: "osmRefs"; data: Record<string, OsmRefEntry> }
   | { id: number; type: "nearbyElements"; data: NearbyCandidate[] }
   | { id: number; type: "topLevel"; data: TopLevelPoint[] }
-  | { id: number; type: "allMapElements"; data: MapElementFeatureCollection }
+  | { id: number; type: "mapElements"; data: MapElementFeatureCollection }
+  /** Route point features of the dataset, optionally scoped to a bbox (logbook heatmap, issue #518) */
+  | { id: number; type: "routeDots"; data: MapElementFeatureCollection }
   /** For each query, up to a few route candidates matching by name */
   | { id: number; type: "placeNames"; data: Record<string, { slug: string; data: DataJSON }[]> }
   /** For each query, the route candidates found inside the queried area (aligned with the queries) */

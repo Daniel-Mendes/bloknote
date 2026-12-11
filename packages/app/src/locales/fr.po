@@ -176,7 +176,7 @@ msgstr "Feature"
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
-#: src/routes/settings/logbook/user-stats-panel.svelte
+#: src/lib/components/location-map.svelte
 msgid "Point"
 msgstr "Point"
 

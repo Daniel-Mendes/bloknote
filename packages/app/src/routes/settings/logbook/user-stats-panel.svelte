@@ -236,18 +236,35 @@
 
   /**
    * All mapped routes of the local dataset (issue #407): at high zoom the heatmap shows their
-   * individual dots, not only the aggregated heatmap of the climbed routes. Loaded once the
-   * local database is ready and there is anything to map, like the world map pages do.
+   * individual dots, not only the aggregated heatmap of the climbed routes. Queried straight
+   * from SQL, scoped to the area of the climbed points (issue #518): the full feature collection
+   * is never pulled just to filter route dots on the main thread.
    */
   let routeDots = $state.raw<MapElementFeature[]>([]);
   $effect(() => {
     if (!localDb.ready || mappedTicks === 0) return;
+    const points = heatPoints(filteredData);
+    if (points.length === 0) {
+      routeDots = [];
+      return;
+    }
+    const lats = points.map((point) => point.lat);
+    const lons = points.map((point) => point.lon);
+    const minLat = Math.min(...lats);
+    const maxLat = Math.max(...lats);
+    const minLon = Math.min(...lons);
+    const maxLon = Math.max(...lons);
+    // A margin around the climbed area, so the dots stay visible when the heatmap map is panned
+    const bbox = {
+      minLat: minLat - Math.max((maxLat - minLat) / 2, 1),
+      maxLat: maxLat + Math.max((maxLat - minLat) / 2, 1),
+      minLon: minLon - Math.max((maxLon - minLon) / 2, 1),
+      maxLon: maxLon + Math.max((maxLon - minLon) / 2, 1),
+    };
     let cancelled = false;
-    void localDb.getAllMapElements().then((collection) => {
+    void localDb.getRouteDots(bbox).then((collection) => {
       if (cancelled) return;
-      routeDots = collection.features.filter(
-        (feature) => feature.geometry.type === "Point" && feature.properties.elementType === "route",
-      );
+      routeDots = collection.features;
     });
     return () => {
       cancelled = true;

@@ -18,7 +18,7 @@
   import { resolve } from "$app/paths";
   import { dataClient } from "#lib/data/network/data-client.js";
   import { localDb } from "#lib/data/db/local-db.svelte.js";
-  import type { MapElementFeature, MapElementFeatureCollection } from "#lib/data/db/types.js";
+  import type { MapElementFeature, MapElementFeatureCollection, TopLevelPoint } from "#lib/data/db/types.js";
   import type { Feature, FeatureCollection } from "geojson";
   import { FEATURE_COLORS, computeSectorStats, type SectorStats } from "@bloknote/osm-climbing";
   import type { OsmFeature, OsmNode } from "osm-api";
@@ -92,8 +92,17 @@
   /** Set while a lasso drag just finished, so the click that follows does not navigate */
   let suppressNextClick = false;
   let allElementsLoaded = $state(false);
-  let mapElementsLoad: Promise<void> | undefined;
+  /**
+   * Features currently held by the map sources, by slug (issue #518): the memoized full
+   * collection once the camera spans the world — clustering needs every point — or the features
+   * of the visited viewports, pruned as the camera moves, so the main thread holds one screen of
+   * features instead of the ~100k of the whole dataset.
+   */
+  const featureCache = new Map<string, MapElementFeature>();
   let cachedCollection: MapElementFeatureCollection = { type: "FeatureCollection", features: [] };
+  function refreshCachedCollection() {
+    cachedCollection = { type: "FeatureCollection", features: [...featureCache.values()] };
+  }
   const loadedSlugs = new Set<string>();
   let sharedColorMode: "grade" | "type" | "both" = "both";
   /** Slugs currently selected through the sidebar (or a map lasso), highlighted on the map */
@@ -1053,46 +1062,155 @@
     if (shared?.map) applyHighlightFilters(shared.map, slug);
   }
 
-  function loadMapElements(map: MapLibreMap): Promise<void> {
-    if (allElementsLoaded) return Promise.resolve();
-    mapElementsLoad ??= (async () => {
-      const points = await dataClient.getTopLevelPoints();
-      if (points.length > 0 && cachedCollection.features.length === 0) {
-        cachedCollection = {
-          type: "FeatureCollection",
-          features: points.map((point) => {
-            loadedSlugs.add(point.slug);
-            return {
-              type: "Feature",
-              geometry: { type: "Point", coordinates: [point.lon, point.lat] },
-              properties: {
-                slug: point.slug,
-                name: point.name ?? "Unnamed",
-                elementType: "area",
-                fillColor: FEATURE_COLORS.area.fill,
-                strokeColor: FEATURE_COLORS.area.stroke,
-                href: resolve("/world/[...slug]", { slug: point.slug }),
-              },
-            };
-          }),
-        };
-        setElementsSourceData(map, cachedCollection);
-        applySearchDimming(map);
-      }
+  // -------------------------------------------------------------------------------------------
+  // Viewport-scoped element loading (issue #518): the map only holds the features of the current
+  // viewport (plus a margin) until the camera spans the world, where clustering needs the whole
+  // (worker-memoized) collection anyway. The loaded region is tracked so panning inside it does
+  // not re-query, and features left far behind are pruned from the cache.
+  // -------------------------------------------------------------------------------------------
 
-      if (!localDb.ready) return;
-      const data = await localDb.getAllMapElements();
-      if (data.features.length === 0) return;
-      for (const feature of data.features) {
-        feature.properties.href = resolve("/world/[...slug]", { slug: feature.properties.slug });
-        loadedSlugs.add(feature.properties.slug);
+  interface LoadBbox {
+    minLat: number;
+    minLon: number;
+    maxLat: number;
+    maxLon: number;
+  }
+
+  /** Degree spans above which the whole memoized collection is loaded instead of a viewport query */
+  const FULL_LOAD_LON_SPAN = 120;
+  const FULL_LOAD_LAT_SPAN = 60;
+
+  function mapBounds(map: MapLibreMap): LoadBbox {
+    const bounds = map.getBounds();
+    return { minLat: bounds.getSouth(), minLon: bounds.getWest(), maxLat: bounds.getNorth(), maxLon: bounds.getEast() };
+  }
+
+  function expandBbox(bbox: LoadBbox, factor: number): LoadBbox {
+    const latSpan = (bbox.maxLat - bbox.minLat) * factor;
+    const lonSpan = (bbox.maxLon - bbox.minLon) * factor;
+    return {
+      minLat: Math.max(-85, bbox.minLat - latSpan),
+      maxLat: Math.min(85, bbox.maxLat + latSpan),
+      minLon: Math.max(-180, bbox.minLon - lonSpan),
+      maxLon: Math.min(180, bbox.maxLon + lonSpan),
+    };
+  }
+
+  function bboxCovers(outer: LoadBbox, inner: LoadBbox): boolean {
+    return (
+      inner.minLat >= outer.minLat &&
+      inner.maxLat <= outer.maxLat &&
+      inner.minLon >= outer.minLon &&
+      inner.maxLon <= outer.maxLon
+    );
+  }
+
+  /** First coordinate of a feature, close enough to its queried position for cache pruning */
+  function featurePosition(feature: MapElementFeature): [number, number] | undefined {
+    if (feature.geometry.type === "Point") return feature.geometry.coordinates as [number, number];
+    return (feature.geometry.coordinates as [number, number][])[0];
+  }
+
+  let viewportSeq = 0;
+  /** Region covered by the feature cache: a viewport query fully inside it is skipped */
+  let loadedBbox: LoadBbox | undefined;
+  /** True once the cache holds the full memoized collection (kept until a reload) */
+  let fullCollectionLoaded = false;
+
+  function cacheMapElements(features: MapElementFeature[]) {
+    for (const feature of features) {
+      feature.properties.href = resolve("/world/[...slug]", { slug: feature.properties.slug });
+      loadedSlugs.add(feature.properties.slug);
+      featureCache.set(feature.properties.slug, feature);
+    }
+  }
+
+  function pruneMapElements(keep: LoadBbox) {
+    for (const [slug, feature] of featureCache) {
+      // Local creations are few and must survive panning: syncLocalNodes would not re-add them
+      if (localMapSlugs.has(slug)) continue;
+      const position = featurePosition(feature);
+      if (
+        !position ||
+        position[1] < keep.minLat ||
+        position[1] > keep.maxLat ||
+        position[0] < keep.minLon ||
+        position[0] > keep.maxLon
+      ) {
+        featureCache.delete(slug);
+        loadedSlugs.delete(slug);
       }
-      cachedCollection = data;
+    }
+  }
+
+  /** Top-level points give the world map something to show before the full features are loaded */
+  function showTopLevelPoints(map: MapLibreMap, points: TopLevelPoint[]) {
+    cacheMapElements(
+      points.map((point) => ({
+        type: "Feature" as const,
+        geometry: { type: "Point", coordinates: [point.lon, point.lat] },
+        properties: {
+          slug: point.slug,
+          name: point.name ?? "Unnamed",
+          elementType: "area" as const,
+          fillColor: FEATURE_COLORS.area.fill,
+          strokeColor: FEATURE_COLORS.area.stroke,
+          href: resolve("/world/[...slug]", { slug: point.slug }),
+        },
+      })),
+    );
+    refreshCachedCollection();
+    setElementsSourceData(map, cachedCollection);
+    applySearchDimming(map);
+  }
+
+  async function loadMapElements(map: MapLibreMap): Promise<void> {
+    // A camera flight is on the way (moveToTarget): load the viewport it lands on, not the
+    // world view it starts from
+    if (map.isMoving()) {
+      map.once("moveend", () => void loadMapElements(map));
+      return;
+    }
+    if (!allElementsLoaded && featureCache.size === 0) {
+      const points = await dataClient.getTopLevelPoints();
+      if (!allElementsLoaded && featureCache.size === 0 && points.length > 0) showTopLevelPoints(map, points);
+    }
+    if (!localDb.ready) return;
+    const seq = ++viewportSeq;
+    const view = mapBounds(map);
+    const full = view.maxLon - view.minLon >= FULL_LOAD_LON_SPAN || view.maxLat - view.minLat >= FULL_LOAD_LAT_SPAN;
+    if (full && fullCollectionLoaded) {
       allElementsLoaded = true;
-      setElementsSourceData(map, cachedCollection);
-      applySearchDimming(map);
-    })().finally(() => (mapElementsLoad = undefined));
-    return mapElementsLoad;
+      return;
+    }
+    // A generous margin around the visible area: panning within the already-loaded region
+    // neither re-queries the database nor re-pushes the sources
+    const queryBbox = expandBbox(view, 2);
+    if (!full && loadedBbox && bboxCovers(loadedBbox, queryBbox)) {
+      allElementsLoaded = true;
+      return;
+    }
+    const data = full ? await localDb.getMapElements() : await localDb.getMapElements(queryBbox);
+    // A newer load (the camera kept moving) supersedes this one
+    if (seq !== viewportSeq) return;
+    if (full) {
+      featureCache.clear();
+      loadedSlugs.clear();
+      cacheMapElements(data.features);
+      // Local creations were cleared with the cache: push them back
+      syncLocalNodes(map);
+      loadedBbox = undefined;
+      fullCollectionLoaded = true;
+    } else {
+      cacheMapElements(data.features);
+      pruneMapElements(expandBbox(view, 4));
+      loadedBbox = queryBbox;
+      fullCollectionLoaded = false;
+    }
+    refreshCachedCollection();
+    allElementsLoaded = true;
+    setElementsSourceData(map, cachedCollection);
+    applySearchDimming(map);
   }
 
   /**
@@ -1126,14 +1244,15 @@
     for (const slug of [...localMapSlugs]) {
       if (dataClient.getLocalNodeBySlug(slug)) continue;
       localMapSlugs.delete(slug);
-      const index = cachedCollection.features.findIndex((f) => f.properties.slug === slug);
-      if (index >= 0) {
-        cachedCollection.features.splice(index, 1);
+      if (featureCache.delete(slug)) {
         loadedSlugs.delete(slug);
         pruned = true;
       }
     }
-    if (pruned) setElementsSourceData(map, cachedCollection);
+    if (pruned) {
+      refreshCachedCollection();
+      setElementsSourceData(map, cachedCollection);
+    }
   }
 
   function updateOrAddElement(
@@ -1142,8 +1261,7 @@
     feature: OsmFeature,
     fallbackCoords?: { lat: number; lon: number },
   ) {
-    const existingIndex = cachedCollection.features.findIndex((f) => f.properties.slug === slug);
-    const existingFeature = existingIndex >= 0 ? cachedCollection.features[existingIndex] : undefined;
+    const existingFeature = featureCache.get(slug);
     if (existingFeature && existingFeature.properties.elementType === "sector") {
       // Do not overwrite an existing sector contour with an area point!
       if (feature.tags?.name) {
@@ -1156,17 +1274,14 @@
     if (!element) return;
     // Keep the dimming state consistent when an element is downloaded or updated mid-search
     element.properties.dimmed = dimMatches !== undefined && !dimMatches.has(slug);
-    if (existingIndex >= 0) {
-      cachedCollection.features[existingIndex] = element;
-    } else {
-      loadedSlugs.add(slug);
-      cachedCollection.features.push(element);
-    }
+    featureCache.set(slug, element);
+    loadedSlugs.add(slug);
+    refreshCachedCollection();
     setElementsSourceData(map, cachedCollection);
   }
 
   function updateElementCoordinates(map: MapLibreMap, slug: string, coords: { lat: number; lon: number }) {
-    const existing = cachedCollection.features.find((f) => f.properties.slug === slug);
+    const existing = featureCache.get(slug);
     if (existing && existing.geometry.type === "Point") {
       const [curLon, curLat] = existing.geometry.coordinates;
       if (curLon !== coords.lon || curLat !== coords.lat) {
@@ -1592,9 +1707,9 @@
       // never downloaded from the OSM API (issue #473)
       map.on("moveend", () => {
         void loadRegionCliffs(map);
+        // Elements are (re)loaded for the viewport the camera landed on (issue #518)
+        void loadMapElements(map);
       });
-
-      void loadMapElements(map);
     });
 
     return (shared = { map, element });
@@ -1899,12 +2014,14 @@
     map.on("move", syncCliffEndInsertMarkers);
 
     const onMapReady = () => {
-      void loadMapElements(map);
+      // The camera flies to the page's target first: the element load deferred by isMoving()
+      // below then queries the viewport it lands on, not the world view it starts from
+      moveToTarget();
       syncLocalNodes(map);
       if (currentFeature && currentFeature.type !== "geographic") {
         updateOrAddElement(map, currentSlug, currentFeature as OsmFeature, fallbackCoordinates);
       }
-      moveToTarget();
+      void loadMapElements(map);
       updateActiveHighlight(currentSlug);
       updateDraggableMarker();
       applyColorMode(map, sharedColorMode);

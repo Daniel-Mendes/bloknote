@@ -3,7 +3,7 @@ import { apiUrl, type ApiFile } from "./api-url";
 import type { DataJSON } from "@bloknote/common";
 import type { DataJSONRecord } from "#lib/types.js";
 import { localDb } from "../db/local-db.svelte";
-import type { MapElementFeatureCollection, TopLevelPoint } from "../db/types";
+import type { TopLevelPoint } from "../db/types";
 import { settings } from "../settings.svelte";
 import { featureToType } from "../parse/data.js";
 import type { DataTree } from "#lib/types.js";
@@ -169,10 +169,6 @@ class DataClient {
   /** Only available once the whole dataset is downloaded */
   async getTopLevelPoints(): Promise<TopLevelPoint[]> {
     return (await this.localReady()) ? localDb.getTopLevelPoints() : [];
-  }
-
-  async getAllMapElements(): Promise<MapElementFeatureCollection | undefined> {
-    return (await this.localReady()) ? localDb.getAllMapElements() : undefined;
   }
 }
 
