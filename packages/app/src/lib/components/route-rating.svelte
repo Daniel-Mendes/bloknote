@@ -5,7 +5,12 @@
   import { normalizedRatingToStars, starsToNormalizedRating } from "@bloknote/common";
   import type { OsmFeature } from "osm-api";
 
-  let { feature, community = false }: { feature: OsmFeature; community?: boolean } = $props();
+  let {
+    feature,
+    community = false,
+    /** Opens the route activity tab when the ascents flag is clicked (issue #525) */
+    onshowactivity,
+  }: { feature: OsmFeature; community?: boolean; onshowactivity?: () => void } = $props();
 
   let busy = $state(false);
   let error = $state<string>();
@@ -193,14 +198,28 @@
     </span>
   {/if}
   {#if summaryData && summaryData.ticks.count > 0}
-    <!-- How many people logged an ascent (issue #479) -->
-    <span
-      class="flex items-center gap-0.5 text-xs text-muted-foreground"
-      title="{summaryData.ticks.count} logged ascent{summaryData.ticks.count === 1 ? "" : "s"}"
-    >
+    <!-- How many people logged an ascent (issue #479): clicking it opens the activity tab (issue #525) -->
+    {#snippet ascentCount(count: number)}
       <span aria-hidden="true" class="icon-[lucide--flag] shrink-0 size-3.5"></span>
-      <span class="tabular-nums">{summaryData.ticks.count}</span>
-    </span>
+      <span class="tabular-nums">{count}</span>
+    {/snippet}
+    {#if onshowactivity}
+      <button
+        type="button"
+        class="flex cursor-pointer items-center gap-0.5 text-xs text-muted-foreground hover:text-foreground"
+        title="{summaryData.ticks.count} logged ascent{summaryData.ticks.count === 1 ? "" : "s"}"
+        onclick={onshowactivity}
+      >
+        {@render ascentCount(summaryData.ticks.count)}
+      </button>
+    {:else}
+      <span
+        class="flex items-center gap-0.5 text-xs text-muted-foreground"
+        title="{summaryData.ticks.count} logged ascent{summaryData.ticks.count === 1 ? "" : "s"}"
+      >
+        {@render ascentCount(summaryData.ticks.count)}
+      </span>
+    {/if}
   {/if}
   {#if error}
     <span class="text-xs text-destructive">{error}</span>

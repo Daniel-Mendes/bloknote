@@ -24,9 +24,31 @@ export interface AggregatorComment {
   created_at: string;
 }
 
+/** A logged ascent of an OSM element, as served by the aggregator (author is a DID) */
+export interface AggregatorTick {
+  uri: string;
+  cid: string;
+  author: string;
+  outcome: "send" | "attempt" | null;
+  send_style: string | null;
+  attempt_style: string | null;
+  climbed_at: string | null;
+  created_at: string;
+}
+
+/** A bookmark of an OSM element, as served by the aggregator (author is a DID) */
+export interface AggregatorBookmark {
+  uri: string;
+  cid: string;
+  author: string;
+  created_at: string;
+}
+
 /** Result caches keyed by `type:id`: the route page, rating widget and logbook share them */
 const summaryCache = new Map<string, Promise<AggregatorSummary | undefined>>();
 const commentsCache = new Map<string, Promise<AggregatorComment[] | undefined>>();
+const ticksCache = new Map<string, Promise<AggregatorTick[] | undefined>>();
+const bookmarksCache = new Map<string, Promise<AggregatorBookmark[] | undefined>>();
 
 /**
  * Fetches the shared stats of an OSM element from the aggregator (average rating, votes,
@@ -54,6 +76,32 @@ export function fetchOsmComments(type: BasicOsmType, id: number): Promise<Aggreg
       .then((res) => (res.ok ? (res.json() as Promise<AggregatorComment[]>) : undefined))
       .catch(() => undefined);
     commentsCache.set(key, promise);
+  }
+  return promise;
+}
+
+/** Fetches the community ascents of an OSM element from the aggregator, same semantics as {@linkcode fetchOsmSummary} */
+export function fetchOsmTicks(type: BasicOsmType, id: number): Promise<AggregatorTick[] | undefined> {
+  const key = `${type}:${id}`;
+  let promise = ticksCache.get(key);
+  if (!promise) {
+    promise = fetch(`${AGGREGATOR_URL}/osm/${type}/${id}/ticks`)
+      .then((res) => (res.ok ? (res.json() as Promise<AggregatorTick[]>) : undefined))
+      .catch(() => undefined);
+    ticksCache.set(key, promise);
+  }
+  return promise;
+}
+
+/** Fetches the community bookmarks of an OSM element from the aggregator, same semantics as {@linkcode fetchOsmSummary} */
+export function fetchOsmBookmarks(type: BasicOsmType, id: number): Promise<AggregatorBookmark[] | undefined> {
+  const key = `${type}:${id}`;
+  let promise = bookmarksCache.get(key);
+  if (!promise) {
+    promise = fetch(`${AGGREGATOR_URL}/osm/${type}/${id}/bookmarks`)
+      .then((res) => (res.ok ? (res.json() as Promise<AggregatorBookmark[]>) : undefined))
+      .catch(() => undefined);
+    bookmarksCache.set(key, promise);
   }
   return promise;
 }

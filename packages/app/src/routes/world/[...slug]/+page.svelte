@@ -58,10 +58,10 @@
   import type { OsmNode } from "osm-api";
   import AreaKindPicker from "./area-kind-picker.svelte";
 
-  type PageTab = "overview" | "map" | "osm" | "diagnostics";
+  type PageTab = "overview" | "activity" | "map" | "osm" | "diagnostics";
   function parseTab(value: string | null): PageTab | undefined {
     if (value === "pulse") return "osm";
-    return value === "overview" || value === "map" || value === "osm" || value === "diagnostics"
+    return value === "overview" || value === "activity" || value === "map" || value === "osm" || value === "diagnostics"
       ? value
       : undefined;
   }
@@ -451,8 +451,9 @@
       <EditableLength feature={item.feature} featureSlug={itemSlug} />
       <EditablePitches feature={item.feature} featureSlug={itemSlug} />
       <ClimbingStyles feature={item.feature} featureSlug={itemSlug} editable />
-      <!-- Route rating next to the style (issue #298); community stats from the aggregator (issue #479) -->
-      <RouteRating feature={item.feature} community />
+      <!-- Route rating next to the style (issue #298); community stats from the aggregator (issue #479).
+           The ascents flag opens the activity tab (issue #525) -->
+      <RouteRating feature={item.feature} community onshowactivity={() => onTabChange("activity")} />
     {/if}
     {#if itemType === "route"}
       <!-- Quick tick button (issue #253), just to the left of the to-do list button -->
@@ -475,6 +476,14 @@
         <!-- @wc-context: Tab label: overview of the climbing item (route, crag, area or gym) -->
         Overview
       </Tabs.Trigger>
+      {#if itemType === "route"}
+        <!-- Activity of a route: ascents, bookmarks and comments (issue #524) -->
+        <Tabs.Trigger value="activity">
+          <span class="icon-[lucide--flag] shrink-0 size-4"></span>
+          <!-- @wc-context: Tab label: community activity on a route (ascents, bookmarks, comments) -->
+          Activity
+        </Tabs.Trigger>
+      {/if}
       <Tabs.Trigger value="map">
         <span class="icon-[lucide--map] shrink-0 size-4"></span>
         <!-- @wc-context: Tab label: interactive map showing the location of the climbing item -->
@@ -534,6 +543,16 @@
       <GymPage bind:item={item as DataTree<OsmFeature>} slug={itemSlug} />
     {:else}
       <ComponentParseFailed />
+    {/if}
+  </Tabs.Content>
+
+  <Tabs.Content value="activity" class="flex flex-col gap-4">
+    {#if effectiveTab === "activity" && itemType === "route"}
+      {#await import("./route-activity.svelte")}
+        <Loader class="h-32" />
+      {:then { default: RouteActivity }}
+        <RouteActivity feature={item.feature as OsmFeature} />
+      {/await}
     {/if}
   </Tabs.Content>
 
