@@ -20,7 +20,16 @@
         "@bsky/jetstream": "catalog:",
         "@hono/zod-openapi": "catalog:",
         "@hono/zod-validator": "catalog:",
+        "@nizam-os/drizzle-keyset": "catalog:",
+        "@nizam-os/hono-ban": "catalog:",
+        "@nizam-os/hono-jsonapi": "catalog:",
+        "@nizam-os/hono-resource": "catalog:",
+        "@nizam-os/resource-core": "catalog:",
+        "@openstatus/health": "catalog:",
+        "@openstatus/health-drizzle": "catalog:",
+        "@openstatus/health-hono": "catalog:",
         "@scalar/hono-api-reference": "catalog:",
+        "drizzle-orm": "catalog:",
         "hono": "catalog:",
         "hono-pino": "catalog:",
         "pino": "catalog:",
@@ -142,6 +151,14 @@
     "@iconify-json/lucide": "^1.2.164",
     "@iconify/tailwind4": "^1.2.3",
     "@internationalized/date": "^3.12.4",
+    "@nizam-os/drizzle-keyset": "^0.1.0",
+    "@nizam-os/hono-ban": "^2.0.0",
+    "@nizam-os/hono-jsonapi": "^0.1.0",
+    "@nizam-os/hono-resource": "^0.1.0",
+    "@nizam-os/resource-core": "^0.1.0",
+    "@openstatus/health": "^0.1.4",
+    "@openstatus/health-drizzle": "^0.1.4",
+    "@openstatus/health-hono": "^0.1.4",
     "@scalar/hono-api-reference": "^0.12.30",
     "@sqlite.org/sqlite-wasm": "^3.54.1-build1",
     "@sveltejs/adapter-static": "^4.0.1",
@@ -159,6 +176,7 @@
     "bits-ui": "^2.22.0",
     "clsx": "^2.1.1",
     "d3-scale": "^4.0.3",
+    "drizzle-orm": "^0.45.4",
     "fflate": "^0.8.3",
     "geojson": "^0.5.0",
     "hono": "^4.13.16",
@@ -369,9 +387,33 @@
 
     "@modelcontextprotocol/server": ["@modelcontextprotocol/server@2.5.0", "", { "dependencies": { "@modelcontextprotocol/core": "2.5.0", "@opentelemetry/api": "~1.9.0", "zod": "^4.2.0" } }, "sha512-+dFfxiExDbgLF9rvHgEHbgXUwtl2aGjHNcnPZpnlakm8CSqGj6a47tOJhHAvyk2dwiwZurvtszEtmfrfn3iI5g=="],
 
+    "@nizam-os/ban-core": ["@nizam-os/ban-core@1.0.0", "", {}, "sha512-2bpcmdXVYnwUs9yvxiA3Pjr7p5KmMbH1cZ1JZieUkJ2JCTKLdb+Uo+F70WgAGHMw/UxVWGrNrV1o7X+rJEKT9g=="],
+
+    "@nizam-os/catalog-core": ["@nizam-os/catalog-core@0.1.0", "", {}, "sha512-TZyXUCQfGQo34o0Sikot2uhrT8CxMDGIYB82GSr5X6Ha6Qx1w2dF53nQOoZP8wWCOHvNQ2LNwRKKk9BNhaoMmQ=="],
+
+    "@nizam-os/drizzle-keyset": ["@nizam-os/drizzle-keyset@0.1.0", "", { "dependencies": { "@nizam-os/keyset-core": "^0.1.0" }, "peerDependencies": { "drizzle-orm": ">=0.45.2 <1.0.0" } }, "sha512-yms5g18BAZMku5IehyShtNagyAQO3NR60/wnpVaWGoPwDy74zW+W3zRDF3BCVj/P8xbjoPox2YwmPZg+nKBzIg=="],
+
+    "@nizam-os/hono-ban": ["@nizam-os/hono-ban@2.0.0", "", { "dependencies": { "@nizam-os/ban-core": "^1.0.0" }, "peerDependencies": { "hono": ">=4.13.7" } }, "sha512-382HoMf+5PLmjQGM5rPoH81okH69/u8hB3iTTu+a12Q88BHfLITFsHbwepBE1l7ONxo1feOczoLoSpnCy9T3Lg=="],
+
+    "@nizam-os/hono-jsonapi": ["@nizam-os/hono-jsonapi@0.1.0", "", { "dependencies": { "@nizam-os/jsonapi-core": "^0.1.0" }, "peerDependencies": { "@nizam-os/hono-ban": ">=2.0.0", "hono": ">=4.13.7" } }, "sha512-wgoe4VrZnOmGk0BZVwmuyRxcdfxB1rhp+Wm/mjzEasviFtH5sqFjRQSumZ5RM7I7mptOJL68x36BiM+YikxXbQ=="],
+
+    "@nizam-os/hono-resource": ["@nizam-os/hono-resource@0.1.0", "", { "peerDependencies": { "@nizam-os/hono-jsonapi": "^0.1.0", "@nizam-os/resource-core": "^0.1.0", "hono": ">=4.13.7" } }, "sha512-NFlhGeRplvTHwp1YoXgG05vad8FArgnYlO6LKWpnmCwScm5LQikpbQktcNLo86JdYrqcyMyWBbVemVDQkAhcWw=="],
+
+    "@nizam-os/jsonapi-core": ["@nizam-os/jsonapi-core@0.1.0", "", { "dependencies": { "@nizam-os/ban-core": "^1.0.0" } }, "sha512-PmwmTKYj0GmcehjdktYYeFSyVEp7uC5Yi2/n8W/GMgBZhrt0K8RtW1VtQnr2xrlHs6RiXBnyzYuBwMfBSjbNjA=="],
+
+    "@nizam-os/keyset-core": ["@nizam-os/keyset-core@0.1.0", "", {}, "sha512-EIU1ZsTgxIV0CL6ZMKa/rQaUjWnkSa9aQAc+AfBDzv7hF0IF4vb2V2EicKwr4xoz0Ai4vj6LO0qvKGjxX9PoFQ=="],
+
+    "@nizam-os/resource-core": ["@nizam-os/resource-core@0.1.0", "", { "dependencies": { "@nizam-os/ban-core": "^1.0.0", "@nizam-os/catalog-core": "^0.1.0", "@nizam-os/jsonapi-core": "^0.1.0", "@nizam-os/keyset-core": "^0.1.0" }, "peerDependencies": { "zod": "^4.5.0" } }, "sha512-uk7t+yEyGjtBgJ4kmjfOtQwVlwtGZFnskDxLC5t88G6FUtCi7eblHBVWEfHhGWeNSaPd1kUKOdNZN9x2oCGgbQ=="],
+
     "@noble/curves": ["@noble/curves@1.9.7", "", { "dependencies": { "@noble/hashes": "1.8.0" } }, "sha512-gbKGcRUYIjA3/zCCNaWDciTMFI0dCkvou3TL8Zmy5Nc7sJ47a0jtOeZoTaMxkuqRo9cRhjOdZJXegxYE5FN/xw=="],
 
     "@noble/hashes": ["@noble/hashes@1.8.0", "", {}, "sha512-jCs9ldd7NwzpgXDIf6P3+NrHh9/sD6CQdxHyjQI+h/6rDNo88ypBxxz45UDuZHz9r3tNz7N/VInSVoVdtXEI4A=="],
+
+    "@openstatus/health": ["@openstatus/health@0.1.4", "", {}, "sha512-T4yhLVDmON7zsWFF2CxY6SRC006yftrv4zWU3wvol6oS9mGyZm24i6jjH/uu5qDoHQrdZOCJ14C7mMsJFeFVlg=="],
+
+    "@openstatus/health-drizzle": ["@openstatus/health-drizzle@0.1.4", "", { "peerDependencies": { "@openstatus/health": "^0.1.4", "drizzle-orm": ">=0.30.0" } }, "sha512-7wpSk3owbDFLogtanOzJZRoPOZwGe9gCzDQ02YJOZpf1eCSCH+7VzTSjUBnHBSyOJbpQxH9Tkahin5xQj1Y8aA=="],
+
+    "@openstatus/health-hono": ["@openstatus/health-hono@0.1.4", "", { "peerDependencies": { "@openstatus/health": "^0.1.4", "hono": "^4.0.0" } }, "sha512-N20W/nFqfs5OcE6oV2q3peldjyoxecb0az+WUEkyyRdRRAcZpX9H6SAFc93VSzv7OSB3cpHQR7VTxSERLsGjJQ=="],
 
     "@opentelemetry/api": ["@opentelemetry/api@1.9.1", "", {}, "sha512-gLyJlPHPZYdAk1JENA9LeHejZe1Ti77/pTeFm/nMXmQH/HFZlcS/O2XJB+L8fkbrNSqhdtlvjBVjxwUYanNH5Q=="],
 
@@ -658,6 +700,8 @@
     "domhandler": ["domhandler@2.2.1", "", { "dependencies": { "domelementtype": "1" } }, "sha512-MFFBQFGkyTuNe3vL9WEw9JdlCwIoBYpOGESLeZAvc/jClYNsOl6P1KzevJbWg76GovdEycfR7/2/Ra7NnqtMKw=="],
 
     "domutils": ["domutils@1.3.0", "", { "dependencies": { "domelementtype": "1" } }, "sha512-1UdPmldjSGewOuWE40YYFZB1Q4im4LZoCMXGYeTeLz3R9hvxrDYJPRcPHXR4yBbubQebgGNCY2hwpJxmAiUMzQ=="],
+
+    "drizzle-orm": ["drizzle-orm@0.45.4", "", { "peerDependencies": { "@aws-sdk/client-rds-data": ">=3", "@cloudflare/workers-types": ">=4", "@electric-sql/pglite": ">=0.2.0", "@libsql/client": ">=0.10.0", "@libsql/client-wasm": ">=0.10.0", "@neondatabase/serverless": ">=0.10.0", "@netlify/db": ">=0.4.0", "@op-engineering/op-sqlite": ">=2", "@opentelemetry/api": "^1.4.1", "@planetscale/database": ">=1.13", "@prisma/client": "*", "@tidbcloud/serverless": "*", "@types/better-sqlite3": "*", "@types/pg": "*", "@types/sql.js": "*", "@upstash/redis": ">=1.34.7", "@vercel/postgres": ">=0.8.0", "@xata.io/client": "*", "better-sqlite3": ">=7", "bun-types": "*", "expo-sqlite": ">=14.0.0", "gel": ">=2", "knex": "*", "kysely": "*", "mysql2": ">=2", "pg": ">=8", "postgres": ">=3", "prisma": "*", "sql.js": ">=1", "sqlite3": ">=5" }, "optionalPeers": ["@aws-sdk/client-rds-data", "@cloudflare/workers-types", "@electric-sql/pglite", "@libsql/client", "@libsql/client-wasm", "@neondatabase/serverless", "@netlify/db", "@op-engineering/op-sqlite", "@opentelemetry/api", "@planetscale/database", "@prisma/client", "@tidbcloud/serverless", "@types/better-sqlite3", "@types/pg", "@types/sql.js", "@upstash/redis", "@vercel/postgres", "@xata.io/client", "better-sqlite3", "bun-types", "expo-sqlite", "gel", "knex", "kysely", "mysql2", "pg", "postgres", "prisma", "sql.js", "sqlite3"] }, "sha512-NiM1YZpJ2UxyeE67DpDDZ+Tsw4YLX3trSlkNT7Tm9eKoUNb1LvaAaQzXgYQsWs+AQ9TUmmwMmBOCXuqqxUWKKQ=="],
 
     "earcut": ["earcut@3.2.4", "", {}, "sha512-FHc6yNpnTORB0tM5kmZ03iD2mDuNakDE2lvf4Hw1XkfxtEHIGVi01B/GqUSwx+NcC1WGjidAfpTXzeALtPtfpg=="],
 
