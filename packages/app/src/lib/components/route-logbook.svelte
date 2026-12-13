@@ -1,5 +1,6 @@
 <script lang="ts">
   import { SvelteSet } from "svelte/reactivity";
+  import { errorMessage } from "#lib/helpers/errors.js";
   import { Button } from "#components/ui/button/index.js";
   import { Textarea } from "#components/ui/textarea/index.js";
   import { atproto, sameElementRef } from "#lib/data/network/atproto.svelte.js";
@@ -74,7 +75,7 @@
       commentText = "";
       replyTo = undefined;
     } catch (e) {
-      error = e instanceof Error ? e.message : "Could not post comment";
+      error = errorMessage(e, "Could not post comment");
     } finally {
       busy = false;
     }
@@ -89,7 +90,7 @@
     try {
       await atproto.deleteComment(entry);
     } catch (e) {
-      error = e instanceof Error ? e.message : "Could not delete comment";
+      error = errorMessage(e, "Could not delete comment");
     } finally {
       busy = false;
     }

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { getFeature, type OsmNode, type OsmRelation, type OsmWay } from "osm-api";
+  import { errorMessage } from "#lib/helpers/errors.js";
   import * as Collapsible from "#components/ui/collapsible/index.js";
 
   /**
@@ -54,7 +55,7 @@
         });
       })
       .catch((e) => {
-        if (!cancelled) error = e instanceof Error ? e.message : "Could not load the OSM data.";
+        if (!cancelled) error = errorMessage(e, "Could not load the OSM data.");
       });
     return () => {
       cancelled = true;

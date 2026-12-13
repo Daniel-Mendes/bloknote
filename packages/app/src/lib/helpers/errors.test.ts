@@ -13,11 +13,15 @@ describe("errorText", () => {
     expect(errorText("failed")).toBe("failed");
   });
 
+  it("formats plain API error objects with their status and a hint", () => {
+    const text = errorText({ status: 500, message: "Internal Error" });
+    expect(text).toBe("API error 500: Internal Error — the server had a problem, try again later.");
+  });
+
   it("dumps non-Error objects instead of showing [object Object]", () => {
-    const text = errorText({ status: 500, message: "Overpass error" });
-    expect(text).toContain("Object");
-    expect(text).toContain('"status": 500');
-    expect(text).toContain("Overpass error");
+    const text = errorText({ foo: "bar", nested: { deep: 1 } });
+    expect(text).toContain('"foo": "bar"');
+    expect(text).toContain('"nested"');
   });
 
   it("includes the name and message of DOMExceptions", () => {

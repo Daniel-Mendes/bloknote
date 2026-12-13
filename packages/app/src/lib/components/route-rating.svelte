@@ -1,5 +1,6 @@
 <script lang="ts">
   import { atproto, sameElementRef } from "#lib/data/network/atproto.svelte.js";
+  import { errorMessage } from "#lib/helpers/errors.js";
   import { fetchOsmSummary, type AggregatorSummary } from "#lib/data/network/aggregator.js";
   import { loginPrompt } from "#lib/data/login-prompt.svelte.js";
   import { normalizedRatingToStars, starsToNormalizedRating } from "@bloknote/common";
@@ -87,7 +88,7 @@
       await atproto.addRating(feature, starsToNormalizedRating(value, 5));
     } catch (e) {
       override = before;
-      error = e instanceof Error ? e.message : "Could not save rating";
+      error = errorMessage(e, "Could not save rating");
     } finally {
       busy = false;
     }
@@ -103,7 +104,7 @@
       await atproto.deleteRating(rating);
     } catch (e) {
       override = before;
-      error = e instanceof Error ? e.message : "Could not delete rating";
+      error = errorMessage(e, "Could not delete rating");
     } finally {
       busy = false;
     }

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
+  import { errorMessage } from "#lib/helpers/errors.js";
   import { Button } from "#components/ui/button/index.js";
   import * as Dialog from "#components/ui/dialog/index.js";
   import * as Popover from "#components/ui/popover/index.js";
@@ -47,7 +48,7 @@
     try {
       await atproto.toggleStar(feature);
     } catch (e) {
-      error = e instanceof Error ? e.message : "Could not update bookmark";
+      error = errorMessage(e, "Could not update bookmark");
     } finally {
       busy = false;
     }
@@ -59,7 +60,7 @@
     try {
       await atproto.toggleStar(feature);
     } catch (e) {
-      error = e instanceof Error ? e.message : "Could not update bookmark";
+      error = errorMessage(e, "Could not update bookmark");
     } finally {
       busy = false;
     }
@@ -72,7 +73,7 @@
     try {
       if (checked !== listContains(list)) await atproto.toggleListItem(list, feature);
     } catch (e) {
-      error = e instanceof Error ? e.message : "Could not update the list";
+      error = errorMessage(e, "Could not update the list");
     }
   }
 
@@ -84,7 +85,7 @@
       newListOpen = false;
       newListName = "";
     } catch (e) {
-      error = e instanceof Error ? e.message : "Could not create the list";
+      error = errorMessage(e, "Could not create the list");
     }
   }
 </script>

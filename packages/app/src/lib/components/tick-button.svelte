@@ -1,5 +1,6 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
+  import { errorMessage } from "#lib/helpers/errors.js";
   import { onMount } from "svelte";
   import { ascentFromStyle, type TickStyle } from "@bloknote/common";
   import type { OsmFeature } from "osm-api";
@@ -87,7 +88,7 @@
     try {
       await atproto.addQuickTick(feature, ascentFromStyle("redpoint"));
     } catch (e) {
-      error = e instanceof Error ? e.message : "Could not save the log";
+      error = errorMessage(e, "Could not save the log");
     } finally {
       busy = false;
     }
@@ -101,7 +102,7 @@
       const entry = await atproto.addQuickTick(feature, ascentFromStyle("redpoint"));
       expand(entry);
     } catch (e) {
-      error = e instanceof Error ? e.message : "Could not save the log";
+      error = errorMessage(e, "Could not save the log");
     } finally {
       busy = false;
     }
@@ -113,7 +114,7 @@
     try {
       await atproto.updateTick(entry, patch);
     } catch (e) {
-      error = e instanceof Error ? e.message : "Could not update the log";
+      error = errorMessage(e, "Could not update the log");
     } finally {
       busy = false;
     }
@@ -125,7 +126,7 @@
     try {
       await atproto.deleteTick(entry);
     } catch (e) {
-      error = e instanceof Error ? e.message : "Could not delete the log";
+      error = errorMessage(e, "Could not delete the log");
     } finally {
       busy = false;
     }
@@ -138,7 +139,7 @@
       for (const entry of routeTicks) await atproto.deleteTick(entry);
       open = false;
     } catch (e) {
-      error = e instanceof Error ? e.message : "Could not delete the log";
+      error = errorMessage(e, "Could not delete the log");
     } finally {
       busy = false;
     }
