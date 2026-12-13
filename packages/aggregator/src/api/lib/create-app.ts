@@ -7,16 +7,18 @@ import { notFound, onError, pinoLogger } from "../middlewares";
 import { defaultHook } from "./openapi";
 
 import type { AppBindings, AppOpenAPI } from "./types";
+import { trimTrailingSlash } from "hono/trailing-slash";
 
 export function createRouter() {
   return new OpenAPIHono<AppBindings>({
-    strict: false,
+    strict: true,
     defaultHook,
   });
 }
 
 export default function createApp() {
   const app = createRouter();
+  app.use(trimTrailingSlash());
   // Public read API consumed by the static app from other origins (issue #484)
   app.use("*", cors());
   app.use(requestId()).use(pinoLogger());

@@ -16,7 +16,7 @@ app.route("/", health);
 // Versioned API
 const api = createRouter().basePath(env.API_BASE_PATH);
 
-const routes = [osmRoutes];
+const routes = [osmRoutes] as const;
 
 routes.forEach((route) => {
   api.route("/", route);
@@ -24,6 +24,6 @@ routes.forEach((route) => {
 
 app.route("/", api);
 
-export type AppType = typeof app;
+export type AppType = (typeof routes)[number];
 
 export default app;

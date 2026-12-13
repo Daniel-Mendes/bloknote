@@ -20,7 +20,7 @@ const EnvSchema = z.object({
   JETSTREAM_API_KEY: z.string().optional(),
 });
 
-const { data: ENV, error } = EnvSchema.safeParse(Bun.env);
+const { data: ENV, error } = EnvSchema.safeParse(process.env);
 
 if (error) {
   console.error("❌ Invalid environment variables:");
