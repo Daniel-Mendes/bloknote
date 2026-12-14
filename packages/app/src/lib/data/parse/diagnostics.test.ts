@@ -303,7 +303,7 @@ describe("getFeatureDiagnostics", () => {
     expect(diag).toBeDefined();
     expect(diag!.severity).toBe("warning");
     expect(diag!.title).toContain("Warmup");
-    expect(diag!.fixes?.[0]?.patch).toEqual({ set: { "climbing:grade:french:min": "5c" } });
+    expect(diag!.fixes?.[0]?.patch).toEqual({ remove: ["climbing:grade:french:min"] });
   });
 
   it("flags a child route graded above the grade max of its sector, in any scale (issue #467)", () => {
@@ -318,8 +318,26 @@ describe("getFeatureDiagnostics", () => {
     const diags = getFeatureDiagnostics(sector, [hardRoute]);
     const diag = diags.find((d) => d.id.startsWith("grade-range:climbing:grade:french:max:"));
     expect(diag).toBeDefined();
-    // The fix expresses the child's grade in the scale of the range tag
-    expect(diag!.fixes?.[0]?.label).toBe("Set climbing:grade:french:max to 7c+");
+    // The fix removes the range tag instead of replacing its value (issue #554)
+    expect(diag!.fixes?.[0]?.label).toBe("Remove climbing:grade:french:max");
+  });
+
+  it("does not mix boulder and route grades in the range check (issue #555)", () => {
+    const sector = {
+      type: "relation",
+      id: 10,
+      members: [],
+      tags: {
+        sport: "climbing",
+        climbing: "area",
+        name: "Sector",
+        "climbing:grade:french:min": "6a",
+        "climbing:grade:french:max": "7a",
+      },
+    } as unknown as OsmFeature;
+    // A boulder grade of the child says nothing about the route range of the sector
+    const boulder = route({ sport: "climbing", climbing: "route_bottom", name: "Bloc", "climbing:grade:fb": "7A" });
+    expect(getFeatureDiagnostics(sector, [boulder]).filter((d) => d.id.startsWith("grade-range:"))).toEqual([]);
   });
 
   it("does not flag routes inside the grade range (issue #467)", () => {

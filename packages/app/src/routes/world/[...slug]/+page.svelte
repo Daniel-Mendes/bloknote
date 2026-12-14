@@ -504,19 +504,19 @@
         <!-- @wc-context: Tab label: overview of the climbing item (route, crag, area or gym) -->
         Overview
       </Tabs.Trigger>
+      <Tabs.Trigger value="map">
+        <span class="icon-[lucide--map] shrink-0 size-4"></span>
+        <!-- @wc-context: Tab label: interactive map showing the location of the climbing item -->
+        Map
+      </Tabs.Trigger>
       {#if itemType === "route"}
-        <!-- Activity of a route: ascents, bookmarks and comments (issue #524) -->
+        <!-- Activity of a route: ascents, bookmarks and comments (issue #524), third in the list (issue #550) -->
         <Tabs.Trigger value="activity">
           <span class="icon-[lucide--flag] shrink-0 size-4"></span>
           <!-- @wc-context: Tab label: community activity on a route (ascents, bookmarks, comments) -->
           Activity
         </Tabs.Trigger>
       {/if}
-      <Tabs.Trigger value="map">
-        <span class="icon-[lucide--map] shrink-0 size-4"></span>
-        <!-- @wc-context: Tab label: interactive map showing the location of the climbing item -->
-        Map
-      </Tabs.Trigger>
       <Tabs.Trigger value="osm">
         <span class="icon-[lucide--database] shrink-0 size-4"></span>
         <!-- @wc-context: Tab label: OpenStreetMap tags and edit history -->

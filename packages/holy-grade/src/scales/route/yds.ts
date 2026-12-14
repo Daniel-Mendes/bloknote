@@ -133,6 +133,11 @@ for (let n = 10; n <= 16; n++) {
   alternateNames.set(`5.${n}b/5.${n}c`, `5.${n}b/c`);
   alternateNames.set(`5.${n}c/5.${n}d`, `5.${n}c/d`);
 }
+// The low classes have no official "+" variants, but guidebooks and apps use them: they mean the
+// upper half of the class, i.e. the transition grade (5.8+ and 5.9+ are direct keys) (issue #556)
+for (let n = 0; n <= 7; n++) {
+  alternateNames.set(`5.${n}+`, `5.${n}/5.${n + 1}`);
+}
 
 const normalizer = normalizeFromGradeMappings(gradeMapping, alternateNames);
 

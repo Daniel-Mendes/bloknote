@@ -47,7 +47,7 @@
   const ascents = $derived.by<AscentRow[]>(() => {
     const own: AscentRow[] = localTicks.map((t) => ({
       key: t.uri ?? `local-${t.localId ?? t.createdAt ?? t.climbedAt ?? t.name ?? ""}`,
-      author: atproto.displayName ?? "You",
+      author: atproto.displayName || atproto.session?.handle || "You",
       pending: !t.uri,
       outcome: styleLabel(t.outcome, t.sendStyle, t.attemptStyle),
       date: t.climbedAt ?? t.createdAt,
@@ -76,7 +76,7 @@
   const bookmarks = $derived.by<BookmarkRow[]>(() => {
     const own: BookmarkRow[] = localStars.map((s) => ({
       key: s.uri ?? `local-${s.createdAt ?? ""}`,
-      author: atproto.displayName ?? "You",
+      author: atproto.displayName || atproto.session?.handle || "You",
       pending: !s.uri,
       date: s.createdAt,
     }));

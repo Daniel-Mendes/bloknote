@@ -443,6 +443,15 @@ describe("Grade mapping uniqueness rule", () => {
       });
     });
 
+    it("accepts the + variants of the low YDS classes (issue #556)", () => {
+      expect(parseGrade("5.7+")).toEqual({
+        primary: { grade: "5.7/5.8", scale: "YDS" },
+        raw: "5.7+",
+      });
+
+      expect(yds.normalize("5.3+")).toBe("5.3/5.4");
+    });
+
     it("parses bouldering and ice grades with danger ratings", () => {
       expect(parseGrade("V7 X")).toEqual({
         primary: { grade: "V7", scale: "Hueco" },

@@ -22,9 +22,12 @@ function resolveName(did: string): string {
     fetch(`https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile?actor=${encodeURIComponent(did)}`)
       .then((res) => (res.ok ? res.json() : undefined))
       .then((profile?: { displayName?: string; handle?: string }) => {
-        displayNames.set(did, profile?.displayName || profile?.handle || "Climber");
+        // A failed or empty answer is not cached: the next read retries, so a transient network
+        // failure must not leave every author as "Climber" until the next reload (issue #552)
+        if (profile) displayNames.set(did, profile.displayName || profile.handle || "Climber");
       })
-      .catch(() => displayNames.set(did, "Climber"));
+      .catch(() => {})
+      .finally(() => setTimeout(() => resolving.delete(did), 60_000));
   }
   return "Climber";
 }

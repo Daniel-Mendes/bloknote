@@ -422,7 +422,8 @@ class AtProtoClient {
     // (issues #273 and #491)
     const profile = await this.#fetchBskyProfile(oauthSession.did);
     this.avatar = profile?.avatar;
-    this.displayName = profile?.displayName;
+    // An empty Bluesky displayName must fall back to the session handle, not render blank (issue #552)
+    this.displayName = profile?.displayName || undefined;
     await this.#hydrate();
   }
 
@@ -1203,8 +1204,13 @@ class AtProtoClient {
   /** Deletes a rating from the PDS (when synced) and from the local cache */
   async deleteRating(rating: LocalRatingEntry): Promise<void> {
     if (!this.session) throw new Error("Atmosphere is not configured");
-    if (rating.uri) await this.#deleteRemoteRecord(RATING_COLLECTION, rating.uri);
-    this.ratings = this.ratings.filter((r) => r !== rating);
+    // Older versions left one rating record per vote on the PDS: remove them all, otherwise a
+    // stale copy would keep showing a rating after the removal (issue #553)
+    const stale = this.ratings.filter((r) => sameElementRef(r.subject, rating.subject));
+    for (const entry of stale) {
+      if (entry.uri) await this.#deleteRemoteRecord(RATING_COLLECTION, entry.uri);
+    }
+    this.ratings = this.ratings.filter((r) => !stale.includes(r));
     this.#persistRatings();
   }
 
@@ -1467,16 +1473,23 @@ class AtProtoClient {
   async addRating(feature: OsmFeature, rating: number): Promise<LocalRatingEntry> {
     if (!this.session) throw new Error("Atmosphere is not configured");
     if (!Number.isInteger(rating) || rating < 0 || rating > MAX_RATING) throw new Error("Invalid rating");
+    const subject = { type: feature.type, id: feature.id };
     const entry: LocalRatingEntry = {
-      subject: { type: feature.type, id: feature.id },
+      subject,
       rating,
       createdAt: new Date().toISOString(),
       label: feature.tags?.name,
     };
+    // A subject holds a single rating: replacing a previous vote deletes its stale records,
+    // otherwise removing the rating later would leave one behind (issue #553)
+    const previous = this.ratings.filter((r) => sameElementRef(r.subject, subject));
+    this.ratings = [entry, ...this.ratings.filter((r) => !previous.includes(r))];
+    this.#persistRatings();
+    for (const stale of previous) {
+      if (stale.uri) await this.#deleteRemoteRecord(RATING_COLLECTION, stale.uri);
+    }
     // Optimistic UI (issue #283): the rating applies right away, #uploadPending retries on the
     // next sync when the upload fails (e.g. while offline)
-    this.ratings = [entry, ...this.ratings];
-    this.#persistRatings();
     const local = this.ratings[0]!;
     if (this.session && feature.id > 0) {
       try {

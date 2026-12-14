@@ -9,6 +9,7 @@
   import ClimbingStyles from "#components/climbing-styles.svelte";
   import { resolve } from "$app/paths";
   import EditableTag from "#components/editable/editable-tag.svelte";
+  import { classifyClimbStyle } from "@bloknote/osm-climbing";
   import { cn } from "#lib/utils.js";
 
   let {
@@ -25,6 +26,8 @@
 
   const route = $derived(featureToType(feature) === "route");
   const tags = $derived(feature.tags ?? {});
+  // Boulders have no bolts: do not offer to set their number (issue #551)
+  const boulder = $derived(classifyClimbStyle(tags) === "boulder");
   let weatherExpanded = $state(false);
   let previousSlug = $state<string>();
 
@@ -52,18 +55,20 @@
       <EditableDescription {feature} {featureSlug} />
       {#if route}
         <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
-          <span class="inline-flex items-center gap-1.5">
-            <EditableTag
-              {feature}
-              {featureSlug}
-              tagKey="climbing:bolts"
-              singleLine
-              class="w-8 text-right text-sm"
-              placeholder="?"
-              aria-label="Number of bolts"
-            />
-            <span>bolts</span>
-          </span>
+          {#if !boulder}
+            <span class="inline-flex items-center gap-1.5">
+              <EditableTag
+                {feature}
+                {featureSlug}
+                tagKey="climbing:bolts"
+                singleLine
+                class="w-8 text-right text-sm"
+                placeholder="?"
+                aria-label="Number of bolts"
+              />
+              <span>bolts</span>
+            </span>
+          {/if}
           <span class="inline-flex items-center gap-1.5">
             <EditableTag
               {feature}
