@@ -191,6 +191,14 @@ export function getFeatureDiagnostics(
           fixes.push({ label: `Normalize to ${metersStr} m`, patch: { set: { "climbing:length": metersStr } } });
         }
       }
+      if (key === "height") {
+        // height carries a bare number of meters: offer to strip the unit ("30 m" → 30, issue #557)
+        const parsedHeight = parseClimbingLength(value);
+        if (parsedHeight && parsedHeight.meters > 0) {
+          const metersStr = Number(parsedHeight.meters.toFixed(2)).toString();
+          fixes.push({ label: `Set height to ${metersStr}`, patch: { set: { height: metersStr } } });
+        }
+      }
       diagnostics.push({
         id: `invalid:${key}`,
         severity: "error",

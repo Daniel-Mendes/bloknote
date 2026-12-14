@@ -269,6 +269,13 @@ describe("getFeatureDiagnostics", () => {
     expect(diags.find((d) => d.id === "missing:grade")?.resolver).toBe("grade");
   });
 
+  it("offers to set height to the bare number of meters (issue #557)", () => {
+    const diags = getFeatureDiagnostics(route({ climbing: "route_bottom", height: "30 m" }));
+    const diag = diags.find((d) => d.id === "invalid:height");
+    expect(diag).toBeDefined();
+    expect(diag!.fixes).toEqual([{ label: "Set height to 30", patch: { set: { height: "30" } } }]);
+  });
+
   it("flags climbing=crag containing sub-areas and suggests changing to climbing=area", () => {
     const crag = {
       type: "relation",
