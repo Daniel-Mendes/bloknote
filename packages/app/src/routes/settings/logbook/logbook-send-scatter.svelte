@@ -88,6 +88,9 @@
     const listener = (event: WheelEvent) => {
       if (data.length === 0 || !width) return;
       event.preventDefault();
+      // Zooming re-renders the points and destroys the hovered one without a pointerleave:
+      // hide the tooltip here, otherwise it would stick inside the chart (issue #547)
+      hideTip();
       const rect = wrapper!.getBoundingClientRect();
       const frac = Math.min(1, Math.max(0, (event.clientX - rect.left - PADDING.left) / plotWidth()));
       const [lo, hi] = view ?? [fullDomain[0].getTime(), fullDomain[1].getTime()];

@@ -33,7 +33,7 @@
 <Sidebar.Root>
   <Sidebar.Header>
     <div class="flex items-center gap-1 px-2 py-1">
-      <a href={resolve("/")} class="flex items-center gap-2 text-sm font-semibold tracking-tight">
+      <a href={resolve("/")} aria-label="Go back to the home page" title="Go back to the home page" class="flex items-center gap-2 text-sm font-semibold tracking-tight">
         <BloknoteLogo class="size-4" />
         Bloknote
       </a>

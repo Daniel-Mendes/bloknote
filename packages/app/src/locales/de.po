@@ -1642,9 +1642,8 @@ msgstr "Anzahl der Seillängen"
 msgid "Local grading schemes: <0/> (routes) · <1/> (boulders)"
 msgstr "Lokale Bewertungsskalen: <0/> (Routen) · <1/> (Boulder)"
 
-#: src/lib/components/shell/app-shell.svelte
-msgid "Bloknote home"
-msgstr "Bloknote-Startseite"
+#~ msgid "Bloknote home"
+#~ msgstr "Bloknote-Startseite"
 
 #~ msgid "Could not log tick"
 #~ msgstr "Begehung konnte nicht geloggt werden"
@@ -5848,6 +5847,17 @@ msgstr ""
 msgid "Unnamed sector"
 msgstr ""
 
+#: src/lib/components/shell/app-shell.svelte
+#: src/lib/components/shell/app-shell.svelte
+#: src/lib/components/shell/sidebar/app-sections-sidebar.svelte
+#: src/lib/components/shell/sidebar/app-sections-sidebar.svelte
+msgid "Go back to the home page"
+msgstr ""
+
+#: src/routes/settings/account/accounts-tab.svelte
+msgid "Connected as <0/> · records are stored in your Atmosphere repository (PDS) · <1>browse your data on pds.ls</1>"
+msgstr ""
+
 #: src/routes/world/[...slug]/route-activity.svelte
 msgid "Ascent"
 msgstr ""
@@ -5881,8 +5891,4 @@ msgstr ""
 #. 0: bookmarks.length
 #: src/routes/world/[...slug]/route-activity.svelte
 msgid "Bookmarks ({0})"
-msgstr ""
-
-#: src/routes/settings/account/accounts-tab.svelte
-msgid "Connected as <0/> · records are stored in your Atmosphere repository (PDS) · <1>browse your data on pds.ls</1>"
 msgstr ""

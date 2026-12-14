@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { browser } from "$app/env";
   import { navigating, page, updated } from "$app/state";
   import { resolve } from "$app/paths";
   import { localDb, DATA_STALE_AFTER_DAYS } from "#lib/data/db/local-db.svelte.js";
@@ -7,6 +8,19 @@
 
   const downloading = $derived(localDb.status === "downloading");
   const downloadPercent = $derived(localDb.total ? Math.min(100, (localDb.loaded / localDb.total) * 100) : undefined);
+
+  // The loading bar only makes sense while a connection can actually make progress (issue #549):
+  // while offline the download and the navigations sit still, and the bar would spin forever
+  let online = $state(browser ? navigator.onLine : true);
+  $effect(() => {
+    const update = () => (online = navigator.onLine);
+    addEventListener("online", update);
+    addEventListener("offline", update);
+    return () => {
+      removeEventListener("online", update);
+      removeEventListener("offline", update);
+    };
+  });
 
   // Sveltekit checks for updates on navigation. We need this for idle pages.
   $effect(() => {
@@ -201,18 +215,20 @@ const shell = $derived(
 );
 </script>
 
-{#if downloading && downloadPercent !== undefined}
-  <div
-    class="fixed top-0 inset-x-0 h-0.5 z-50 bg-primary/20"
-    role="progressbar"
-    aria-label={localDb.phase === "parsing" ? "Parsing data" : "Downloading data"}
-  >
-    <div class="h-full bg-primary transition-[width]" style:width="{downloadPercent}%"></div>
-  </div>
-{:else if downloading || navigating.to}
-  <div class="fixed top-0 inset-x-0 h-0.5 z-50 overflow-hidden bg-primary/20" role="progressbar" aria-label="Loading">
-    <div class="loader-bar h-full w-1/3 bg-primary"></div>
-  </div>
+{#if online}
+  {#if downloading && downloadPercent !== undefined}
+    <div
+      class="fixed top-0 inset-x-0 h-0.5 z-50 bg-primary/20"
+      role="progressbar"
+      aria-label={localDb.phase === "parsing" ? "Parsing data" : "Downloading data"}
+    >
+      <div class="h-full bg-primary transition-[width]" style:width="{downloadPercent}%"></div>
+    </div>
+  {:else if downloading || navigating.to}
+    <div class="fixed top-0 inset-x-0 h-0.5 z-50 overflow-hidden bg-primary/20" role="progressbar" aria-label="Loading">
+      <div class="loader-bar h-full w-1/3 bg-primary"></div>
+    </div>
+  {/if}
 {/if}
 
 {#if shell}

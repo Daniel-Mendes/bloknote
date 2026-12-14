@@ -38,7 +38,10 @@
   }
 </script>
 
-<div class="relative w-full" bind:clientWidth={width}>
+<!-- Leaving the chart hides the tooltip at the container level too: the hovered <g> can be
+     destroyed while hovered (e.g. by a filter click re-rendering the bars), in which case its
+     own pointerleave never fires and the tooltip would stay (issue #547) -->
+<div class="relative w-full" bind:clientWidth={width} role="presentation" onpointerleave={hideChartTooltip}>
   {#if width > 0}
     <Chart
       {data}

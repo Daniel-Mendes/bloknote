@@ -202,6 +202,8 @@
   <div
     class={compact ? "relative w-full max-w-72 min-w-0" : "relative w-full max-w-md min-w-0"}
     bind:clientWidth={width}
+    role="presentation"
+    onpointerleave={hideChartTooltip}
   >
     {#if width > 0}
       <Chart

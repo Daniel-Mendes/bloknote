@@ -37,7 +37,9 @@
   }
 </script>
 
-<div class="relative w-full" bind:clientWidth={width}>
+<!-- Container-level pointerleave (issue #547): the hovered segment can be destroyed while
+     hovered (e.g. a style filter re-renders the bar), and its pointerleave never fires -->
+<div class="relative w-full" bind:clientWidth={width} role="presentation" onpointerleave={hideChartTooltip}>
   {#if width > 0}
     <Chart
       data={segments}
