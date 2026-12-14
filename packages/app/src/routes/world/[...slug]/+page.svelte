@@ -26,6 +26,8 @@
   import Loader from "#components/ui/loader.svelte";
   import { getFallbackCoordinates } from "#lib/data/route-location.js";
   import { getBrowserUrl } from "#lib/helpers/url.js";
+  import { getItemUrl } from "#components/shell/sidebar/utils.js";
+  import { resolvePlacementRegion } from "#lib/data/region-locator.svelte.js";
   import EditableName from "#components/editable/editable-name.svelte";
   import EditableTags from "#components/editable/editable-tags.svelte";
   import * as Tabs from "#components/ui/tabs/index.js";
@@ -294,6 +296,9 @@
   let addDialogOpen = $state(false);
   let addDialogKind = $state<"route" | "crag">("route");
   let clickedCoordinates = $state<{ lat: number; lon: number } | undefined>(undefined);
+  /** Instant route creation after a placement click: no dialog, no friction (issue #534) */
+  let creatingRoute = $state(false);
+  let routeCreationError = $state<string>();
   let coordinatesCopied = $state(false);
 
   function copyCoordinates() {
@@ -311,14 +316,37 @@
     placementMode = null;
     drawMode = null;
     drawPoints = [];
+    routeCreationError = undefined;
   }
 
-  function onMapPlacementClick(coords: { lat: number; lon: number }) {
+  async function onMapPlacementClick(coords: { lat: number; lon: number }) {
     if (!placementMode) return;
-    addDialogKind = placementMode;
-    clickedCoordinates = coords;
+    const kind = placementMode;
     placementMode = null;
-    addDialogOpen = true;
+    if (kind === "crag") {
+      addDialogKind = "crag";
+      clickedCoordinates = coords;
+      addDialogOpen = true;
+      return;
+    }
+    // Routes are created right away in the closest sector, and the page navigates to the new
+    // route; the name and grade can be set later (issue #534)
+    creatingRoute = true;
+    routeCreationError = undefined;
+    try {
+      const { parentSlug } = await resolvePlacementRegion(appState, coords, itemSlug);
+      const parent = appState.tree.getReactiveNode(parentSlug);
+      if (!parent) throw new Error("Could not load the parent sector.");
+      const newSlug = appState.createRoute(parent, parentSlug, coords);
+      const feature = parent.children?.[newSlug]?.feature;
+      if (feature && feature.type !== "geographic") {
+        void goto(getItemUrl(parentSlug, feature as OsmFeature));
+      }
+    } catch (createError) {
+      routeCreationError = createError instanceof Error ? createError.message : "Could not create the route.";
+    } finally {
+      creatingRoute = false;
+    }
   }
 
   function onDrawPoint(coords: { lat: number; lon: number }) {
@@ -558,23 +586,36 @@
 
   <Tabs.Content value="map" class="flex flex-col gap-2">
     {#if effectiveTab === "map"}
-      {#if appState.osmUser.loggedIn && (placementMode || drawMode)}
-        <div class="flex flex-wrap items-center gap-2">
-          {#if placementMode}
-            <span class="text-xs text-muted-foreground">Click on the map to place the new {placementMode}.</span>
-          {:else}
-            <span class="text-xs text-muted-foreground">
-              Click on the map to draw the {drawMode} ({drawPoints.length}
+      {#snippet mapBubble()}
+        {#if routeCreationError}
+          <div class="flex flex-wrap items-center gap-2 rounded-md border bg-background/90 px-3 py-1.5 shadow-md backdrop-blur-sm">
+            <span class="text-xs text-destructive">{routeCreationError}</span>
+            <Button size="xs" variant="ghost" onclick={() => (routeCreationError = undefined)}>Dismiss</Button>
+          </div>
+        {:else if creatingRoute}
+          <div class="flex items-center gap-2 rounded-md border bg-background/90 px-3 py-1.5 shadow-md backdrop-blur-sm">
+            <span class="icon-[lucide--loader-circle] shrink-0 size-4 animate-spin text-muted-foreground"></span>
+            <span class="text-xs text-muted-foreground">Creating the route in the closest sector…</span>
+          </div>
+        {:else if placementMode}
+          <div class="flex items-center gap-2 rounded-md border bg-background/90 px-3 py-1.5 shadow-md backdrop-blur-sm">
+            <span class="text-xs">Click the map to place the new {placementMode}.</span>
+            <Button size="xs" variant="ghost" onclick={cancelAdding}>Cancel</Button>
+          </div>
+        {:else if drawMode}
+          <div class="flex flex-wrap items-center gap-2 rounded-md border bg-background/90 px-3 py-1.5 shadow-md backdrop-blur-sm">
+            <span class="text-xs">
+              Click the map to draw the {drawMode} ({drawPoints.length}
               {drawPoints.length === 1 ? "point" : "points"} so far, {drawMode === "boulder" ? "at least 3" : "at least 2"}
               needed), then press Done.
             </span>
             <Button size="xs" onclick={finishDrawing} disabled={drawPoints.length < (drawMode === "boulder" ? 3 : 2)}>
               Done
             </Button>
-          {/if}
-          <Button size="xs" variant="ghost" onclick={cancelAdding}>Cancel</Button>
-        </div>
-      {/if}
+            <Button size="xs" variant="ghost" onclick={cancelAdding}>Cancel</Button>
+          </div>
+        {/if}
+      {/snippet}
       {#await import("#lib/components/location-map.svelte")}
         <Loader class="h-[calc(100dvh-13rem)] min-h-80 shrink-0" />
       {:then { default: LocationMap }}
@@ -592,6 +633,7 @@
           {drawPoints}
           ondrawpoint={onDrawPoint}
           onmapclick={onMapPlacementClick}
+          overlay={placementMode || drawMode || creatingRoute || routeCreationError ? mapBubble : undefined}
           draggable={editable}
           onmove={editable ? (pos) => appState.setCoordinates(itemSlug, pos) : undefined}
           {companionSlugs}

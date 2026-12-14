@@ -7,14 +7,9 @@
   import { getItemUrl } from "#components/shell/sidebar/utils.js";
   import { getAppState } from "#lib/data/app-state.js";
   import {
-    collectRegionParentOptions,
-    ensureRegionLoaded,
-    findCandidateRegionSlugs,
-    loadHierarchyIndex,
-    pickBestParentSlug,
-    pickBestRegionSlug,
+    resolvePlacementRegion,
     type ParentOption,
-  } from "#lib/data/region-locator.js";
+  } from "#lib/data/region-locator.svelte.js";
   import { getParentSlug } from "#lib/helpers/slug.js";
   import { getLocalizedName } from "#lib/data/parse/localized-name.js";
   import { setFallbackCoordinates } from "#lib/data/route-location.js";
@@ -79,37 +74,17 @@
 
     let cancelled = false;
     (async () => {
-      const index = await loadHierarchyIndex();
-      if (cancelled) return;
-      if (!index) {
-        error = "Could not load the region hierarchy index.";
-        loading = false;
-        return;
+      try {
+        const placement = await resolvePlacementRegion(appState, coords, preferred);
+        if (cancelled) return;
+        regionSlug = placement.regionSlug;
+        parentOptions = placement.parentOptions;
+        selectedParentSlug = placement.parentSlug;
+      } catch (resolveError) {
+        if (!cancelled) error = resolveError instanceof Error ? resolveError.message : "Could not resolve the location.";
+      } finally {
+        if (!cancelled) loading = false;
       }
-
-      const candidates = findCandidateRegionSlugs(index, coords.lon, coords.lat);
-      const bestRegion = pickBestRegionSlug(candidates, index, preferred);
-      if (!bestRegion) {
-        error = `No region covers (${coords.lat.toFixed(4)}, ${coords.lon.toFixed(4)}). Click inside a mapped region.`;
-        loading = false;
-        return;
-      }
-
-      const loaded = await ensureRegionLoaded(appState, bestRegion, index);
-      if (cancelled) return;
-      if (!loaded) {
-        error = `Could not load region ${bestRegion}.`;
-        loading = false;
-        return;
-      }
-
-      const options = await collectRegionParentOptions(appState, bestRegion);
-      if (cancelled) return;
-
-      regionSlug = bestRegion;
-      parentOptions = options;
-      selectedParentSlug = pickBestParentSlug(options, bestRegion, coords);
-      loading = false;
     })();
 
     return () => {

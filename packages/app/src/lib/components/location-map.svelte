@@ -718,12 +718,17 @@
     y: number;
     counts: Record<string, number>;
     stats: SectorStats | undefined;
+    /** Slugs of the resolved clustered elements, for the click navigation (issue #532) */
+    slugs: string[];
   }>();
   let hoveredClusterId: number | undefined;
   /** Request token of the async cluster stats computation, so stale results are dropped */
   let clusterStatsRequest = 0;
   /** Upper bound of leaves resolved for the hover charts: keeps the lookup cheap on huge clusters */
   const MAX_PREVIEW_LEAVES = 2000;
+  /** Timer delaying the preview dismissal when the pointer leaves the cluster, so the preview
+   * can be reached with the mouse before it closes (issue #532) */
+  let previewHideTimer: ReturnType<typeof setTimeout> | undefined;
 
   function showClusterPreview(map: MapLibreMap, e: MapLayerMouseEvent) {
     const feature = e.features?.[0];
@@ -738,6 +743,7 @@
       y: Math.max(8, Math.min(e.point.y - 8, container.clientHeight - 96)),
       counts: clusterPieCounts(feature.properties as Record<string, unknown>),
       stats: undefined,
+      slugs: [],
     };
     // The full "usual graphs" of the clustered elements (issue #396), computed from the local database
     const request = ++clusterStatsRequest;
@@ -754,16 +760,49 @@
             (d): d is OsmFeature => d.type === "node" || d.type === "way" || d.type === "relation",
           );
           const stats = computeSectorStats(features);
-          if (request === clusterStatsRequest && clusterPreview) clusterPreview = { ...clusterPreview, stats };
+          if (request === clusterStatsRequest && clusterPreview) clusterPreview = { ...clusterPreview, stats, slugs };
         });
       })
       .catch(() => {});
   }
 
+  /** The pointer moved onto the preview itself: keep it open (issue #532) */
+  function cancelHideClusterPreview() {
+    clearTimeout(previewHideTimer);
+    previewHideTimer = undefined;
+  }
+
   function hideClusterPreview() {
+    cancelHideClusterPreview();
     hoveredClusterId = undefined;
     clusterStatsRequest++;
     clusterPreview = undefined;
+  }
+
+  /** Left the cluster without closing right away: the preview stays mouseable (issue #532) */
+  function scheduleHideClusterPreview() {
+    cancelHideClusterPreview();
+    previewHideTimer = setTimeout(() => hideClusterPreview(), 300);
+  }
+
+  /** Deepest common ancestor of the slugs: the place all the clustered elements live in */
+  function deepestCommonParent(slugs: string[]): string | undefined {
+    const segments = slugs[0]!.split("/");
+    for (const slug of slugs.slice(1)) {
+      const parts = slug.split("/");
+      while (segments.length > 0 && !segments.every((segment, index) => segment === parts[index])) segments.pop();
+    }
+    segments.pop();
+    return segments.length > 0 ? segments.join("/") : undefined;
+  }
+
+  /** Clicking the preview navigates to the corresponding element, or to the deepest parent of
+   * all the clustered elements when there is no single one (issue #532) */
+  function openClusterTarget() {
+    const slugs = clusterPreview?.slugs ?? [];
+    hideClusterPreview();
+    const target = slugs.length === 1 ? slugs[0] : slugs.length > 1 ? deepestCommonParent(slugs) : undefined;
+    if (target) void goto(resolve("/world/[...slug]", { slug: target }));
   }
 
   /**
@@ -1556,8 +1595,10 @@
         "selected-sector-label",
         "selected-sector",
         "sectors-label",
-        // sectors-fill is deliberately not interactive (issue #444): the enclosing path covers
-        // its children, so the area is opened through its name label, not through the fill
+        // The sector fill stays interactive last (issues #444, #535): clicking a crag polygon
+        // now selects the sector, while a click that also hits a child still selects the child
+        // first (routes, labels and markers are matched before the fill)
+        "sectors-fill",
       ];
 
       const CLIFF_HIT_LAYERS = ["cliff-points", "cliff-ways", "cliff-areas"];
@@ -1617,15 +1658,17 @@
       });
 
       // Hovering a cluster shows its composition: the pie legend right away, and the usual
-      // graphs once the clustered elements are resolved (issue #396)
+      // graphs once the clustered elements are resolved (issue #396). Leaving the cluster only
+      // schedules the dismissal, so the preview can be reached with the mouse (issue #532)
       map.on("mouseenter", "clusters", (e) => {
         map.getCanvas().style.cursor = "pointer";
+        cancelHideClusterPreview();
         showClusterPreview(map, e);
       });
       map.on("mousemove", "clusters", (e) => showClusterPreview(map, e));
       map.on("mouseleave", "clusters", () => {
         map.getCanvas().style.cursor = "";
-        hideClusterPreview();
+        scheduleHideClusterPreview();
       });
       // Moving the map shifts the clusters under the cursor: close the preview
       map.on("movestart", () => hideClusterPreview());
@@ -1668,6 +1711,8 @@
           suppressNextClick = false;
           return;
         }
+        // A plain click on the map dismisses the hovered cluster preview (issue #532)
+        hideClusterPreview();
         if (activePlacementMode && currentOnmapclick) {
           const position = { lat: e.lngLat.lat, lon: e.lngLat.lng };
           placePlacementPin(map, position);
@@ -1806,7 +1851,7 @@
 </script>
 
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, type Snippet } from "svelte";
   import type { GeographicFolderElement } from "@bloknote/common";
   import { getSidebarSelection } from "./shell/sidebar/selection.svelte";
 
@@ -1826,6 +1871,7 @@
     drawPoints = [],
     zoom = 15,
     class: className = "",
+    overlay,
     onmove,
     onmapclick,
     ondrawpoint,
@@ -1856,6 +1902,8 @@
     drawPoints?: { lat: number; lon: number }[];
     zoom?: number;
     class?: string;
+    /** Floating bubble rendered at the top center of the map (placement and drawing hints, issue #534) */
+    overlay?: Snippet;
     onmove?: (position: { lat: number; lon: number }) => void;
     onmapclick?: (position: { lat: number; lon: number }) => void;
     /** Called with every map click while a cliff or boulder is being drawn (issue #473) */
@@ -2309,13 +2357,23 @@
 <div class={`relative ${className}`}>
   <div bind:this={host} class="relative h-full w-full overflow-hidden rounded-md border border-border">
     {#if clusterPreview}
-      <!-- Hovered cluster preview (issue #396): anchored inside the map host, non-interactive -->
+      <!-- Hovered cluster preview (issues #396, #532): mouseable, clicking navigates to the
+           corresponding element or the deepest parent of all the clustered elements -->
       <ClusterChartPreview
         counts={clusterPreview.counts}
         stats={clusterPreview.stats}
         x={clusterPreview.x}
         y={clusterPreview.y}
+        onmouseenter={cancelHideClusterPreview}
+        onmouseleave={hideClusterPreview}
+        onclick={openClusterTarget}
       />
+    {/if}
+    {#if overlay}
+      <!-- Floating bubble at the top of the map (placement and drawing hints, issue #534) -->
+      <div class="absolute top-2 left-1/2 z-20 max-w-[calc(100%-1rem)] -translate-x-1/2">
+        {@render overlay()}
+      </div>
     {/if}
     {#if elementsLoading}
       <!-- Non-blocking: the user must still be able to pan/zoom the map while data loads (issue #141) -->

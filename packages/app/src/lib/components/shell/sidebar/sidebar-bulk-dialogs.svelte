@@ -18,7 +18,7 @@
     describeClusterSize,
     type OrphanRoute,
   } from "#lib/data/parse/sector-clustering.js";
-  import { collectRegionParentOptions, type ParentOption } from "#lib/data/region-locator.js";
+  import { collectRegionParentOptions, type ParentOption } from "#lib/data/region-locator.svelte.js";
   import { getParentSlug } from "#lib/helpers/slug.js";
   import { ascentFromStyle, type TickStyle } from "@bloknote/common";
   import { type ScaleId } from "@bloknote/holy-grade";

@@ -362,8 +362,9 @@ const DIMMED_OPACITY = ["case", ["boolean", ["get", "dimmed"], false], 0.2, 1] a
 export const CLIMBING_LAYERS: LayerSpecification[] = [
   {
     // Areas/crags with children (issue #444): a borderless, semi transparent fill enclosing all
-    // the children, so nested areas stack while the map stays visible underneath. Selecting the
-    // area happens through its name label or the selection outline (selected-sector).
+    // the children, so nested areas stack while the map stays visible underneath. The fill is
+    // clickable (issue #535): it selects the area, while clicks hitting a child still select
+    // the child first (the fill is matched last in the interactive layers).
     id: "sectors-fill",
     type: "fill",
     source: "climbing-elements",

@@ -43,6 +43,7 @@ msgstr "Atualizar"
 #: src/routes/+layout.svelte
 #: src/routes/+layout.svelte
 #: src/routes/settings/logbook/ticks-list.svelte
+#: src/routes/world/[...slug]/+page.svelte
 msgid "Dismiss"
 msgstr "Dispensar"
 
@@ -370,6 +371,7 @@ msgid "This tag already exists"
 msgstr "Esta tag já existe"
 
 #: src/lib/components/charts/grade-histogram.svelte
+#: src/lib/components/cluster-chart-preview.svelte
 #: src/lib/components/editable/editable-tags.svelte
 #: src/lib/components/editable/editable-textarea.svelte
 #: src/lib/components/opening-hours.svelte
@@ -448,6 +450,7 @@ msgstr "Adicionar"
 #: src/lib/components/tick-osm-dialog.svelte
 #: src/lib/components/tick-osm-dialog.svelte
 #: src/lib/components/topo/topo-viewer.svelte
+#: src/routes/world/[...slug]/+page.svelte
 #: src/routes/world/[...slug]/+page.svelte
 msgid "Cancel"
 msgstr "Cancelar"
@@ -1195,19 +1198,14 @@ msgstr "Nome do setor (opcional)"
 msgid "Create & move"
 msgstr "Criar e mover"
 
-#: src/lib/components/map-add-dialog.svelte
-msgid "Could not load the region hierarchy index."
-msgstr "Não foi possível carregar o índice hierárquico de regiões."
+#~ msgid "Could not load the region hierarchy index."
+#~ msgstr "Não foi possível carregar o índice hierárquico de regiões."
 
-#. 0: coords.lat.toFixed(4); 1: coords.lon.toFixed(4)
-#: src/lib/components/map-add-dialog.svelte
-msgid "No region covers ({0}, {1}). Click inside a mapped region."
-msgstr "Nenhuma região cobre ({0}, {1}). Clique dentro de uma região mapeada."
+#~ msgid "No region covers ({0}, {1}). Click inside a mapped region."
+#~ msgstr "Nenhuma região cobre ({0}, {1}). Clique dentro de uma região mapeada."
 
-#. 0: bestRegion
-#: src/lib/components/map-add-dialog.svelte
-msgid "Could not load region {0}."
-msgstr "Não foi possível carregar a região {0}."
+#~ msgid "Could not load region {0}."
+#~ msgstr "Não foi possível carregar a região {0}."
 
 #: src/lib/components/map-add-dialog.svelte
 msgid "Add route on map"
@@ -1455,6 +1453,7 @@ msgstr "Redpoint"
 #: src/lib/components/shell/sidebar/sidebar-bulk-dialogs.svelte
 #: src/lib/components/tick-button.svelte
 #: src/routes/settings/logbook/ticks-list.svelte
+#: src/routes/world/[...slug]/route-activity.svelte
 msgid "Attempt"
 msgstr "Tentativa"
 
@@ -1946,9 +1945,8 @@ msgstr ""
 #~ msgid "Dry"
 #~ msgstr ""
 
-#: src/routes/settings/account/accounts-tab.svelte
-msgid "Connected as <0/> · records are stored in your ATProto repository (PDS) · <1>browse your data on pds.ls</1>"
-msgstr ""
+#~ msgid "Connected as <0/> · records are stored in your ATProto repository (PDS) · <1>browse your data on pds.ls</1>"
+#~ msgstr ""
 
 #: src/lib/components/climbing-styles.svelte
 msgid "Climbing style"
@@ -2562,6 +2560,7 @@ msgid "parent"
 msgstr ""
 
 #: src/lib/components/tick-osm-dialog.svelte
+#: src/routes/world/[...slug]/+page.svelte
 msgid "Could not create the route."
 msgstr ""
 
@@ -2738,6 +2737,7 @@ msgstr ""
 #: src/lib/components/shell/sidebar/sidebar-bulk-dialogs.svelte
 #: src/lib/components/tick-button.svelte
 #: src/routes/settings/logbook/ticks-list.svelte
+#: src/routes/world/[...slug]/route-activity.svelte
 msgid "Send"
 msgstr ""
 
@@ -4800,10 +4800,8 @@ msgstr ""
 msgid "You have logged routes in this area"
 msgstr ""
 
-#: src/routes/settings/account/accounts-tab.svelte
-#: src/routes/settings/logbook/+page.svelte
-msgid "Stores your personal climbing activity on the AT Protocol—logbook entries and ascents, comments, star ratings, and bookmarked climbs—in your own data repository, separate from OpenStreetMap."
-msgstr ""
+#~ msgid "Stores your personal climbing activity on the AT Protocol—logbook entries and ascents, comments, star ratings, and bookmarked climbs—in your own data repository, separate from OpenStreetMap."
+#~ msgstr ""
 
 #. 0: day.key; 1: day.count
 #: src/routes/settings/logbook/logbook-calendar.svelte
@@ -5252,9 +5250,8 @@ msgstr ""
 msgid "Empty list. Add climbs with the list button next to the bookmark."
 msgstr ""
 
-#: src/lib/components/cluster-chart-preview.svelte
-msgid "Cluster statistics"
-msgstr ""
+#~ msgid "Cluster statistics"
+#~ msgstr ""
 
 #. 0: stats.ungraded
 #: src/lib/components/cluster-chart-preview.svelte
@@ -5451,15 +5448,11 @@ msgstr ""
 msgid "{0} points"
 msgstr ""
 
-#. 0: placementMode
-#: src/routes/world/[...slug]/+page.svelte
-msgid "Click on the map to place the new {0}."
-msgstr ""
+#~ msgid "Click on the map to place the new {0}."
+#~ msgstr ""
 
-#. 0: drawMode; 1: drawPoints.length; 2: drawPoints.length === 1 ? "point" \\: "points"; 3: drawMode === "boulder" ? "at least 3" \\: "at least 2"
-#: src/routes/world/[...slug]/+page.svelte
-msgid "Click on the map to draw the {0} ({1} {2} so far, {3} needed), then press Done."
-msgstr ""
+#~ msgid "Click on the map to draw the {0} ({1} {2} so far, {3} needed), then press Done."
+#~ msgstr ""
 
 #. 0: nodesDiff.initial.length; 1: nodesDiff.final.length
 #: src/lib/components/shell/osm-changes.svelte
@@ -5825,4 +5818,78 @@ msgstr ""
 
 #: src/routes/explore/+page.svelte
 msgid "<0/> Explore data"
+msgstr ""
+
+#: src/routes/settings/account/accounts-tab.svelte
+#: src/routes/settings/logbook/+page.svelte
+msgid "Stores your personal climbing activity on Atmosphere—logbook entries and ascents, comments, star ratings, and bookmarked climbs—in your own data repository, separate from OpenStreetMap."
+msgstr ""
+
+#: src/lib/components/map-add-dialog.svelte
+msgid "Could not resolve the location."
+msgstr ""
+
+#: src/lib/components/cluster-chart-preview.svelte
+msgid "<0/> Click to open this place"
+msgstr ""
+
+#: src/routes/world/[...slug]/+page.svelte
+msgid "Creating the route in the closest sector…"
+msgstr ""
+
+#. 0: placementMode
+#: src/routes/world/[...slug]/+page.svelte
+msgid "Click the map to place the new {0}."
+msgstr ""
+
+#. 0: drawMode; 1: drawPoints.length; 2: drawPoints.length === 1 ? "point" \\: "points"; 3: drawMode === "boulder" ? "at least 3" \\: "at least 2"
+#: src/routes/world/[...slug]/+page.svelte
+msgid "Click the map to draw the {0} ({1} {2} so far, {3} needed), then press Done."
+msgstr ""
+
+#: src/lib/components/cluster-chart-preview.svelte
+msgid "Cluster statistics, activate to open this place"
+msgstr ""
+
+#: src/lib/data/region-locator.svelte.ts
+msgid "Unnamed sector"
+msgstr ""
+
+#: src/routes/world/[...slug]/route-activity.svelte
+msgid "Ascent"
+msgstr ""
+
+#: src/routes/world/[...slug]/route-activity.svelte
+#: src/routes/world/[...slug]/route-activity.svelte
+msgid "You"
+msgstr ""
+
+#: src/routes/world/[...slug]/route-activity.svelte
+msgid "Ascents"
+msgstr ""
+
+#: src/routes/world/[...slug]/route-activity.svelte
+msgid "No logged ascent yet."
+msgstr ""
+
+#. 0: ascents.length
+#: src/routes/world/[...slug]/route-activity.svelte
+msgid "Ascents ({0})"
+msgstr ""
+
+#: src/routes/world/[...slug]/route-activity.svelte
+msgid "Bookmarks"
+msgstr ""
+
+#: src/routes/world/[...slug]/route-activity.svelte
+msgid "Nobody bookmarked this route yet."
+msgstr ""
+
+#. 0: bookmarks.length
+#: src/routes/world/[...slug]/route-activity.svelte
+msgid "Bookmarks ({0})"
+msgstr ""
+
+#: src/routes/settings/account/accounts-tab.svelte
+msgid "Connected as <0/> · records are stored in your Atmosphere repository (PDS) · <1>browse your data on pds.ls</1>"
 msgstr ""

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { IndexNode } from "@bloknote/reverse-geocoding-data";
-import { findCandidateRegionSlugs, pickBestParentSlug, pickBestRegionSlug } from "./region-locator.js";
+import { findCandidateRegionSlugs, pickBestParentSlug, pickBestRegionSlug } from "./region-locator.svelte.js";
 
 const mockIndex: IndexNode = {
   _bbox: { x0: -180, x1: 180, y0: -90, y1: 90 },
@@ -39,7 +39,7 @@ describe("region-locator", () => {
     expect(pickBestRegionSlug(candidates, mockIndex)).toBe("europe/france/essonne");
   });
 
-  it("uses the nearby area's common ancestor as the route parent", () => {
+  it("places the route in the closest nearby sector (issue #534)", () => {
     const options = [
       { slug: "leaf", label: "Leaf", depth: 0 },
       { slug: "leaf/crag", label: "Crag", depth: 1, coordinates: { lat: 48.4, lon: 2.7 } },
@@ -47,7 +47,7 @@ describe("region-locator", () => {
         slug: "leaf/crag/north",
         label: "North",
         depth: 2,
-        coordinates: { lat: 48.401, lon: 2.701 },
+        coordinates: { lat: 48.4005, lon: 2.7 },
       },
       {
         slug: "leaf/crag/south",
@@ -56,9 +56,26 @@ describe("region-locator", () => {
         coordinates: { lat: 48.399, lon: 2.699 },
       },
     ];
-    expect(pickBestParentSlug(options, "leaf", { lat: 48.4, lon: 2.7 })).toBe("leaf/crag");
-    options[1] = { slug: "leaf/another-crag", label: "Another crag", depth: 1, coordinates: { lat: 48.4, lon: 2.7 } };
-    expect(pickBestParentSlug(options, "leaf", { lat: 48.4, lon: 2.7 })).toBe("leaf");
+    expect(pickBestParentSlug(options, "leaf", { lat: 48.4006, lon: 2.7 })).toBe("leaf/crag/north");
+    // A closer crag wins over deeper sectors
+    const otherOptions = [
+      { slug: "leaf", label: "Leaf", depth: 0 },
+      { slug: "leaf/another-crag", label: "Another crag", depth: 1, coordinates: { lat: 48.4, lon: 2.7 } },
+      {
+        slug: "leaf/another-crag/deep",
+        label: "Deep",
+        depth: 2,
+        coordinates: { lat: 48.401, lon: 2.701 },
+      },
+    ];
+    expect(pickBestParentSlug(otherOptions, "leaf", { lat: 48.4, lon: 2.7 })).toBe("leaf/another-crag");
+    // Equidistant parents (same latitude offset): the deepest one wins
+    const tied = [
+      { slug: "leaf", label: "Leaf", depth: 0 },
+      { slug: "leaf/crag/shallow", label: "Shallow", depth: 1, coordinates: { lat: 48.401, lon: 2.7 } },
+      { slug: "leaf/crag/shallow/deep", label: "Deep", depth: 2, coordinates: { lat: 48.399, lon: 2.7 } },
+    ];
+    expect(pickBestParentSlug(tied, "leaf", { lat: 48.4, lon: 2.7 })).toBe("leaf/crag/shallow/deep");
   });
 
   it("falls back to the leaf geographic region when no sector is nearby", () => {

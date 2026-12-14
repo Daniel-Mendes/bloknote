@@ -89,17 +89,8 @@ export function pickBestRegionSlug(
 
 const NEARBY_PARENT_RADIUS_METERS = 500;
 
-function commonSlug(slugs: string[]): string | undefined {
-  if (slugs.length === 0) return undefined;
-  const common = slugs[0]!.split("/");
-  for (const slug of slugs.slice(1)) {
-    const segments = slug.split("/");
-    while (common.length > 0 && !common.every((segment, index) => segment === segments[index])) common.pop();
-  }
-  return common.join("/");
-}
-
-/** Selects the common nearby crag/sector, falling back to the detected leaf geographic region. */
+/** Selects the closest nearby crag/sector (the deepest one on equidistance), falling back to the
+ * detected leaf geographic region (issue #534). */
 export function pickBestParentSlug(
   options: ParentOption[],
   regionSlug: string,
@@ -107,10 +98,40 @@ export function pickBestParentSlug(
 ): string {
   const nearby = options
     .filter((option) => option.depth > 0 && option.coordinates)
-    .filter((option) => haversineMeters(coordinates, option.coordinates!) <= NEARBY_PARENT_RADIUS_METERS)
-    .map((option) => option.slug);
-  const ancestor = commonSlug(nearby);
-  return ancestor && options.some((option) => option.slug === ancestor) ? ancestor : nearby[0] ?? regionSlug;
+    .map((option) => ({
+      slug: option.slug,
+      depth: option.depth,
+      distance: haversineMeters(coordinates, option.coordinates!),
+    }))
+    .filter((option) => option.distance <= NEARBY_PARENT_RADIUS_METERS)
+    .sort((a, b) => a.distance - b.distance || b.depth - a.depth);
+  return nearby[0]?.slug ?? regionSlug;
+}
+
+/**
+ * Resolves where a route or crag dropped at `coordinates` should be created (issues #389, #534):
+ * loads the best leaf region covering the point, then picks the closest parent among its areas.
+ * Throws an Error with a user-facing message when the location cannot be resolved.
+ */
+export async function resolvePlacementRegion(
+  appState: AppState,
+  coordinates: Coordinates,
+  preferredSlug?: string,
+): Promise<{ regionSlug: string; parentSlug: string; parentOptions: ParentOption[] }> {
+  const index = await loadHierarchyIndex();
+  if (!index) throw new Error("Could not load the region hierarchy index.");
+  const candidates = findCandidateRegionSlugs(index, coordinates.lon, coordinates.lat);
+  const regionSlug = pickBestRegionSlug(candidates, index, preferredSlug);
+  if (!regionSlug) {
+    throw new Error(
+      `No region covers (${coordinates.lat.toFixed(4)}, ${coordinates.lon.toFixed(4)}). Click inside a mapped region.`,
+    );
+  }
+  if (!(await ensureRegionLoaded(appState, regionSlug, index))) {
+    throw new Error(`Could not load region ${regionSlug}.`);
+  }
+  const parentOptions = await collectRegionParentOptions(appState, regionSlug);
+  return { regionSlug, parentSlug: pickBestParentSlug(parentOptions, regionSlug, coordinates), parentOptions };
 }
 
 /**
