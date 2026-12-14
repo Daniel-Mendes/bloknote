@@ -72,3 +72,18 @@ describe("gradingScales.effective", () => {
     expect(gradingScales.effective("viaFerrata")).toBe("Huesler");
   });
 });
+
+describe("gradingScales.isKnown (issue #541)", () => {
+  it("translates region-default grades to the preferred scale only when they are not understood", () => {
+    gradingScales.setPreferred("route", "French");
+    gradingScales.toggleKnown("French");
+    // A user who understands French only sees the UK picker grades translated to French
+    expect(gradingScales.isKnown("UKTech")).toBe(false);
+    expect(gradingScales.effective("route")).toBe("French");
+    // A user who also ticked the UK system as understood sees its grades as written
+    gradingScales.toggleKnown("UKTech");
+    expect(gradingScales.isKnown("UKTech")).toBe(true);
+    for (const scale of ["UKTech", "French"] as const) gradingScales.toggleKnown(scale);
+    gradingScales.setPreferred("route", undefined);
+  });
+});

@@ -52,8 +52,10 @@
 
   const defaultScaleId = $derived.by((): ScaleId => {
     const first = relatedScales[0];
-    // The picker opens on the region's own grading system (issue #541): a UK crag shows UK grades
-    // even when the user prefers reading another scale — the scale list stays one click away
+    // The picker selects the region's own grading system (issue #541): a UK crag is graded on the
+    // UK system, and the selection writes that system's OSM tag. Grades of a system the user does
+    // not understand are still translated for display to their preferred scale (issue #188, through
+    // HolyGrade), so no manual scale switching is needed to read the list.
     if (first?.gradeType === "boulder") return regionDefaults.boulder;
     if (first?.gradeType === "route") return regionDefaults.route;
     if (first?.gradeType === "viaFerrata") return "Huesler";
