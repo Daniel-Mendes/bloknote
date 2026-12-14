@@ -131,7 +131,7 @@
       hideChartTooltip();
       return;
     }
-    showChartTooltip(event.clientX, event.clientY, `${bin.label} · ${plural(binCount, ["# climb", "# climbs"], i18n.locale)}`, binLines(bin));
+    showChartTooltip(event.clientX, event.clientY, `${bin.label} · ${plural(binCount, ["# climb", "# climbs"], i18n.locale)}`, binLines(bin), "Click to filter");
   }
 
   function showSegmentTip(segment: (typeof segments)[number], event: PointerEvent) {
@@ -140,6 +140,7 @@
       event.clientY,
       `${STAT_STYLE_LABELS[segment.style] ?? segment.style} · ${segment.bin.label}`,
       [plural(segment.count, ["# climb", "# climbs"], i18n.locale) ?? `${segment.count} climbs`],
+      "Click to filter",
     );
   }
 </script>

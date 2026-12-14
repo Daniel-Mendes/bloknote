@@ -27,7 +27,12 @@
 
   const { children }: WithChildren = $props();
 
-  const world = $derived(page.route?.id === "/world/[...slug]");
+  // Route id is null when a world page renders its error (a deleted place, issue #538): match the
+  // tree sidebar by path, so the 404 page keeps the same shell as the map pages
+  const world = $derived(
+    page.route?.id === "/world/[...slug]" ||
+      page.url.pathname.startsWith(`${resolve("/world/[...slug]", { slug: "" })}/`),
+  );
 
   /** The name of the current section or docs page, shown in the header (issue #497) */
   const sectionName = $derived.by(() => {

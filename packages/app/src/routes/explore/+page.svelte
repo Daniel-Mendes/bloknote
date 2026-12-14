@@ -240,8 +240,16 @@
     </div>
   </div>
 
+  <SearchDialog bind:open={searchDialogOpen} onShowResults={() => (searchDialogOpen = false)} />
+
   {#if !searchState.active}
-    <p class="text-muted-foreground">No search is active. Set a search or filters from the sidebar first.</p>
+    <div class="flex flex-col items-start gap-3 rounded-md border border-dashed p-4">
+      <p class="text-muted-foreground">No search is active. Set a search or filters to explore the climbing data.</p>
+      <Button onclick={() => (searchDialogOpen = true)}>
+        <span class="icon-[lucide--search] size-4" aria-hidden="true"></span>
+        Explore data
+      </Button>
+    </div>
   {:else if searchState.result === undefined}
     <p class="text-muted-foreground">
       {localDb.ready
@@ -257,8 +265,6 @@
         <span class="text-xs text-muted-foreground">Paused — continue from the sidebar to load more.</span>
       {/if}
     </div>
-
-    <SearchDialog bind:open={searchDialogOpen} onShowResults={() => (searchDialogOpen = false)} />
 
     {#if searchState.activeFilters.length > 0}
       <div class="flex flex-wrap gap-1.5">

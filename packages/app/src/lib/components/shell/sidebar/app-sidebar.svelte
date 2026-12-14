@@ -780,6 +780,11 @@
     onmouseenter={() => sidebarChartPreview.keepOpen()}
     onmouseleave={() => sidebarChartPreview.scheduleClose()}
   >
+    {#if getLocalizedName(sidebarChartPreview.item.feature)}
+      <p class="truncate text-sm font-semibold">
+        {getLocalizedName(sidebarChartPreview.item.feature) ?? sidebarChartPreview.slug}
+      </p>
+    {/if}
     {#await import("#lib/components/sector-stats.svelte")}
       <span class="text-xs text-muted-foreground">Loading charts…</span>
     {:then { default: SectorStats }}

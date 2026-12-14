@@ -4,10 +4,10 @@
   const { class: className }: { class?: string } = $props();
 
   /** Loaded on demand and inlined raw so the SVG is responsive and follows dark mode (#394) */
-  const loadLogo = import.meta.glob<string>("../../static/logo.svg", {
+  const loadLogo = import.meta.glob<string>("../../../static/logo.svg", {
     query: "?raw",
     import: "default",
-  })["../../static/logo.svg"];
+  })["../../../static/logo.svg"];
 
   let svg = $state<string>();
   if (loadLogo) loadLogo().then((m) => (svg = m.replace(/<\?xml[^?]*\?>\s*/, "")));

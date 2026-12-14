@@ -9,15 +9,18 @@ export const chartTooltipState = $state({
   y: 0,
   title: "",
   lines: [] as string[],
+  /** Optional action hint shown under the lines, e.g. "Click to filter" (issue #540) */
+  hint: "",
 });
 
 /** Shows the shared tooltip at the pointer position, kept inside the viewport */
-export function showChartTooltip(x: number, y: number, title: string, lines: string[]) {
+export function showChartTooltip(x: number, y: number, title: string, lines: string[], hint?: string) {
   chartTooltipState.open = true;
   chartTooltipState.x = Math.min(Math.max(x, 70), window.innerWidth - 70);
   chartTooltipState.y = y - 10;
   chartTooltipState.title = title;
   chartTooltipState.lines = lines;
+  chartTooltipState.hint = hint ?? "";
 }
 
 export function hideChartTooltip() {

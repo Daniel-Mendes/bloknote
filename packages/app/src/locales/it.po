@@ -1455,7 +1455,6 @@ msgstr "Redpoint"
 #: src/lib/components/shell/sidebar/sidebar-bulk-dialogs.svelte
 #: src/lib/components/tick-button.svelte
 #: src/routes/settings/logbook/ticks-list.svelte
-#: src/routes/world/[...slug]/route-activity.svelte
 msgid "Attempt"
 msgstr "Tentativo"
 
@@ -1947,8 +1946,9 @@ msgstr ""
 #~ msgid "Dry"
 #~ msgstr ""
 
-#~ msgid "Connected as <0/> · records are stored in your ATProto repository (PDS) · <1>browse your data on pds.ls</1>"
-#~ msgstr ""
+#: src/routes/settings/account/accounts-tab.svelte
+msgid "Connected as <0/> · records are stored in your ATProto repository (PDS) · <1>browse your data on pds.ls</1>"
+msgstr ""
 
 #: src/lib/components/climbing-styles.svelte
 msgid "Climbing style"
@@ -2738,7 +2738,6 @@ msgstr ""
 #: src/lib/components/shell/sidebar/sidebar-bulk-dialogs.svelte
 #: src/lib/components/tick-button.svelte
 #: src/routes/settings/logbook/ticks-list.svelte
-#: src/routes/world/[...slug]/route-activity.svelte
 msgid "Send"
 msgstr ""
 
@@ -2860,9 +2859,8 @@ msgstr ""
 msgid "Explore search results"
 msgstr ""
 
-#: src/routes/explore/+page.svelte
-msgid "No search is active. Set a search or filters from the sidebar first."
-msgstr ""
+#~ msgid "No search is active. Set a search or filters from the sidebar first."
+#~ msgstr ""
 
 #: src/routes/explore/+page.svelte
 msgid "Paused — continue from the sidebar to load more."
@@ -4802,8 +4800,10 @@ msgstr ""
 msgid "You have logged routes in this area"
 msgstr ""
 
-#~ msgid "Stores your personal climbing activity on the AT Protocol—logbook entries and ascents, comments, star ratings, and bookmarked climbs—in your own data repository, separate from OpenStreetMap."
-#~ msgstr ""
+#: src/routes/settings/account/accounts-tab.svelte
+#: src/routes/settings/logbook/+page.svelte
+msgid "Stores your personal climbing activity on the AT Protocol—logbook entries and ascents, comments, star ratings, and bookmarked climbs—in your own data repository, separate from OpenStreetMap."
+msgstr ""
 
 #. 0: day.key; 1: day.count
 #: src/routes/settings/logbook/logbook-calendar.svelte
@@ -5814,46 +5814,15 @@ msgctxt "Tab label: community activity on a route (ascents, bookmarks, comments)
 msgid "Activity"
 msgstr ""
 
-#: src/routes/settings/account/accounts-tab.svelte
-msgid "Connected as <0/> · records are stored in your Atmosphere repository (PDS) · <1>browse your data on pds.ls</1>"
+#: src/lib/components/charts/grade-histogram.svelte
+#: src/lib/components/charts/grade-histogram.svelte
+msgid "Click to filter"
 msgstr ""
 
-#: src/routes/settings/account/accounts-tab.svelte
-#: src/routes/settings/logbook/+page.svelte
-msgid "Stores your personal climbing activity on Atmosphere—logbook entries and ascents, comments, star ratings, and bookmarked climbs—in your own data repository, separate from OpenStreetMap."
+#: src/routes/explore/+page.svelte
+msgid "No search is active. Set a search or filters to explore the climbing data."
 msgstr ""
 
-#: src/routes/world/[...slug]/route-activity.svelte
-msgid "Ascent"
-msgstr ""
-
-#: src/routes/world/[...slug]/route-activity.svelte
-#: src/routes/world/[...slug]/route-activity.svelte
-msgid "You"
-msgstr ""
-
-#: src/routes/world/[...slug]/route-activity.svelte
-msgid "Ascents"
-msgstr ""
-
-#: src/routes/world/[...slug]/route-activity.svelte
-msgid "No logged ascent yet."
-msgstr ""
-
-#. 0: ascents.length
-#: src/routes/world/[...slug]/route-activity.svelte
-msgid "Ascents ({0})"
-msgstr ""
-
-#: src/routes/world/[...slug]/route-activity.svelte
-msgid "Bookmarks"
-msgstr ""
-
-#: src/routes/world/[...slug]/route-activity.svelte
-msgid "Nobody bookmarked this route yet."
-msgstr ""
-
-#. 0: bookmarks.length
-#: src/routes/world/[...slug]/route-activity.svelte
-msgid "Bookmarks ({0})"
+#: src/routes/explore/+page.svelte
+msgid "<0/> Explore data"
 msgstr ""

@@ -14,5 +14,11 @@
     {#each chartTooltipState.lines as line (line)}
       <p class="text-muted-foreground">{line}</p>
     {/each}
+    {#if chartTooltipState.hint}
+      <p class="mt-0.5 flex items-center gap-1 text-muted-foreground/80">
+        <span class="icon-[lucide--mouse-pointer-click] size-3 shrink-0" aria-hidden="true"></span>
+        {chartTooltipState.hint}
+      </p>
+    {/if}
   </div>
 {/if}

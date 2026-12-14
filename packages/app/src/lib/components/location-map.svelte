@@ -1258,12 +1258,28 @@
    * Feeds the children of the visited place (already fetched by the page) into the map cache in
    * one shot: the map then shows the crags and routes of the current place instantly, before the
    * whole dataset is downloaded and at any dataset state (issue #521). Later viewport queries
-   * simply overwrite the same slugs.
+   * simply overwrite the same slugs. Children that disappear from the tree (deleted or moved
+   * away, issue #537) are pruned from the map right away.
    */
-  function feedPageElements(map: MapLibreMap, children: Record<string, OsmFeature | GeographicFolderElement>) {
+  /** Slugs each visited place fed into the map cache, so its ghosts can be pruned (issue #537) */
+  const fedSlugsByPlace = new Map<string, Set<string>>();
+
+  function feedPageElements(map: MapLibreMap, place: string, children: Record<string, OsmFeature | GeographicFolderElement>) {
+    const fed = fedSlugsByPlace.get(place) ?? new Set<string>();
+    fedSlugsByPlace.set(place, fed);
     let added = false;
+    for (const fedSlug of fed) {
+      if (fedSlug in children) continue;
+      fed.delete(fedSlug);
+      if (featureCache.delete(fedSlug)) {
+        loadedSlugs.delete(fedSlug);
+        added = true;
+      }
+    }
     for (const [slug, feature] of Object.entries(children)) {
-      if (feature.type === "geographic" || loadedSlugs.has(slug)) continue;
+      if (feature.type === "geographic") continue;
+      fed.add(slug);
+      if (loadedSlugs.has(slug)) continue;
       const element = featureToMapElement(slug, feature as OsmFeature, getFallbackCoordinates(slug));
       if (!element) continue;
       element.properties.dimmed = dimMatches !== undefined && !dimMatches.has(slug);
@@ -2039,7 +2055,7 @@
       // below then queries the viewport it lands on, not the world view it starts from
       moveToTarget();
       syncLocalNodes(map);
-      feedPageElements(map, childrenFeatures);
+      feedPageElements(map, currentSlug, childrenFeatures);
       if (currentFeature && currentFeature.type !== "geographic") {
         updateOrAddElement(map, currentSlug, currentFeature as OsmFeature, fallbackCoordinates);
       }
@@ -2101,10 +2117,12 @@
     }
   });
 
-  // Each visited place feeds its children into the map as the page data arrives (issue #521)
+  // Each visited place feeds its children into the map as the page data arrives (issue #521);
+  // the effect also re-runs when a child disappears from the tree (deleted or moved away,
+  // issue #537), pruning it from the map even when the last child is removed
   $effect(() => {
-    if (attached && shared?.map && Object.keys(childrenFeatures).length > 0) {
-      feedPageElements(shared.map, childrenFeatures);
+    if (attached && shared?.map) {
+      feedPageElements(shared.map, currentSlug, childrenFeatures);
     }
   });
 
