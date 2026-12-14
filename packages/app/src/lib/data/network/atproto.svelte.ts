@@ -383,6 +383,11 @@ class AtProtoClient {
         this.#redirectAfterOAuth();
       }
     })();
+    // The restore involves network requests that can hang instead of failing (e.g. right after an
+    // app-update reload, issue #548): stop showing the initializing spinner after a while, so the
+    // login form and the locally cached logs appear. The await below still runs to completion, so
+    // a late successful init keeps activating the session in the background.
+    setTimeout(() => (this.initializing = false), 10_000);
     try {
       await this.#ready;
     } catch (error) {
@@ -394,7 +399,6 @@ class AtProtoClient {
       this.initializing = false;
     }
   }
-
   #redirectAfterOAuth() {
     const stored = sessionStorage.getItem(RETURN_STORAGE_KEY);
     sessionStorage.removeItem(RETURN_STORAGE_KEY);
