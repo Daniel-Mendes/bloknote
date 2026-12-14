@@ -1,6 +1,5 @@
 <script lang="ts">
   import { getAppState } from "#lib/data/app-state.js";
-  import { gradingScales } from "#lib/data/grading-scales.svelte.js";
   import { getRelatedGradeScales, scaleIdToTag, type WithSourceTag } from "@bloknote/osm-climbing";
   import { getDefaultGradingScales } from "#lib/data/parse/region-grading.js";
   import type { Grade } from "#lib/types.js";
@@ -53,12 +52,10 @@
 
   const defaultScaleId = $derived.by((): ScaleId => {
     const first = relatedScales[0];
-    if (first?.gradeType === "boulder") {
-      return (gradingScales.preferred("boulder") as ScaleId) ?? regionDefaults.boulder;
-    }
-    if (first?.gradeType === "route") {
-      return (gradingScales.preferred("route") as ScaleId) ?? regionDefaults.route;
-    }
+    // The picker opens on the region's own grading system (issue #541): a UK crag shows UK grades
+    // even when the user prefers reading another scale — the scale list stays one click away
+    if (first?.gradeType === "boulder") return regionDefaults.boulder;
+    if (first?.gradeType === "route") return regionDefaults.route;
     if (first?.gradeType === "viaFerrata") return "Huesler";
     return first?.id ?? regionDefaults.route;
   });

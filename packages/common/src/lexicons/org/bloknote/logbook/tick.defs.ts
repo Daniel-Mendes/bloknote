@@ -4,6 +4,7 @@
 
 import { l } from "@atproto/lex";
 import * as OsmDefs from "../osm/defs.defs.ts";
+import * as BloknoteDefs from "../defs.defs.ts";
 
 const $nsid = "org.bloknote.logbook.tick";
 
@@ -29,7 +30,7 @@ type Main = { $type: "org.bloknote.logbook.tick";
   "sendStyle"?:SendStyle;
 
   /**
-   * Attempt style: hangdog (working the route with hangs) by default, or bailed. Only valid when outcome is attempt.
+   * Attempt style: hangdog (a generic attempt — whether the top was reached is unknown) by default; `to top` says the climber topped out on hangs, `bailed` that they gave up before the top. Only valid when outcome is attempt.
    */
   "attemptStyle"?:AttemptStyle;
 
@@ -39,7 +40,7 @@ type Main = { $type: "org.bloknote.logbook.tick";
   "hangs"?:number;
 
   /**
-   * Additional climbing style qualifiers (toprope, solo, second, aid). A clean send is implied when unspecified: these are only set to say the ascent was not clean, or had another exceptional style.
+   * Additional climbing style qualifiers (toprope, solo, dab). A clean send is implied when unspecified: these are only set to say the ascent was not clean, or had another exceptional style.
    */
   "ascentInfo"?:(AscentInfo)[];
 
@@ -59,6 +60,16 @@ type Main = { $type: "org.bloknote.logbook.tick";
   "grade"?:string;
 
   /**
+   * Grading system of the `grade` field for routes, when the source logbook states it: a bare numeric grade like `7` is ambiguous (UIAA, Ewbank, YDS...)
+   */
+  "routeScale"?:BloknoteDefs.RouteScale;
+
+  /**
+   * Grading system of the `grade` field for boulders, when the source logbook states it
+   */
+  "boulderScale"?:BloknoteDefs.BoulderScale;
+
+  /**
    * Hierarchical location of the crag, shallowest first (e.g. ['France', 'Vercors', 'La Balme']), for ticks without a subject
    */
   "locationHint"?:(string)[];
@@ -75,7 +86,7 @@ type Main = { $type: "org.bloknote.logbook.tick";
 
 export type { Main };
 
-const main = /*#__PURE__*/ l.record<"tid", Main>("tid", $nsid, /*#__PURE__*/ l.object({"subject":/*#__PURE__*/ l.optional(/*#__PURE__*/ l.ref<OsmDefs.ElementRef>((() => OsmDefs.elementRef) as any)),"outcome":/*#__PURE__*/ l.optional(/*#__PURE__*/ l.ref<AscentOutcome>((() => ascentOutcome) as any)),"sendStyle":/*#__PURE__*/ l.optional(/*#__PURE__*/ l.ref<SendStyle>((() => sendStyle) as any)),"attemptStyle":/*#__PURE__*/ l.optional(/*#__PURE__*/ l.ref<AttemptStyle>((() => attemptStyle) as any)),"hangs":/*#__PURE__*/ l.optional(/*#__PURE__*/ l.integer({"minimum":1})),"ascentInfo":/*#__PURE__*/ l.optional(/*#__PURE__*/ l.array(/*#__PURE__*/ l.ref<AscentInfo>((() => ascentInfo) as any), )),"comment":/*#__PURE__*/ l.optional(/*#__PURE__*/ l.string({"maxLength":3000})),"name":/*#__PURE__*/ l.optional(/*#__PURE__*/ l.string({"maxLength":300})),"grade":/*#__PURE__*/ l.optional(/*#__PURE__*/ l.string({"maxLength":40})),"locationHint":/*#__PURE__*/ l.optional(/*#__PURE__*/ l.array(/*#__PURE__*/ l.string({"maxLength":300}), {"maxLength":50})),"climbedAt":/*#__PURE__*/ l.optional(/*#__PURE__*/ l.string({"format":"datetime"})),"createdAt":/*#__PURE__*/ l.optional(/*#__PURE__*/ l.string({"format":"datetime"}))}));
+const main = /*#__PURE__*/ l.record<"tid", Main>("tid", $nsid, /*#__PURE__*/ l.object({"subject":/*#__PURE__*/ l.optional(/*#__PURE__*/ l.ref<OsmDefs.ElementRef>((() => OsmDefs.elementRef) as any)),"outcome":/*#__PURE__*/ l.optional(/*#__PURE__*/ l.ref<AscentOutcome>((() => ascentOutcome) as any)),"sendStyle":/*#__PURE__*/ l.optional(/*#__PURE__*/ l.ref<SendStyle>((() => sendStyle) as any)),"attemptStyle":/*#__PURE__*/ l.optional(/*#__PURE__*/ l.ref<AttemptStyle>((() => attemptStyle) as any)),"hangs":/*#__PURE__*/ l.optional(/*#__PURE__*/ l.integer({"minimum":1})),"ascentInfo":/*#__PURE__*/ l.optional(/*#__PURE__*/ l.array(/*#__PURE__*/ l.ref<AscentInfo>((() => ascentInfo) as any), )),"comment":/*#__PURE__*/ l.optional(/*#__PURE__*/ l.string({"maxLength":3000})),"name":/*#__PURE__*/ l.optional(/*#__PURE__*/ l.string({"maxLength":300})),"grade":/*#__PURE__*/ l.optional(/*#__PURE__*/ l.string({"maxLength":40})),"routeScale":/*#__PURE__*/ l.optional(/*#__PURE__*/ l.ref<BloknoteDefs.RouteScale>((() => BloknoteDefs.routeScale) as any)),"boulderScale":/*#__PURE__*/ l.optional(/*#__PURE__*/ l.ref<BloknoteDefs.BoulderScale>((() => BloknoteDefs.boulderScale) as any)),"locationHint":/*#__PURE__*/ l.optional(/*#__PURE__*/ l.array(/*#__PURE__*/ l.string({"maxLength":300}), {"maxLength":50})),"climbedAt":/*#__PURE__*/ l.optional(/*#__PURE__*/ l.string({"format":"datetime"})),"createdAt":/*#__PURE__*/ l.optional(/*#__PURE__*/ l.string({"format":"datetime"}))}));
 
 export { main };
 
@@ -117,13 +128,13 @@ const sendStyle = /*#__PURE__*/ l.string<{"knownValues":["redpoint","onsight","f
 
 export { sendStyle };
 
-/** Style of an attempted climb (to top or bailed) */
-type AttemptStyle = "to top" | "bailed" | l.UnknownString;
+/** Attempt style detail: an attempt is a hangdog (working the route, possibly with hangs) by default, and whether the top was reached is then unknown. `to top` records an attempt that topped out on hangs, `bailed` one abandoned before reaching the top. */
+type AttemptStyle = "hangdog" | "to top" | "bailed" | l.UnknownString;
 
 export type { AttemptStyle };
 
-/** Style of an attempted climb (to top or bailed) */
-const attemptStyle = /*#__PURE__*/ l.string<{"knownValues":["to top","bailed"]}>();
+/** Attempt style detail: an attempt is a hangdog (working the route, possibly with hangs) by default, and whether the top was reached is then unknown. `to top` records an attempt that topped out on hangs, `bailed` one abandoned before reaching the top. */
+const attemptStyle = /*#__PURE__*/ l.string<{"knownValues":["hangdog","to top","bailed"]}>();
 
 export { attemptStyle };
 

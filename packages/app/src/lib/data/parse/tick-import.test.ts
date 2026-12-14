@@ -243,6 +243,9 @@ describe("parseTickCsv", () => {
     "date,route_name,route_grade,grade_system,my_grade,style,note,crag,area,route_short_id,route_lon,route_lat",
     '"2026-11-27T13:45:27.385Z","Le Matin des Magiciens","5.12a","original","","OS","","Ligne Jaune","Mont Larose / Weir","n8088532936","-74.53008","45.945646"',
     '"2026-11-20T10:00:00.000Z","Another Route","6b+","original","","RP","crux runout","Some Crag","Some Area","w123","1.0","2.0"',
+    '"2026-11-19T10:00:00.000Z","La Balance","7b","french","","RP","","Second Crag","Some Area","r2","1.0","2.0"',
+    '"2026-11-18T10:00:00.000Z","Some Bloc","7A","hueco","","","","Bloc Crag","Some Area","b1","1.0","2.0"',
+    '"2026-11-17T10:00:00.000Z","El Fugitivo","5.11c","yds","","","","Third Crag","Some Area","r3","1.0","2.0"',
   ].join("\n");
 
   it("parses OpenClimbing exports with abbreviated styles", () => {
@@ -253,6 +256,8 @@ describe("parseTickCsv", () => {
       {
         routeName: "Le Matin des Magiciens",
         grade: "5.12a",
+        // "original" means the route's own grading system: no scale is set (issue #542)
+        gradeScale: undefined,
         cragName: "Ligne Jaune",
         area: "Ligne Jaune",
         location: "Mont Larose / Weir > Ligne Jaune",
@@ -264,6 +269,7 @@ describe("parseTickCsv", () => {
       {
         routeName: "Another Route",
         grade: "6b+",
+        gradeScale: undefined,
         cragName: "Some Crag",
         area: "Some Crag",
         location: "Some Area > Some Crag",
@@ -271,6 +277,43 @@ describe("parseTickCsv", () => {
         style: "redpoint",
         date: "2026-11-20T10:00:00.000Z",
         notes: "crux runout",
+      },
+      {
+        routeName: "La Balance",
+        grade: "7b",
+        gradeScale: "french",
+        cragName: "Second Crag",
+        area: "Second Crag",
+        location: "Some Area > Second Crag",
+        routeType: undefined,
+        style: "redpoint",
+        date: "2026-11-19T10:00:00.000Z",
+        notes: undefined,
+      },
+      {
+        routeName: "Some Bloc",
+        grade: "7A",
+        gradeScale: "hueco",
+        cragName: "Bloc Crag",
+        area: "Bloc Crag",
+        location: "Some Area > Bloc Crag",
+        routeType: undefined,
+        style: undefined,
+        date: "2026-11-18T10:00:00.000Z",
+        notes: undefined,
+      },
+      {
+        routeName: "El Fugitivo",
+        grade: "5.11c",
+        // YDS is normalized to the org.bloknote.defs "yds_class" vocabulary
+        gradeScale: "yds_class",
+        cragName: "Third Crag",
+        area: "Third Crag",
+        location: "Some Area > Third Crag",
+        routeType: undefined,
+        style: undefined,
+        date: "2026-11-17T10:00:00.000Z",
+        notes: undefined,
       },
     ]);
   });

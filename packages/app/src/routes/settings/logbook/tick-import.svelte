@@ -215,6 +215,7 @@
             {
               name: row.tick.routeName,
               grade: row.tick.grade,
+              gradeScale: row.tick.gradeScale,
               locationHint: locationSegments(row.tick.location ?? row.tick.area ?? row.tick.cragName),
             },
             row.tick.style ? ascentFromStyle(row.tick.style) : undefined,

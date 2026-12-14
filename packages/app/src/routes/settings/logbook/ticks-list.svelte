@@ -47,6 +47,7 @@
     onsight: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
     flash: "bg-cyan-500/15 text-cyan-700 dark:text-cyan-300",
     pinkpoint: "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300",
+    hangdog: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
     "to top": "bg-amber-500/15 text-amber-700 dark:text-amber-300",
     bailed: "bg-red-500/15 text-red-700 dark:text-red-300",
   };
@@ -602,7 +603,7 @@
       const { [tick.localId!]: _removed, ...rest } = rematch;
       rematch = rest;
       // The tick may carry route info the OSM route is missing: ask the user to contribute it
-      const tags = missingTickGradeTags(tick.grade, candidate.feature.tags ?? {});
+      const tags = missingTickGradeTags(tick.grade, candidate.feature.tags ?? {}, tick.routeScale ?? tick.boulderScale);
       if (tags.length > 0) {
         contributions = {
           ...contributions,

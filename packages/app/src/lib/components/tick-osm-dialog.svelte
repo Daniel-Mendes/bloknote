@@ -92,7 +92,7 @@
   /**
    * Grade tag(s) imported from the tick (see tickGradeTags), empty when the tick states no grade
    */
-  const tickGradeTagsList = $derived(tickGradeTags(tick.grade));
+  const tickGradeTagsList = $derived(tickGradeTags(tick.grade, tick.routeScale ?? tick.boulderScale));
   const mapCoordinates = $derived(
     base && base.data.type !== "geographic" ? getCoordinates(base.data as OsmFeature) : undefined,
   );

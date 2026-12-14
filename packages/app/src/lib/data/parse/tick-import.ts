@@ -14,6 +14,8 @@ export interface ImportedTick {
   routeType?: string;
   /** Ascent style, when the export states one: unknown styles are not set (issue #274) */
   style?: TickStyle;
+  /** Grading scale of `grade`, as stated by the export (org.bloknote.defs vocabulary), when recognizable (issue #542) */
+  gradeScale?: string;
   /** ISO ascent date, when provided */
   date?: string;
   notes?: string;
@@ -144,6 +146,21 @@ function ukcStyle(style: string | undefined): TickStyle | undefined {
   // UKC does not distinguish redpoints from onsights: a logged lead, solo, or boulder is a send
   if (value === "lead" || value === "solo" || value === "boulder") return "redpoint";
   return undefined;
+}
+
+/**
+ * OpenClimbing grade systems, mapped to the org.bloknote.defs scale vocabulary (issue #542).
+ * "original" means the route's own grading system: unknown, so no scale is set.
+ */
+function openClimbingGradeScale(system: string | undefined): string | undefined {
+  const value = system?.trim().toLowerCase();
+  if (!value || value === "original") return undefined;
+  if (value === "yds") return "yds_class";
+  if (value === "fontainebleau") return "font";
+  if (value === "v") return "hueco";
+  if (value === "uk" || value === "british") return "british_adjectival";
+  if (value === "scandinavian") return "norwegian";
+  return value;
 }
 
 const clean = (value: string | undefined): string | undefined => {
@@ -295,6 +312,7 @@ export function parseTickCsv(csv: string): ParsedTickCsv | undefined {
       return {
         routeName,
         grade: clean(row[col("route_grade")]),
+        gradeScale: openClimbingGradeScale(row[col("grade_system")]),
         cragName: crag ?? area,
         area: crag ?? area,
         location: [area, crag].filter((segment) => !!segment).join(" > ") || undefined,

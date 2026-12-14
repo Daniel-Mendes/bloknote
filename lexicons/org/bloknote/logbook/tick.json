@@ -27,7 +27,7 @@
           "attemptStyle": {
             "type": "ref",
             "ref": "#attemptStyle",
-            "description": "Attempt style: hangdog (working the route with hangs) by default, or bailed. Only valid when outcome is attempt."
+            "description": "Attempt style: hangdog (a generic attempt — whether the top was reached is unknown) by default; `to top` says the climber topped out on hangs, `bailed` that they gave up before the top. Only valid when outcome is attempt."
           },
           "hangs": {
             "type": "integer",
@@ -36,7 +36,7 @@
           },
           "ascentInfo": {
             "type": "array",
-            "description": "Additional climbing style qualifiers (toprope, solo, second, aid). A clean send is implied when unspecified: these are only set to say the ascent was not clean, or had another exceptional style.",
+            "description": "Additional climbing style qualifiers (toprope, solo, dab). A clean send is implied when unspecified: these are only set to say the ascent was not clean, or had another exceptional style.",
             "items": {
               "type": "ref",
               "ref": "#ascentInfo"
@@ -56,6 +56,16 @@
             "type": "string",
             "maxLength": 40,
             "description": "Route grade as written in the source logbook, for ticks without a subject"
+          },
+          "routeScale": {
+            "type": "ref",
+            "ref": "org.bloknote.defs#routeScale",
+            "description": "Grading system of the `grade` field for routes, when the source logbook states it: a bare numeric grade like `7` is ambiguous (UIAA, Ewbank, YDS...)"
+          },
+          "boulderScale": {
+            "type": "ref",
+            "ref": "org.bloknote.defs#boulderScale",
+            "description": "Grading system of the `grade` field for boulders, when the source logbook states it"
           },
           "locationHint": {
             "type": "array",
@@ -91,8 +101,8 @@
     },
     "attemptStyle": {
       "type": "string",
-      "description": "Style of an attempted climb (to top or bailed)",
-      "knownValues": ["to top", "bailed"]
+      "description": "Attempt style detail: an attempt is a hangdog (working the route, possibly with hangs) by default, and whether the top was reached is then unknown. `to top` records an attempt that topped out on hangs, `bailed` one abandoned before reaching the top.",
+      "knownValues": ["hangdog", "to top", "bailed"]
     },
     "ascentInfo": {
       "type": "string",

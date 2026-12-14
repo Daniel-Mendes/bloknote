@@ -39,3 +39,33 @@ export type { ViaFerrataScale };
 const viaFerrataScale = /*#__PURE__*/ l.string<{"knownValues":["huesler","schall","french","italian"]}>();
 
 export { viaFerrataScale };
+
+/** An aid climbing grading scale */
+type AidScale = "aid" | "clean_aid" | l.UnknownString;
+
+export type { AidScale };
+
+/** An aid climbing grading scale */
+const aidScale = /*#__PURE__*/ l.string<{"knownValues":["aid","clean_aid"]}>();
+
+export { aidScale };
+
+/** An ice and mixed climbing grading scale */
+type IceScale = "wi" | "mixed" | "dry_tooling" | l.UnknownString;
+
+export type { IceScale };
+
+/** An ice and mixed climbing grading scale */
+const iceScale = /*#__PURE__*/ l.string<{"knownValues":["wi","mixed","dry_tooling"]}>();
+
+export { iceScale };
+
+/** A route danger rating scale */
+type DangerScale = "yds_danger" | "british_adjectival" | l.UnknownString;
+
+export type { DangerScale };
+
+/** A route danger rating scale */
+const dangerScale = /*#__PURE__*/ l.string<{"knownValues":["yds_danger","british_adjectival"]}>();
+
+export { dangerScale };

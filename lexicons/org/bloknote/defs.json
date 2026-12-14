@@ -17,6 +17,21 @@
       "type": "string",
       "description": "A via ferrata grading scale",
       "knownValues": ["huesler", "schall", "french", "italian"]
+    },
+    "aidScale": {
+      "type": "string",
+      "description": "An aid climbing grading scale",
+      "knownValues": ["aid", "clean_aid"]
+    },
+    "iceScale": {
+      "type": "string",
+      "description": "An ice and mixed climbing grading scale",
+      "knownValues": ["wi", "mixed", "dry_tooling"]
+    },
+    "dangerScale": {
+      "type": "string",
+      "description": "A route danger rating scale",
+      "knownValues": ["yds_danger", "british_adjectival"]
     }
   }
 }

@@ -74,6 +74,9 @@ const PRODUCTION_CLIENT_ID = "https://ecstrema.github.io/bloknote/client-metadat
 const OAUTH_SCOPE =
   "atproto repo:org.bloknote.logbook.tick?action=create&action=update&action=delete repo:org.bloknote.osm.bookmark?action=create&action=delete repo:org.bloknote.osm.list?action=create&action=update&action=delete repo:org.bloknote.osm.comment?action=create&action=delete repo:org.bloknote.osm.rating?action=create&action=delete repo:org.bloknote.osm.opinion?action=create&action=delete repo:org.bloknote.actor.settings?action=create&action=update repo:org.bloknote.feed.subscription?action=create&action=delete blob:* repo:app.bsky.actor.profile?action=create&action=update rpc:app.bsky.actor.getPreferences?l=*";
 
+/** Boulder scales of the org.bloknote.defs vocabulary: they pick the tick's `boulderScale` field over `routeScale` (issue #542) */
+const BOULDER_DEF_SCALES = new Set(["font", "hueco"]);
+
 export interface AtProtoSession {
   did: string;
   handle?: string;
@@ -240,6 +243,8 @@ function remoteTickRecord(entry: LocalTickEntry): TickRecord {
     ...(entry.comment ? { comment: entry.comment } : {}),
     ...(entry.name ? { name: entry.name } : {}),
     ...(entry.grade ? { grade: entry.grade } : {}),
+    ...(entry.routeScale ? { routeScale: entry.routeScale } : {}),
+    ...(entry.boulderScale ? { boulderScale: entry.boulderScale } : {}),
     ...(entry.locationHint ? { locationHint: entry.locationHint } : {}),
   };
 }
@@ -986,7 +991,7 @@ class AtProtoClient {
    * list lets the user add the route to OSM later, or link the tick when the route appears in the data.
    */
   async addNameTick(
-    tick: { name: string; grade?: string; locationHint?: string[] },
+    tick: { name: string; grade?: string; gradeScale?: string; locationHint?: string[] },
     ascent?: TickAscent,
     comment?: string,
     climbedAt?: string,
@@ -998,6 +1003,14 @@ class AtProtoClient {
       climbedAt: climbedAt ?? now,
       name: tick.name,
       ...(tick.grade ? { grade: tick.grade } : {}),
+      // The scale of the grade, when the source logbook stated one (issue #542): a bare numeric
+      // grade like "7" is ambiguous without it. Boulder scales land in `boulderScale`, the rest
+      // in `routeScale`
+      ...(tick.gradeScale
+        ? BOULDER_DEF_SCALES.has(tick.gradeScale)
+          ? { boulderScale: tick.gradeScale }
+          : { routeScale: tick.gradeScale }
+        : {}),
       ...(tick.locationHint ? { locationHint: tick.locationHint } : {}),
       ...(comment?.trim() ? { comment: comment.trim() } : {}),
     };
