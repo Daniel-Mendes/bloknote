@@ -68,13 +68,14 @@ impl OverpassData {
     }
 
     pub fn parse(bytes: &[u8]) -> Result<Self, String> {
-        let root = serde_json::from_slice::<Value>(bytes).map_err(|e| e.to_string())?;
-        let root = root
-            .as_object()
-            .filter(|o| o.get("elements").and_then(|e| e.as_array()).is_some())
-            .cloned()
-            .ok_or_else(|| "Overpass returned an invalid response".to_string())?;
-        Ok(Self { root })
+        // The root object is moved out instead of cloned: the raw caches are big, and doubling
+        // their parsed values outran the CI runner's memory
+        match serde_json::from_slice::<Value>(bytes) {
+            Ok(Value::Object(root)) if root.get("elements").and_then(|elements| elements.as_array()).is_some() => {
+                Ok(Self { root })
+            }
+            _ => Err("Overpass returned an invalid response".to_string()),
+        }
     }
 
     pub fn timestamp_osm_base(&self) -> Option<&str> {

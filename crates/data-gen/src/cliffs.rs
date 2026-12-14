@@ -170,6 +170,14 @@ pub fn download_cliffs_data(hierarchy_index: &Path, output_path: &Path, force: b
         if !output_path.exists() {
             return Err(format!("no cliffs cache at {} (run without --no-update or with --redownload)", output_path.display()));
         }
+        // A merged cache written by an older data-gen on one compact line cannot be streamed back:
+        // re-merge it from the zone caches, a purely local operation
+        if !is_streamable_cache(output_path) {
+            let zone_names: Vec<String> = cliff_zones(hierarchy_index).iter().map(|zone| zone.name.clone()).collect();
+            if !zone_names.is_empty() {
+                return merge_zone_caches(&zone_names, output_path.parent().unwrap_or(Path::new(".")), output_path);
+            }
+        }
         return Ok(());
     }
     let zones = cliff_zones(hierarchy_index);
@@ -227,68 +235,137 @@ pub fn download_cliffs_data(hierarchy_index: &Path, output_path: &Path, force: b
     }
 
     // The merge is skipped when no zone cache advanced past the merged one: the daily runs only
-    // apply diffs, and re-merging the ~2 GB of zone caches takes minutes for nothing
+    // apply diffs, and re-merging the ~2 GB of zone caches takes minutes for nothing. A merged
+    // cache written by an older data-gen on one compact line is re-merged once: the streaming
+    // scan can only read the one-element-per-line format (see write_merged_cache).
     let newest_zone = zones
         .iter()
         .map(|zone| peek_timestamp(&directory.join(format!("cliffs-{}.json", zone.name))))
         .max()
         .unwrap_or_default();
     let merged_timestamp = peek_timestamp(output_path);
-    if !merged_timestamp.is_empty() && merged_timestamp.as_str() >= newest_zone.as_str() {
+    if !merged_timestamp.is_empty()
+        && merged_timestamp.as_str() >= newest_zone.as_str()
+        && is_streamable_cache(output_path)
+    {
         println!("Using cached cliffs data from {} (data of {merged_timestamp})", output_path.display());
         return Ok(());
     }
 
-    // Deduplicating merge into the single raw cache that generate_cliff_files reads: a cliff
-    // crossing a zone border is fetched by both neighbors and kept once. Zones still missing
-    // (not bootstrapped yet, issue #440) are skipped: the merged cliffs grow as they come in.
-    let mut by_id: BTreeMap<String, Obj> = BTreeMap::new();
-    let mut base: Option<Obj> = None;
+    let zone_names: Vec<String> = zones.iter().map(|zone| zone.name.clone()).collect();
+    merge_zone_caches(&zone_names, directory, output_path)
+}
+
+/// Deduplicating merge of the zone caches into the single raw cache that the static API reads: a
+/// cliff crossing a zone border is fetched by both neighbors and kept once (the last zone wins).
+/// Zones still missing (not bootstrapped yet, issue #440) are skipped: the merged cliffs grow as
+/// they come in. Elements are kept as raw JSON text, one parsed zone at a time, and written one
+/// per line (see write_merged_cache): holding the parsed values of every zone at once outran the
+/// CI runner's memory once all the zones had been bootstrapped.
+pub(crate) fn merge_zone_caches(zone_names: &[String], directory: &Path, output_path: &Path) -> Result<(), String> {
+    let mut by_id: BTreeMap<String, String> = BTreeMap::new();
     let mut timestamp = String::new();
     let mut total_elements = 0usize;
     let mut merged_zones = 0usize;
-    for zone in &zones {
-        let zone_file = directory.join(format!("cliffs-{}.json", zone.name));
+    for name in zone_names {
+        let zone_file = directory.join(format!("cliffs-{name}.json"));
         let Ok(bytes) = std::fs::read(&zone_file) else {
             continue;
         };
+        let zone_data = OverpassData::parse(&bytes)?;
+        drop(bytes);
         merged_zones += 1;
-        let zone_data = OverpassData::parse(&bytes).map_err(|e| e.to_string())?;
-        if base.is_none() {
-            base = Some(zone_data.root.clone());
-        }
         if let Some(zone_timestamp) = zone_data.timestamp_osm_base() {
             if zone_timestamp.as_bytes() > timestamp.as_bytes() {
                 timestamp = zone_timestamp.to_string();
             }
         }
-        total_elements += zone_data.root.get("elements").and_then(|e| e.as_array()).map(Vec::len).unwrap_or(0);
-        for element in zone_data.elements() {
-            by_id.insert(crate::types::el_key(&element), element);
+        if let Some(elements) = zone_data.root.get("elements").and_then(|elements| elements.as_array()) {
+            total_elements += elements.len();
+            for element in elements {
+                if let Some(el) = element.as_object() {
+                    match serde_json::to_string(el) {
+                        Ok(text) => {
+                            by_id.insert(crate::types::el_key(el), text);
+                        }
+                        Err(error) => return Err(error.to_string()),
+                    }
+                }
+            }
         }
     }
-
-    let count = by_id.len();
-    let Some(mut merged) = base else {
+    if merged_zones == 0 {
         // No zone has been bootstrapped yet (cold cache on the first builds, issue #440): write
         // an empty cliffs file so the pipeline can proceed, the next builds fill it up
         println!("warning: no cliffs zone cache exists yet, writing an empty merged cache");
-        let empty = serde_json::json!({ "version": 0.6, "elements": [] });
-        return crate::download::write_atomic(output_path, &empty);
-    };
-    if let Some(osm3s) = merged.get_mut("osm3s").and_then(|v| v.as_object_mut()) {
-        osm3s.insert("timestamp_osm_base".into(), timestamp.clone().into());
     }
-    let elements: Vec<serde_json::Value> = by_id.into_values().map(serde_json::Value::Object).collect();
-    merged.insert("elements".into(), serde_json::Value::Array(elements));
-    crate::download::write_atomic(output_path, &merged)?;
+    let count = by_id.len();
+    write_merged_cache(output_path, &timestamp, &by_id)?;
     println!(
         "cliffs: merged {count} cliffs from {merged_zones} of {} zones ({} duplicates removed in the overlapping boxes, {} zones not bootstrapped yet, data of {timestamp})",
-        zones.len(),
+        zone_names.len(),
         total_elements - count,
-        zones.len() - merged_zones,
+        zone_names.len() - merged_zones,
     );
     Ok(())
+}
+
+/// Writes the merged cache atomically as valid JSON with one element per line: the header line
+/// ends with the opening bracket of the elements array, so `merged_elements` can stream the file
+/// back without ever holding the ~1 GB document in memory, and `peek_timestamp` still finds
+/// `timestamp_osm_base` in the first bytes.
+fn write_merged_cache(path: &Path, timestamp: &str, by_id: &BTreeMap<String, String>) -> Result<(), String> {
+    use std::io::Write;
+    let temporary = path.with_extension("json.tmp");
+    let mut writer =
+        std::io::BufWriter::with_capacity(1 << 20, std::fs::File::create(&temporary).map_err(|e| e.to_string())?);
+    let written = (|| -> std::io::Result<()> {
+        write!(
+            writer,
+            "{{\n\"version\":0.6,\"osm3s\":{{\"timestamp_osm_base\":{}}},\"elements\":[",
+            serde_json::to_string(timestamp).map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?
+        )?;
+        for (index, text) in by_id.values().enumerate() {
+            write!(writer, "\n{text}")?;
+            if index + 1 < by_id.len() {
+                write!(writer, ",")?;
+            }
+        }
+        write!(writer, "\n]\n}}\n")
+    })();
+    written.map_err(|e| e.to_string())?;
+    std::fs::rename(&temporary, path).map_err(|e| e.to_string())
+}
+
+/// Whether the merged cache carries the one-element-per-line format of write_merged_cache: a
+/// cache written by an older data-gen is a single compact line and must be re-merged once.
+pub(crate) fn is_streamable_cache(path: &Path) -> bool {
+    use std::io::Read;
+    let Ok(mut handle) = std::fs::File::open(path) else { return false };
+    let mut magic = [0u8; 2];
+    handle.read(&mut magic).is_ok_and(|read| read == 2 && magic == *b"{\n")
+}
+
+/// Streams the elements of the merged cache, parsing one line at a time (one element per line,
+/// see write_merged_cache) so the ~1 GB document never sits in memory whole. The lines that are
+/// not elements (the header ending with the array's opening bracket, the closing brackets) are
+/// skipped.
+fn merged_elements(path: &Path) -> Box<dyn Iterator<Item = Obj>> {
+    use std::io::BufRead;
+    let file = match std::fs::File::open(path) {
+        Ok(file) => file,
+        Err(_) => return Box::new(std::iter::empty()),
+    };
+    Box::new(std::io::BufReader::with_capacity(1 << 20, file).lines().filter_map(|line| {
+        let line = line.ok()?;
+        // The element separator comma rides at the end of the element's line
+        let trimmed = line.trim_end().trim_end_matches(',');
+        if trimmed.starts_with('{') && !trimmed.ends_with('[') {
+            serde_json::from_str::<Obj>(trimmed).ok()
+        } else {
+            None
+        }
+    }))
 }
 
 fn update_or_bootstrap(cache_path: &PathBuf, query: &str, force: bool, subject: &str, overpass_ch: bool) -> Result<(), String> {
@@ -301,7 +378,7 @@ fn update_or_bootstrap(cache_path: &PathBuf, query: &str, force: bool, subject: 
 }
 
 /// Reads `osm3s.timestamp_osm_base` from the start of an Overpass JSON file, without parsing it.
-fn peek_timestamp(file: &Path) -> String {
+pub(crate) fn peek_timestamp(file: &Path) -> String {
     use std::io::Read;
     let Ok(mut handle) = std::fs::File::open(file) else { return String::new() };
     let mut buffer = [0u8; 2048];
@@ -347,19 +424,89 @@ pub fn decimate_geometry(points: &[[f64; 2]], max_points: usize) -> Option<Vec<[
 /// dataset only displays them, the cliffs.json files carry the full editable geometry.
 const MAX_DATASET_GEOMETRY_POINTS: usize = 100;
 
-/// Way id -> decimated geometry of every cliff way of the cliffs cache (issue #441). The climbing
-/// cache is downloaded with `out center` and lacks the way geometry, so the static API injects the
-/// real path of the tree cliff ways from here.
-pub fn way_geometries(elements: &[Obj]) -> BTreeMap<i64, Vec<[f64; 2]>> {
-    elements
-        .iter()
-        .filter(|el| el_type(el) == "way")
-        .filter_map(|el| {
-            let geometry = el.get("geometry").and_then(geometry_points)?;
-            let geometry = decimate_geometry(&geometry, MAX_DATASET_GEOMETRY_POINTS)?;
-            Some((el_id(el), geometry))
+/// The result of one streaming pass over the merged cache (scan_cliffs): the decimated geometry
+/// of every cliff way for the dataset (issue #441) and the cliff points of every region for the
+/// regional cliffs.json files.
+pub struct CliffScan {
+    pub timestamp: String,
+    pub geometries: BTreeMap<i64, Vec<[f64; 2]>>,
+    pub by_region: BTreeMap<String, Vec<CliffPoint>>,
+    pub outside: usize,
+}
+
+/// Batch size of the streaming scan: enough to amortize the parallel geolocation, small enough
+/// that only one batch of parsed elements is in memory at a time.
+const SCAN_BATCH_ELEMENTS: usize = 8_192;
+
+/// Reads the merged cliffs cache in one bounded-memory pass: elements are parsed one line at a
+/// time and geolocated in parallel batches. It collects the same data as the whole-cache parse of
+/// the previous data-gen, whose parsed values no longer fit in the CI runner's memory once every
+/// zone had been bootstrapped.
+pub fn scan_cliffs(path: &Path, hierarchy_index: &Path, reverse_geocoding_data_directory: &Path) -> Result<CliffScan, String> {
+    if !path.exists() {
+        return Err(format!("no cliffs cache at {}", path.display()));
+    }
+    let mut scan = CliffScan {
+        timestamp: peek_timestamp(path),
+        geometries: BTreeMap::new(),
+        by_region: BTreeMap::new(),
+        outside: 0,
+    };
+    let mut batch: Vec<Obj> = Vec::with_capacity(SCAN_BATCH_ELEMENTS);
+    for element in merged_elements(path) {
+        // Cap on the coordinates kept for a tree cliff way in the climbing dataset (issue #441):
+        // the dataset only displays them, the cliffs.json files carry the full editable geometry
+        if el_type(&element) == "way" {
+            if let Some(geometry) = element.get("geometry").and_then(geometry_points) {
+                if let Some(decimated) = decimate_geometry(&geometry, MAX_DATASET_GEOMETRY_POINTS) {
+                    scan.geometries.insert(el_id(&element), decimated);
+                }
+            }
+        }
+        batch.push(element);
+        if batch.len() == SCAN_BATCH_ELEMENTS {
+            geolocate_batch(&batch, hierarchy_index, reverse_geocoding_data_directory, &mut scan);
+            batch.clear();
+        }
+    }
+    if !batch.is_empty() {
+        geolocate_batch(&batch, hierarchy_index, reverse_geocoding_data_directory, &mut scan);
+    }
+    Ok(scan)
+}
+
+/// Geolocates one batch of cliff elements: each rayon worker owns a geolocator with its own
+/// boundary cache, and the per-region order stays the one of the raw cache (the chunks are
+/// processed in parallel, concatenated in order).
+fn geolocate_batch(batch: &[Obj], hierarchy_index: &Path, data_dir: &Path, scan: &mut CliffScan) {
+    let workers = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).max(1);
+    let chunk_size = batch.len().div_ceil(workers).max(1);
+    let results: Vec<(Vec<(String, CliffPoint)>, usize)> = batch
+        .chunks(chunk_size)
+        .collect::<Vec<_>>()
+        .into_par_iter()
+        .map(|chunk| {
+            let geolocator = ReverseGeolocator::new(hierarchy_index, data_dir, 100);
+            let mut matched: Vec<(String, CliffPoint)> = Vec::new();
+            let mut outside = 0usize;
+            for el in chunk {
+                let Some(point) = to_cliff_point(el) else { continue };
+                // The center of a long cliff way can fall outside of its region on the borders:
+                // acceptable, only the crags displayed next to it matter.
+                match geolocator.geolocate(point.lon, point.lat) {
+                    Some(location) => matched.push((location.join("/"), point)),
+                    None => outside += 1,
+                }
+            }
+            (matched, outside)
         })
-        .collect()
+        .collect();
+    for (matched, outside) in results {
+        scan.outside += outside;
+        for (region, point) in matched {
+            scan.by_region.entry(region).or_default().push(point);
+        }
+    }
 }
 
 /// Reads an Overpass `geometry` array (`[{"lon": …, "lat": …}, …]`) into coordinate pairs.
@@ -420,55 +567,12 @@ pub(crate) fn to_cliff_point(el: &Obj) -> Option<CliffPoint> {
     Some(CliffPoint { id: crate::types::el_ref(el), lon, lat, name, geometry: line, nodes })
 }
 
-///
-/// Geolocates every cached cliff like the climbing places, and writes a `cliffs.json` file in
-/// each region directory that already exists (i.e. holds climbing data): cliffs in regions
-/// without any crag are unreachable in the app, so they are dropped.
-pub fn generate_cliff_files(
-    hierarchy_index: &Path,
-    reverse_geocoding_data_directory: &Path,
-    data: &OverpassData,
-    out_api_directory: &Path,
-) -> Result<(), String> {
-    let timestamp = data.timestamp_osm_base().unwrap_or("").to_string();
-    let elements = data.elements();
-
-    // Parallel geolocation: each thread owns a geolocator with its own boundary cache, and the
-    // per-region order stays the one of the raw cache
-    let workers = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).max(1);
-    let chunk_size = elements.len().div_ceil(workers);
-    let chunks: Vec<&[Obj]> = elements.chunks(chunk_size.max(1)).collect();
-    let results: Vec<(Vec<(String, CliffPoint)>, usize)> = chunks
-        .into_par_iter()
-        .map(|chunk| {
-            let geolocator = ReverseGeolocator::new(hierarchy_index, reverse_geocoding_data_directory, 100);
-            let mut matched: Vec<(String, CliffPoint)> = Vec::new();
-            let mut outside = 0usize;
-            for el in chunk {
-                let Some(point) = to_cliff_point(el) else { continue };
-                // The center of a long cliff way can fall outside of its region on the borders:
-                // acceptable, only the crags displayed next to it matter.
-                match geolocator.geolocate(point.lon, point.lat) {
-                    Some(location) => matched.push((location.join("/"), point)),
-                    None => outside += 1,
-                }
-            }
-            (matched, outside)
-        })
-        .collect();
-
-    // Cliffs by region path relative to the API directory (`world/americas/.../laurentides`)
-    let mut by_region: BTreeMap<String, Vec<CliffPoint>> = BTreeMap::new();
-    let mut outside = 0usize;
-    for (chunk, chunk_outside) in results {
-        outside += chunk_outside;
-        for (region, point) in chunk {
-            by_region.entry(region).or_default().push(point);
-        }
-    }
-    let regions_with_cliffs = by_region.len();
+/// Writes a `cliffs.json` file in each region directory that already exists (i.e. holds climbing
+/// data): cliffs in regions without any crag are unreachable in the app, so they are dropped.
+pub fn write_cliff_files(scan: CliffScan, out_api_directory: &Path) -> Result<(), String> {
+    let regions_with_cliffs = scan.by_region.len();
     let mut written = 0usize;
-    for (region, cliffs) in by_region {
+    for (region, cliffs) in scan.by_region {
         let target = out_api_directory.join(&region).join("cliffs.json");
         // Only regions generated by the climbing data pipeline exist
         if target.parent().map(|p| !p.exists()).unwrap_or(true) {
@@ -491,7 +595,7 @@ pub fn generate_cliff_files(
                 }
             }
         }
-        let data = RegionCliffs { timestamp: timestamp.clone(), cliffs };
+        let data = RegionCliffs { timestamp: scan.timestamp.clone(), cliffs };
         if let Some(parent) = target.parent() {
             let _ = std::fs::create_dir_all(parent);
         }
@@ -499,7 +603,7 @@ pub fn generate_cliff_files(
         let _ = std::fs::write(&target, json);
         written += 1;
     }
-    println!("cliffs: {regions_with_cliffs} regions with cliffs, {written} files written, {outside} outside of every region");
+    println!("cliffs: {regions_with_cliffs} regions with cliffs, {written} files written, {} outside of every region", scan.outside);
     Ok(())
 }
 

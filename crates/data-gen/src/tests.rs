@@ -307,6 +307,72 @@ fn rounds_cliff_coordinates_to_six_decimals() {
     assert_eq!(point.geometry.unwrap(), vec![[2.6, 48.4], [2.61, 48.41]]);
 }
 
+#[test]
+fn merges_zone_caches_and_streams_them_back() {
+    let directory = std::env::temp_dir().join(format!("data-gen-merge-test-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&directory);
+    std::fs::create_dir_all(&directory).unwrap();
+    let write_zone = |name: &str, timestamp: &str, elements: serde_json::Value| {
+        std::fs::write(
+            directory.join(format!("cliffs-{name}.json")),
+            json!({ "version": 0.6, "osm3s": { "timestamp_osm_base": timestamp }, "elements": elements }).to_string(),
+        )
+        .unwrap();
+    };
+    write_zone(
+        "a",
+        "2026-12-13T10:00:00Z",
+        json!([
+            { "type": "node", "id": 1, "lat": 48.4, "lon": 2.6, "tags": { "natural": "cliff" } },
+            { "type": "way", "id": 2, "nodes": [3, 4], "tags": { "natural": "cliff" }, "geometry": [{ "lon": 2.6, "lat": 48.4 }, { "lon": 2.61, "lat": 48.41 }] }
+        ]),
+    );
+    // The second zone overlaps on node 1 (the last zone wins) and holds a newer timestamp; its
+    // node 5 falls outside of every region
+    write_zone(
+        "b",
+        "2026-12-13T11:00:00Z",
+        json!([
+            { "type": "node", "id": 1, "lat": 48.5, "lon": 2.7, "tags": { "natural": "cliff" } },
+            { "type": "node", "id": 5, "lat": 48.6, "lon": 4.5, "tags": { "natural": "cliff" } }
+        ]),
+    );
+    let output = directory.join("cliffs.json");
+    crate::cliffs::merge_zone_caches(&["a".to_string(), "b".to_string()], &directory, &output).unwrap();
+
+    // One element per line: the header carries the newest timestamp, and the streaming scan reads
+    // the merged cache back with the last-zone-wins duplicates resolved
+    assert_eq!(crate::cliffs::peek_timestamp(&output), "2026-12-13T11:00:00Z");
+    assert!(crate::cliffs::is_streamable_cache(&output));
+    let index = directory.join("hierarchy-index.json");
+    std::fs::write(
+        &index,
+        json!({ "world": { "_bbox": { "x0": 0.0, "x1": 10.0, "y0": 40.0, "y1": 50.0 }, "testland": { "_bbox": { "x0": 2.0, "x1": 3.0, "y0": 48.0, "y1": 49.0 } } } }).to_string(),
+    )
+    .unwrap();
+    let data = directory.join("data");
+    std::fs::create_dir_all(data.join("world")).unwrap();
+    std::fs::write(
+        data.join("world/testland.geojson"),
+        json!({ "type": "FeatureCollection", "features": [{ "type": "Feature", "properties": {}, "geometry": { "type": "Polygon", "coordinates": [[[2.0, 48.0], [2.0, 49.0], [3.0, 49.0], [3.0, 48.0], [2.0, 48.0]]] } }] }).to_string(),
+    )
+    .unwrap();
+    let scan = crate::cliffs::scan_cliffs(&output, &index, &data).unwrap();
+    assert_eq!(scan.timestamp, "2026-12-13T11:00:00Z");
+    assert_eq!(scan.geometries.get(&2), Some(&vec![[2.6, 48.4], [2.61, 48.41]]));
+    let points = &scan.by_region["world/testland"];
+    assert_eq!(points.len(), 2);
+    assert_eq!([points[0].lon, points[0].lat], [2.7, 48.5]);
+    assert_eq!([points[1].lon, points[1].lat], [2.61, 48.41]);
+    assert_eq!(scan.outside, 1);
+
+    // A merged cache written by an older data-gen on one compact line is not streamable
+    std::fs::write(&output, r#"{"version":0.6,"elements":[]}"#).unwrap();
+    assert!(!crate::cliffs::is_streamable_cache(&output));
+
+    std::fs::remove_dir_all(&directory).unwrap();
+}
+
 fn way(id: i64, nodes: &[i64], tags: &[(&str, &str)]) -> Obj {
     let mut el = json!({ "type": "way", "id": id, "nodes": nodes });
     let tags: serde_json::Map<String, serde_json::Value> =
