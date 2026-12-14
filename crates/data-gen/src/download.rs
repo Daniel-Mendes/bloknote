@@ -90,7 +90,9 @@ pub fn post_overpass(query: &str, overpass_ch: bool) -> Result<String, String> {
             let body = response.bytes().map_err(|e| e.to_string())?;
             let text = String::from_utf8_lossy(&body).into_owned();
             if status.as_u16() != 200 {
-                return Err(format!("{} {}: {}", status.as_u16(), status.canonical_reason().unwrap_or(""), truncate(&text, 500)));
+                // The body of a 400 holds the Overpass parse error with the position: keep enough of
+                // it to debug the query
+                return Err(format!("{} {}: {}", status.as_u16(), status.canonical_reason().unwrap_or(""), truncate(&text, 2000)));
             }
             let data: Value = serde_json::from_str(&text).map_err(|e| format!("invalid JSON ({e})"))?;
             let remark = data.get("remark").and_then(|r| r.as_str()).unwrap_or("");
@@ -110,7 +112,7 @@ pub fn post_overpass(query: &str, overpass_ch: bool) -> Result<String, String> {
             Err(message) => {
                 // Make the fallbacks visible in the build logs: a failing overpass.ch (plan limit,
                 // rejected key) would otherwise silently switch to the official instance (issue #440)
-                println!("warning: Overpass instance {name} failed: {}", truncate(&message, 200));
+                println!("warning: Overpass instance {name} failed: {}", truncate(&message, 2000));
                 failures.push(format!("{name}: {message}"));
             }
         }

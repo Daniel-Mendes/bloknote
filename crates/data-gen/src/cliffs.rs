@@ -162,24 +162,11 @@ const ZONES_IN_PARALLEL: usize = 1;
 /// the cheap replication diff update, whatever the number of missing ones.
 const ZONES_BOOTSTRAPPED_PER_BUILD: usize = 8;
 
-/// Keeps the zone caches current with the OSM replication diffs, bootstrapped from Overpass only
-/// with the explicit `force` flag (issue #416): a failed run retries the failed zones only.
-/// With `no_update`, the whole download phase is skipped and the merged cache is generated as is.
-pub fn download_cliffs_data(hierarchy_index: &Path, output_path: &Path, force: bool, no_update: bool) -> Result<(), String> {
-    if no_update {
-        if !output_path.exists() {
-            return Err(format!("no cliffs cache at {} (run without --no-update or with --redownload)", output_path.display()));
-        }
-        // A merged cache written by an older data-gen on one compact line cannot be streamed back:
-        // re-merge it from the zone caches, a purely local operation
-        if !is_streamable_cache(output_path) {
-            let zone_names: Vec<String> = cliff_zones(hierarchy_index).iter().map(|zone| zone.name.clone()).collect();
-            if !zone_names.is_empty() {
-                return merge_zone_caches(&zone_names, output_path.parent().unwrap_or(Path::new(".")), output_path);
-            }
-        }
-        return Ok(());
-    }
+/// Updates the raw cliff zone caches with the OSM replication diffs, bootstrapping at most 8
+/// missing zones per build (issue #440). Purely downloads, no merge and no output: the caller
+/// persists the caches right after this step, so a failure of any later build step (merge, scan,
+/// tests, site build) never costs the expensive Overpass queries (issues #55, #527).
+pub fn update_cliffs_caches(hierarchy_index: &Path, output_path: &Path, force: bool) -> Result<(), String> {
     let zones = cliff_zones(hierarchy_index);
     let directory = output_path.parent().unwrap_or(Path::new("."));
 
@@ -189,32 +176,16 @@ pub fn download_cliffs_data(hierarchy_index: &Path, output_path: &Path, force: b
         return update_or_bootstrap(&output_path.to_path_buf(), WORLD_CLIFFS_QUERY, force, "cliffs data", false);
     }
 
-    // One cache per zone (issue #416), kept current with the OSM replication diffs. The cached
-    // zones only need the cheap diff update, so they all run every build. The missing zones would
-    // need a full Overpass download: at most ZONES_BOOTSTRAPPED_PER_BUILD of them per build
-    // (issue #440), so the builds stay fast and the cliffs gradually build up. An explicit
-    // `--redownload` still fetches every zone.
+    // One cache per zone (issue #416), kept current with the OSM replication diffs. An explicit
+    // `--redownload` fetches every zone, otherwise at most ZONES_BOOTSTRAPPED_PER_BUILD missing
+    // zones are bootstrapped (issue #440) and every existing zone only gets the cheap diff update.
     let zone_paths: Vec<(String, String, PathBuf)> = zones
         .iter()
         .map(|zone| (zone.name.clone(), cliffs_zone_query(&zone.bbox), directory.join(format!("cliffs-{}.json", zone.name))))
         .collect();
-    let mut selected: Vec<(String, String, PathBuf)> = zone_paths;
+    let mut selected = zone_paths;
     if !force {
-        selected.sort_by_key(|(_, _, path)| {
-            // Missing zones first (their bootstrap adds the most), then the stalest caches
-            let timestamp = peek_timestamp(path);
-            (usize::from(!timestamp.is_empty()), timestamp)
-        });
-        let missing = selected.iter().filter(|(_, _, path)| !path.exists()).count();
-        let keep = selected.len() - missing + ZONES_BOOTSTRAPPED_PER_BUILD.min(missing);
-        selected.truncate(keep);
-        if missing > 0 {
-            println!(
-                "cliffs: bootstrapping {} of the {missing} missing zones this build, {} still pending (issue #440)",
-                ZONES_BOOTSTRAPPED_PER_BUILD.min(missing),
-                missing - ZONES_BOOTSTRAPPED_PER_BUILD.min(missing),
-            );
-        }
+        selected = select_zone_updates(selected, ZONES_BOOTSTRAPPED_PER_BUILD);
     }
     run_pool(&selected, ZONES_IN_PARALLEL, |(name, query, path)| {
         update_or_bootstrap(path, query, force, &format!("cliffs data ({name})"), true)
@@ -233,11 +204,51 @@ pub fn download_cliffs_data(hierarchy_index: &Path, output_path: &Path, force: b
             }
         }
     }
+    Ok(())
+}
+
+/// Selects the zone caches to update: the missing zones first (at most `bootstraps` of them get a
+/// full Overpass download, stalest candidates first), then every existing zone (its diff update is
+/// cheap and keeps the merged cache fresh).
+pub(crate) fn select_zone_updates(zone_paths: Vec<(String, String, PathBuf)>, bootstraps: usize) -> Vec<(String, String, PathBuf)> {
+    // Missing zones first (their bootstrap adds the most), then the stalest caches
+    let mut sorted = zone_paths;
+    sorted.sort_by_key(|(_, _, path)| {
+        let timestamp = peek_timestamp(path);
+        (usize::from(!timestamp.is_empty()), timestamp)
+    });
+    let missing = sorted.iter().filter(|(_, _, path)| !path.exists()).count();
+    let keep_missing = bootstraps.min(missing);
+    if missing > 0 {
+        println!(
+            "cliffs: bootstrapping {keep_missing} of the {missing} missing zones this build, {} still pending (issue #440)",
+            missing - keep_missing,
+        );
+    }
+    // The missing zones sort first: skip the ones beyond the bootstrap cap instead of truncating
+    // the head, which would download more than the cap and skip the existing zones' diff updates
+    sorted.into_iter().skip(missing - keep_missing).collect()
+}
+
+/// Refreshes the merged cliffs cache from the zone caches when they advanced past it: a purely
+/// local operation (no network). With `no_update` (no download phase ran), a merged cache written
+/// by an older data-gen on one compact line is re-merged once, so the streaming scan can read it.
+pub fn refresh_merged_cliffs_cache(hierarchy_index: &Path, output_path: &Path) -> Result<(), String> {
+    let zones = cliff_zones(hierarchy_index);
+    if zones.is_empty() {
+        // No hierarchy index: the worldwide query of the update phase wrote the merged cache
+        // directly, there is nothing to merge
+        if !output_path.exists() {
+            return Err(format!("no cliffs cache at {} (run without --no-update or with --redownload)", output_path.display()));
+        }
+        return Ok(());
+    }
 
     // The merge is skipped when no zone cache advanced past the merged one: the daily runs only
     // apply diffs, and re-merging the ~2 GB of zone caches takes minutes for nothing. A merged
     // cache written by an older data-gen on one compact line is re-merged once: the streaming
     // scan can only read the one-element-per-line format (see write_merged_cache).
+    let directory = output_path.parent().unwrap_or(Path::new("."));
     let newest_zone = zones
         .iter()
         .map(|zone| peek_timestamp(&directory.join(format!("cliffs-{}.json", zone.name))))

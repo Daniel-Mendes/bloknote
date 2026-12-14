@@ -9,7 +9,7 @@ use std::sync::{LazyLock, Mutex};
 
 use crate::download::{client, post_overpass_with_retries, USER_AGENT};
 use crate::osc::{apply_osc, parse_osc_reader, ElementIndex, OscChanges, OscElement};
-use crate::types::{el_version, OverpassData};
+use crate::types::{el_version, Obj, OverpassData};
 use crate::util::{now_ms, parse_iso_ms, run_pool};
 
 const PLANET_REPLICATION: &str = "https://planet.osm.org/replication";
@@ -252,7 +252,8 @@ pub struct DiffUpdateOptions<'a> {
 /// Throws a PermanentDiffError when the cache is missing, invalid, or too old to update.
 pub fn update_cache_with_diffs(cache_path: &std::path::Path, options: &DiffUpdateOptions) -> Result<(), Box<dyn std::error::Error>> {
     let bytes = std::fs::read(cache_path).map_err(|_| PermanentDiffError(format!("no cache at {}", cache_path.display())))?;
-    let data = OverpassData::parse(&bytes).map_err(|e| PermanentDiffError(format!("invalid cache at {}: {e}", cache_path.display())))?;
+    let mut data = OverpassData::parse(&bytes).map_err(|e| PermanentDiffError(format!("invalid cache at {}: {e}", cache_path.display())))?;
+    drop(bytes);
     let from = data.timestamp_osm_base().unwrap_or("").to_string();
     let from_ms = parse_iso_ms(&from)
         .ok_or_else(|| PermanentDiffError(format!("cache at {} has no usable OSM timestamp", cache_path.display())))?;
@@ -279,7 +280,19 @@ pub fn update_cache_with_diffs(cache_path: &std::path::Path, options: &DiffUpdat
     })
     .map_err(|e| PermanentDiffError(e))?;
 
-    let mut index = ElementIndex::new(data.elements());
+    // The elements are moved out of the parsed root instead of cloned: the raw caches are big, and
+    // doubling their parsed values outruns the CI runner's memory
+    let elements = match data.root.remove("elements") {
+        Some(serde_json::Value::Array(elements)) => elements
+            .into_iter()
+            .filter_map(|element| match element {
+                serde_json::Value::Object(element) => Some(element),
+                _ => None,
+            })
+            .collect::<Vec<Obj>>(),
+        _ => return Err(PermanentDiffError(format!("invalid cache at {}: no elements", cache_path.display())).into()),
+    };
+    let mut index = ElementIndex::new(elements);
     let mut refetch: BTreeMap<String, OscElement> = BTreeMap::new();
     for seq in &sequences {
         let changes = diff_changes(level, *seq, filter_key, selector).map_err(|e| PermanentDiffError(e))?;
@@ -293,7 +306,17 @@ pub fn update_cache_with_diffs(cache_path: &std::path::Path, options: &DiffUpdat
     for chunk in keys.chunks(REFETCH_IDS_PER_QUERY) {
         let mut selectors: [Vec<String>; 3] = [Vec::new(), Vec::new(), Vec::new()]; // node, way, relation
         for key in chunk {
-            let (kind, id) = key.split_once('/').unwrap();
+            let Some((kind, id)) = key.split_once('/') else { continue };
+            // Overpass only accepts positive ids: an .osc element without a parseable id cannot be
+            // re-fetched, and sending it would fail the whole chunk query
+            let Ok(id) = id.parse::<i64>() else {
+                println!("warning: Skipping the changed element {key} without a usable id in the Overpass re-fetch");
+                continue;
+            };
+            if id <= 0 {
+                println!("warning: Skipping the changed element {key} without a usable id in the Overpass re-fetch");
+                continue;
+            }
             let slot = match kind {
                 "node" => 0,
                 "way" => 1,
@@ -302,18 +325,29 @@ pub fn update_cache_with_diffs(cache_path: &std::path::Path, options: &DiffUpdat
             selectors[slot].push(id.to_string());
         }
         let kinds = ["node", "way", "relation"];
+        if selectors.iter().all(|ids| ids.is_empty()) {
+            continue;
+        }
         let query = format!(
             "[out:json][timeout:600];({};);out {out} meta;",
             selectors
                 .iter()
                 .zip(kinds)
-                .filter(|(_, ids)| !ids.is_empty())
+                // The pair is (id list, kind): filtering on the kind string (always non-empty)
+                // instead kept empty id lists in the query, which Overpass rejects with a 400
+                .filter(|(ids, _)| !ids.is_empty())
                 .map(|(ids, kind)| format!("{kind}(id:{})", ids.join(",")))
                 .collect::<Vec<_>>()
                 .join(";"),
             out = options.out
         );
-        let data = post_overpass_with_retries(&format!("{} (changed elements)", options.subject), &query, true)?;
+        let data = match post_overpass_with_retries(&format!("{} (changed elements)", options.subject), &query, true) {
+            Ok(data) => data,
+            Err(error) => {
+                println!("warning: The failed Overpass re-fetch query: {query}");
+                return Err(error.into());
+            }
+        };
         for el in OverpassData::from_object(data).elements() {
             let key = crate::types::el_key(&el);
             let newer = match index.get(&key) {

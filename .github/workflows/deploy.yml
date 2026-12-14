@@ -75,9 +75,8 @@ jobs:
           # save, so with a weekly key only the first run of the week persisted its downloads and
           # every later run re-bootstrapped the same missing zones. The restore-keys prefix picks
           # the most recent cache instead; the extra entries are evicted by the GitHub cache LRU.
-          # `save-always` persists whatever was downloaded even when a later step of the build
-          # fails (tests, merge, …): the expensive Overpass queries must not run twice.
-          save-always: true
+          # The cache is saved explicitly right after the download step below: the generation
+          # steps (merge, scan, tests, site build) must not be able to cost the downloads.
           path: |
             packages/climbing-data/src/climbing.json
             packages/climbing-data/src/cliffs.json
@@ -86,11 +85,33 @@ jobs:
           restore-keys: ${{ runner.os }}-raw-osm-v3-
 
       - run: bun run build:reverse-geocoding-data
+
       # bun run strips `--`, so the flag is passed by calling cargo directly (the script would
-      # otherwise hand `--redownload` to cargo itself)
-      - run: >-
+      # otherwise hand `--redownload` to cargo itself). The download step is the only network
+      # access of the build: the raw caches are saved right after it, so a failure of any later
+      # step (merge, scan, tests, site build) never costs the expensive Overpass downloads.
+      - name: Update the raw OSM caches (OSM diffs + at most 8 cliff zone bootstraps)
+        id: download
+        run: >-
           cargo run --release --manifest-path crates/data-gen/Cargo.toml --
-          ${{ inputs.redownload && '--redownload' || '' }}
+          ${{ inputs.redownload && '--redownload' || '' }} --download-only
+
+      - name: Save the raw OSM cache
+        # `if: always()` persists whatever was downloaded even when the download step itself failed
+        # partway (a retried run resumes from it). Skipped when the download step never ran, so a
+        # broken early step cannot persist an empty cache that would shadow the good ones through
+        # the restore-keys prefix.
+        if: always() && steps.download.outcome != 'skipped'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            packages/climbing-data/src/climbing.json
+            packages/climbing-data/src/cliffs.json
+            packages/climbing-data/src/cliffs-*.json
+          key: ${{ runner.os }}-raw-osm-v3-${{ steps.raw_key.outputs.week }}-${{ github.run_id }}
+
+      - name: Generate the static API from the caches
+        run: cargo run --release --manifest-path crates/data-gen/Cargo.toml -- --no-update
 
       - name: Check if data changed
         id: check_data

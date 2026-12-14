@@ -373,6 +373,35 @@ fn merges_zone_caches_and_streams_them_back() {
     std::fs::remove_dir_all(&directory).unwrap();
 }
 
+#[test]
+fn bootstraps_at_most_the_cap_of_missing_zones() {
+    let directory = std::env::temp_dir().join(format!("data-gen-select-test-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&directory);
+    std::fs::create_dir_all(&directory).unwrap();
+    // Two existing zones (y is the stalest) and ten missing ones: at most 8 of the missing zones
+    // may be bootstrapped, and the existing zones keep their cheap diff update
+    for (name, timestamp) in [("x", "2026-12-10T00:00:00Z"), ("y", "2026-12-09T00:00:00Z")] {
+        std::fs::write(
+            directory.join(format!("cliffs-{name}.json")),
+            json!({ "version": 0.6, "osm3s": { "timestamp_osm_base": timestamp }, "elements": [] }).to_string(),
+        )
+        .unwrap();
+    }
+    let zone = |name: &str| (name.to_string(), "[out:json]".to_string(), directory.join(format!("cliffs-{name}.json")));
+    let mut zone_paths = vec![zone("x"), zone("y")];
+    for index in 0..10 {
+        zone_paths.push(zone(&format!("m{index}")));
+    }
+    let selected = crate::cliffs::select_zone_updates(zone_paths, 8);
+    let names: Vec<&str> = selected.iter().map(|(name, _, _)| name.as_str()).collect();
+    // 8 missing zones bootstrapped + every existing zone, stalest first
+    assert_eq!(names.len(), 10);
+    assert_eq!(names.iter().filter(|name| name.starts_with('m')).count(), 8);
+    assert_eq!(&names[8..], ["y", "x"]);
+
+    std::fs::remove_dir_all(&directory).unwrap();
+}
+
 fn way(id: i64, nodes: &[i64], tags: &[(&str, &str)]) -> Obj {
     let mut el = json!({ "type": "way", "id": id, "nodes": nodes });
     let tags: serde_json::Map<String, serde_json::Value> =

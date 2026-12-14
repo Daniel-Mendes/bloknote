@@ -4,6 +4,8 @@
 //!
 //! Usage:
 //!   data-gen                      apply the OSM diffs, then generate the static API
+//!   data-gen --download-only      update the raw caches only: the caller persists them right
+//!                                 after this step, so a later build failure costs no downloads
 //!   data-gen --no-update          generate the static API from the caches as they are
 //!   data-gen --redownload         force a full Overpass bootstrap of climbing + cliffs data
 //!   data-gen --redownload-cliffs  force a full Overpass bootstrap of the cliffs data only
@@ -58,12 +60,13 @@ fn fail(message: &str) -> ! {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|a| a == "--help" || a == "-h") {
-        println!("flags: --redownload | --redownload-climbing | --redownload-cliffs | --no-update");
+        println!("flags: --redownload | --redownload-climbing | --redownload-cliffs | --download-only | --no-update");
         return;
     }
     let redownload = args.iter().any(|a| a == "--redownload");
     let redownload_climbing = redownload || args.iter().any(|a| a == "--redownload-climbing");
     let redownload_cliffs = redownload || args.iter().any(|a| a == "--redownload-cliffs");
+    let download_only = args.iter().any(|a| a == "--download-only");
     let no_update = args.iter().any(|a| a == "--no-update");
 
     let root = repo_root();
@@ -77,21 +80,36 @@ fn main() {
     let geo_index_file = root.join("packages/reverse-geocoding-data/output/hierarchy-index.json");
     let reverse_geocoding_data_directory = root.join("packages/reverse-geocoding-data/data");
 
-    // Climbing data: bootstrap from Overpass when missing, then only apply the OSM diffs
-    ensure_fresh_cache(
-        &climbing_cache,
-        world_points::WORLD_CLIMBING_QUERY,
-        redownload_climbing,
-        no_update,
-        "climbing data",
-        &DiffUpdateOptions {
-            selector: &world_points::matches_world_climbing_query,
-            filter_key: "climbing",
-            out: "center",
-            subject: "climbing data",
-        },
-    )
-    .unwrap_or_else(|error| fail(&format!("{error}\nRun `data-gen --redownload` to bootstrap the cache from Overpass.")));
+    // Climbing data: bootstrap from Overpass when missing, then only apply the OSM diffs. This is
+    // the whole network access of the build: the caller persists the raw caches right after it, so
+    // a failure of any later step (merge, scan, tests, site build) never costs the expensive
+    // Overpass downloads (issues #55, #527).
+    if !no_update {
+        ensure_fresh_cache(
+            &climbing_cache,
+            world_points::WORLD_CLIMBING_QUERY,
+            redownload_climbing,
+            no_update,
+            "climbing data",
+            &DiffUpdateOptions {
+                selector: &world_points::matches_world_climbing_query,
+                filter_key: "climbing",
+                out: "center",
+                subject: "climbing data",
+            },
+        )
+        .unwrap_or_else(|error| fail(&format!("{error}\nRun `data-gen --redownload` to bootstrap the cache from Overpass.")));
+
+        // Cliffs are auxiliary data (issue #55): a failed download must not break the build, the
+        // generation proceeds without them
+        if let Err(error) = cliffs::update_cliffs_caches(&geo_index_file, &cliffs_cache, redownload_cliffs) {
+            println!("warning: Skipping the cliffs update (issue #55): {error}");
+        }
+    }
+    if download_only {
+        println!("--download-only: raw OSM caches updated, skipping the static API generation");
+        return;
+    }
 
     // Keep the current API available if downloading the source data fails: the output directory is
     // only replaced once the source caches are ready.
@@ -108,13 +126,14 @@ fn main() {
     };
     let elements = static_api::read_osm_data(&[climbing_cache]);
 
-    // Cliffs are auxiliary data (issue #55): a failed download must not break the climbing API,
+    // Cliffs are auxiliary data (issue #55): a failed refresh must not break the climbing API,
     // which was already generated above. The merged cliffs cache carries the whole geometry of
     // every cliff way, which the climbing cache (`out center`) lacks: the static API injects the
-    // real path of the tree cliff ways from it (issue #441). The cache is scanned in one
-    // streaming pass (its parsed values do not fit in the CI runner's memory whole) collecting
-    // both the decimated way geometries and the regional cliff points.
-    let cliff_scan = cliffs::download_cliffs_data(&geo_index_file, &cliffs_cache, redownload_cliffs, no_update)
+    // real path of the tree cliff ways from it (issue #441). The cache is refreshed from the zone
+    // caches (purely local) and scanned in one streaming pass (its parsed values do not fit in
+    // the CI runner's memory whole) collecting both the decimated way geometries and the regional
+    // cliff points.
+    let cliff_scan = cliffs::refresh_merged_cliffs_cache(&geo_index_file, &cliffs_cache)
         .and_then(|()| cliffs::scan_cliffs(&cliffs_cache, &geo_index_file, &reverse_geocoding_data_directory))
         .inspect_err(|error| println!("warning: Skipping the cliffs files (issue #55): {error}"))
         .ok();
