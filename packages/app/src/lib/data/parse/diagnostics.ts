@@ -199,13 +199,16 @@ export function getFeatureDiagnostics(
           fixes.push({ label: `Set height to ${metersStr}`, patch: { set: { height: metersStr } } });
         }
       }
+      // All the fixing options should be presented (issue #559): dropping the invalid tag is
+      // always possible, and makes diagnostics without a normalization fix fixable at all
+      fixes.push({ label: `Remove ${key}`, patch: { remove: [key] } });
       diagnostics.push({
         id: `invalid:${key}`,
         severity: "error",
         title: `Invalid value for "${key}"`,
         description: `"${value}" is not a valid value for ${key}.`,
         tags: [key],
-        fixes: fixes.length > 0 ? fixes : undefined,
+        fixes,
       });
     }
   }
@@ -355,7 +358,12 @@ export function getFeatureDiagnostics(
       description:
         "Use a scale-specific tag (such as climbing:grade:french or climbing:grade:yds) instead of climbing:grade.",
       tags: ["climbing:grade"],
-      fixes: fixes.length > 0 ? fixes : undefined,
+      // Both options are presented (issue #559): moving to the scale-specific tag, or simply
+      // dropping the generic one
+      fixes: [
+        ...(fixes.length > 0 ? fixes : []),
+        { label: "Remove climbing:grade", patch: { remove: ["climbing:grade"] } },
+      ],
     });
   }
 
@@ -370,7 +378,11 @@ export function getFeatureDiagnostics(
         title: 'Non-standard "via_ferrata_scale" value',
         description: `"${tags.via_ferrata_scale}" is understood, but OSM's via_ferrata_scale should hold the bare numeric grade ("${normalized}").`,
         tags: ["via_ferrata_scale"],
-        fixes: [{ label: `Normalize to ${normalized}`, patch: { set: { via_ferrata_scale: normalized } } }],
+        fixes: [
+          { label: `Normalize to ${normalized}`, patch: { set: { via_ferrata_scale: normalized } } },
+          // Both options are presented (issue #559)
+          { label: "Remove via_ferrata_scale", patch: { remove: ["via_ferrata_scale"] } },
+        ],
       });
     }
   }
@@ -479,6 +491,9 @@ export function getFeatureDiagnostics(
     for (const child of children) {
       if (featureToTypeOSM(child) !== "route") continue;
       const childTags = child.tags ?? {};
+      // Projects are unclimbed: their provisional grade must not count as out of the range
+      // (issue #558). They are flagged separately by conflict:project-grade.
+      if (isProjectRoute(childTags)) continue;
       const grades: { value: string; scale: ScaleId; ref: number }[] = [];
       for (const key of GRADE_KEYS) {
         const raw = childTags[key];
@@ -522,10 +537,17 @@ export function getFeatureDiagnostics(
           title: `Route "${childName}" is outside the ${tag}`,
           description: `Route "${childName}" is graded ${childGrade.value} (${childGrade.scale}), which is ${
             below ? "below" : "above"
-          } the ${tag} of ${tags[below ? minTag : maxTag]}. Remove the range tag or fix the route's grade.`,
+          } the ${tag} of ${tags[below ? minTag : maxTag]}. Remove the range tag, widen it, or fix the route's grade.`,
           tags: [tag],
-          // Removing the min or max widens the range without inventing a grade value (issue #554)
-          fixes: [{ label: `Remove ${tag}`, patch: { remove: [tag] } }],
+          // All the fixing options are presented (issue #559): removing the min or max widens the
+          // range without inventing a grade value (issue #554), and when the child grade is in the
+          // very scale of the range tag, the range can also be widened to include it
+          fixes: [
+            { label: `Remove ${tag}`, patch: { remove: [tag] } },
+            ...(childGrade.scale === scale
+              ? [{ label: `Set ${tag} to ${childGrade.value}`, patch: { set: { [tag]: childGrade.value } } }]
+              : []),
+          ],
         });
       }
     }

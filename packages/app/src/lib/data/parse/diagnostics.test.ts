@@ -273,7 +273,25 @@ describe("getFeatureDiagnostics", () => {
     const diags = getFeatureDiagnostics(route({ climbing: "route_bottom", height: "30 m" }));
     const diag = diags.find((d) => d.id === "invalid:height");
     expect(diag).toBeDefined();
-    expect(diag!.fixes).toEqual([{ label: "Set height to 30", patch: { set: { height: "30" } } }]);
+    // All the fixing options are presented (issue #559): normalizing, or dropping the tag
+    expect(diag!.fixes).toEqual([
+      { label: "Set height to 30", patch: { set: { height: "30" } } },
+      { label: "Remove height", patch: { remove: ["height"] } },
+    ]);
+  });
+
+  it("offers to remove an invalid tag that has no normalization fix (issue #559)", () => {
+    const diags = getFeatureDiagnostics(route({ climbing: "route_bottom", "climbing:length": "not-a-number" }));
+    const diag = diags.find((d) => d.id === "invalid:climbing:length");
+    expect(diag!.fixes).toEqual([{ label: "Remove climbing:length", patch: { remove: ["climbing:length"] } }]);
+  });
+
+  it("offers to drop the generic climbing:grade when no scale matches (issue #559)", () => {
+    const diags = getFeatureDiagnostics(
+      route({ sport: "climbing", climbing: "route_bottom", name: "X", "climbing:grade": "????" }),
+    );
+    const diag = diags.find((d) => d.id === "generic:climbing:grade");
+    expect(diag!.fixes).toEqual([{ label: "Remove climbing:grade", patch: { remove: ["climbing:grade"] } }]);
   });
 
   it("flags climbing=crag containing sub-areas and suggests changing to climbing=area", () => {
@@ -311,6 +329,12 @@ describe("getFeatureDiagnostics", () => {
     expect(diag!.severity).toBe("warning");
     expect(diag!.title).toContain("Warmup");
     expect(diag!.fixes?.[0]?.patch).toEqual({ remove: ["climbing:grade:french:min"] });
+    // All the fixing options are presented (issue #559): the range can also be widened to include
+    // the child grade, since it is in the very scale of the range tag
+    expect(diag!.fixes?.[1]).toEqual({
+      label: "Set climbing:grade:french:min to 5c",
+      patch: { set: { "climbing:grade:french:min": "5c" } },
+    });
   });
 
   it("flags a child route graded above the grade max of its sector, in any scale (issue #467)", () => {
@@ -325,8 +349,28 @@ describe("getFeatureDiagnostics", () => {
     const diags = getFeatureDiagnostics(sector, [hardRoute]);
     const diag = diags.find((d) => d.id.startsWith("grade-range:climbing:grade:french:max:"));
     expect(diag).toBeDefined();
-    // The fix removes the range tag instead of replacing its value (issue #554)
+    // The fix removes the range tag instead of replacing its value (issue #554); no widening fix
+    // is offered: the child grade is in another scale (issue #559)
     expect(diag!.fixes?.[0]?.label).toBe("Remove climbing:grade:french:max");
+    expect(diag!.fixes).toHaveLength(1);
+  });
+
+  it("does not count projects as outside the grade range (issue #558)", () => {
+    const sector = {
+      type: "relation",
+      id: 10,
+      members: [],
+      tags: { sport: "climbing", climbing: "area", name: "Sector", "climbing:grade:french:max": "7a" },
+    } as unknown as OsmFeature;
+    // A project carries a provisional grade: it is flagged by conflict:project-grade on the route
+    // itself, not as out of its sector's range
+    const project = route({
+      sport: "climbing",
+      climbing: "route_bottom",
+      name: "The Project",
+      "climbing:grade:french": "9a",
+    });
+    expect(getFeatureDiagnostics(sector, [project]).filter((d) => d.id.startsWith("grade-range:"))).toEqual([]);
   });
 
   it("does not mix boulder and route grades in the range check (issue #555)", () => {
