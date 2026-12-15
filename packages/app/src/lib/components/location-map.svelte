@@ -693,33 +693,41 @@
     );
   }
 
-  function setMarkerPosition(coords: { lat: number; lon: number }, draggable = false) {
+  /**
+   * The editable feature's own point rendered as a draggable dot (issue #563): there is no
+   * separate map pin, the point itself is the drag handle, styled like the map dots. The circle
+   * of the selected ring around it stays the highlight.
+   */
+  function setMarkerPosition(coords: { lat: number; lon: number }, fill: string, stroke: string) {
     if (!shared) return;
     const map = shared.map;
     if (dragMarker) {
       dragMarker.setLngLat([coords.lon, coords.lat]);
-      dragMarker.setDraggable(draggable);
-    } else {
-      dragMarker = new Marker({ color: "#2563eb", draggable }).setLngLat([coords.lon, coords.lat]).addTo(map);
-
-      // MapLibre only starts a marker drag once the pointer moves past the click tolerance, and
-      // keeps the drag-pan handler active until then: the first pixels of the drag still pan the
-      // map (issues #210 and #212). Freeze the camera as soon as the pointer goes down on the
-      // marker instead, and restore it on release. `dragend` also restores it, covering releases
-      // that happen outside of the marker element.
-      const element = dragMarker.getElement();
-      element.addEventListener("pointerdown", () => {
-        if (dragMarker?.isDraggable()) map.dragPan.disable();
-      });
-      element.addEventListener("pointerup", () => map.dragPan.enable());
-      dragMarker.on("dragend", () => {
-        map.dragPan.enable();
-        if (currentOnmove) {
-          const lngLat = dragMarker!.getLngLat();
-          currentOnmove({ lat: lngLat.lat, lon: lngLat.lng });
-        }
-      });
+      return;
     }
+    const element = document.createElement("div");
+    element.style.width = "14px";
+    element.style.height = "14px";
+    element.style.borderRadius = "50%";
+    element.style.backgroundColor = fill;
+    element.style.border = `1.5px solid ${stroke}`;
+    element.style.cursor = "grab";
+    dragMarker = new Marker({ element, draggable: true }).setLngLat([coords.lon, coords.lat]).addTo(map);
+
+    // MapLibre only starts a marker drag once the pointer moves past the click tolerance, and
+    // keeps the drag-pan handler active until then: the first pixels of the drag still pan the
+    // map (issues #210 and #212). Freeze the camera as soon as the pointer goes down on the
+    // marker instead, and restore it on release. `dragend` also restores it, covering releases
+    // that happen outside of the marker element.
+    element.addEventListener("pointerdown", () => map.dragPan.disable());
+    element.addEventListener("pointerup", () => map.dragPan.enable());
+    dragMarker.on("dragend", () => {
+      map.dragPan.enable();
+      if (currentOnmove) {
+        const lngLat = dragMarker!.getLngLat();
+        currentOnmove({ lat: lngLat.lat, lon: lngLat.lng });
+      }
+    });
   }
 
   /**
@@ -2253,15 +2261,10 @@
   }
 
   function getEffectiveCoordinates(): { lat: number; lon: number } | undefined {
-    const cleanSlug = currentSlug.replace(/^world\//, "");
-    const feat =
-      featureCache.get(currentSlug) ??
-      featureCache.get(cleanSlug) ??
-      featureCache.get(`world/${cleanSlug}`);
-    const isSector = feat?.properties.elementType === "sector";
-    if (isSector && (shared?.map?.getZoom() ?? 15) >= 13) {
-      return undefined;
-    }
+    const feat = cachedCurrentFeature();
+    // Sectors with children are contours enclosing all of them (issue #444): dragging their
+    // representative point would desync the contour, so they have no draggable point (issue #563)
+    if (feat?.properties.elementType === "sector") return undefined;
 
     if (coordinates) return coordinates;
     if (fallbackCoordinates) return fallbackCoordinates;
@@ -2280,49 +2283,43 @@
     return undefined;
   }
 
+  /** The current page's element in the map cache, under any slug form (with or without `world/`) */
+  function cachedCurrentFeature(): MapElementFeature | undefined {
+    const cleanSlug = currentSlug.replace(/^world\//, "");
+    return (
+      featureCache.get(currentSlug) ??
+      featureCache.get(cleanSlug) ??
+      featureCache.get(`world/${cleanSlug}`)
+    );
+  }
+
   /** Whether the currently displayed feature is a cliff: those are highlighted as a line, not a center marker */
   function isCurrentCliff(): boolean {
     if (currentFeature && (currentFeature as OsmFeature).tags?.natural === "cliff") return true;
-    const cleanSlug = currentSlug.replace(/^world\//, "");
-    const feat =
-      featureCache.get(currentSlug) ??
-      featureCache.get(cleanSlug) ??
-      featureCache.get(`world/${cleanSlug}`);
-    return feat?.properties.elementType === "cliff";
+    return cachedCurrentFeature()?.properties.elementType === "cliff";
   }
 
   function updateDraggableMarker() {
     if (!attached || !shared) return;
     currentOnmove = onmove;
-    // While a route or sector is being placed, the placement pin replaces the feature marker:
-    // two pins would be confusing, and the pin is what the user is positioning (issue #389)
-    if (activePlacementMode) {
-      if (dragMarker) {
-        dragMarker.remove();
-        dragMarker = undefined;
-      }
-      return;
-    }
-    // Cliffs are mapped as ways: highlighting their individual points through the selected-cliff
-    // line layer replaces the center marker (see issue #153)
-    if (isCurrentCliff()) {
-      if (dragMarker) {
-        dragMarker.remove();
-        dragMarker = undefined;
-      }
-      return;
-    }
-    const coords = getEffectiveCoordinates();
+    // The feature's own point is the only drag handle, and only while the page is editable
+    // (issue #563): no separate map pin, the selected ring circle is the highlight. Cliffs are
+    // mapped as ways: their individual points drag through the cliff edit markers (issue #473).
+    // While a route or sector is being placed, the placement pin is the only handle (issue #389).
+    const coords =
+      draggable && onmove && !activePlacementMode && !isCurrentCliff() ? getEffectiveCoordinates() : undefined;
 
-    if (!coords) {
-      if (dragMarker) {
-        dragMarker.remove();
-        dragMarker = undefined;
-      }
-      return;
+    if (coords) {
+      const props = cachedCurrentFeature()?.properties;
+      setMarkerPosition(
+        coords,
+        props?.fillColor ?? FEATURE_COLORS.area.fill,
+        props?.strokeColor && props.strokeColor !== "transparent" ? props.strokeColor : "#ffffff",
+      );
+    } else if (dragMarker) {
+      dragMarker.remove();
+      dragMarker = undefined;
     }
-
-    setMarkerPosition(coords, Boolean(draggable && onmove));
   }
 
   onMount(() => {
@@ -2363,8 +2360,6 @@
       });
     }
 
-    map.on("zoom", updateDraggableMarker);
-
     const ro = new ResizeObserver(() => {
       if (attached && host.clientWidth > 0 && host.clientHeight > 0) {
         map.resize();
@@ -2378,7 +2373,8 @@
       ro.disconnect();
       unsyncLocalNodes();
       map.off("move", syncCliffEndInsertMarkers);
-      map.off("zoom", updateDraggableMarker);
+      dragMarker?.remove();
+      dragMarker = undefined;
       // When the placement dialog closes (or any host unmounts), the pin is dropped with it
       placementMarker?.remove();
       placementMarker = undefined;
@@ -2423,6 +2419,8 @@
     if (attached && shared?.map) {
       shared.map.getCanvas().style.cursor = placementMode ? "crosshair" : "";
       updatePlacementMarker();
+      // The placement pin replaces the feature dot while placing (issue #389)
+      updateDraggableMarker();
     }
   });
 
