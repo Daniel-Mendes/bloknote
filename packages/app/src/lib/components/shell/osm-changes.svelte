@@ -3,8 +3,9 @@
   import * as Dialog from "#components/ui/dialog/index.js";
   import { Textarea } from "#components/ui/textarea/index.js";
   import { getNameOSM } from "@bloknote/osm-climbing";
-  import { getParentSlug } from "#lib/helpers/slug.js";
+  import type { OsmFeature } from "osm-api";
   import plural from "../../../locales/plural.js";
+  import { createdRelationIsRecoverable } from "./created-relations.js";
 
   import { Progress } from "#components/ui/progress/index.js";
   import { getAppState } from "#lib/data/app-state.js";
@@ -55,19 +56,22 @@
   });
 
   /**
-   * Relations created without members have no position: unless they are members of an existing
-   * area relation, the static data rebuild cannot recover them and they would be lost.
+   * Created relations the static data rebuild cannot recover would be lost on the next data
+   * rebuild. Relations recovered through the member walk of a relation that already exists in OSM
+   * need no position of their own, and the top of a chain of new relations is recovered as soon as
+   * it holds a child with a position (issue #561). Everything else — a chain of new relations
+   * rooted directly in a region whose children all lack a position — cannot be recovered.
    */
   function getUnplaceableCreatedRelations(): string[] {
     const names: string[] = [];
     for (const [slug, changedFeature] of appState.osmUser.changes) {
       if (!selected.has(slug)) continue;
       const final = changedFeature.final;
-      if (!final || final.type !== "relation" || final.id >= 0 || final.members.length > 0) continue;
-      const parentSlug = getParentSlug(slug);
-      const parent = parentSlug ? appState.tree.getReactiveNode(parentSlug) : undefined;
-      if (!parent) continue;
-      if (parent.feature.type === "relation" && parent.feature.id > 0) continue;
+      if (!final || final.type !== "relation" || final.id >= 0) continue;
+      const created = (type: "node" | "way" | "relation", id: number): OsmFeature | undefined =>
+        [...appState.osmUser.changes.values()].find((change) => change.final?.type === type && change.final?.id === id)
+          ?.final;
+      if (createdRelationIsRecoverable(slug, (s) => appState.tree.getReactiveNode(s), created)) continue;
       names.push(getNameOSM(final.tags ?? {}) || slug);
     }
     return names;
@@ -102,8 +106,8 @@
     if (unplaceable.length > 0) {
       error =
         `${plural(unplaceable.length, ["# empty relation cannot be submitted", "# empty relations cannot be submitted"])}: ` +
-        `${unplaceable.join(", ")}. Add routes or sectors to them, or move them inside an existing area — ` +
-        `empty relations placed directly in a region have no position and would be lost on the next data rebuild.`;
+        `${unplaceable.join(", ")}. Add routes or sectors to them or to their parent sector, or move them inside an existing area — ` +
+        `a chain of new relations placed directly in a region, with no child holding a position, would be lost on the next data rebuild.`;
       return;
     }
     const unplaced = getUnplacedCreatedNodes();

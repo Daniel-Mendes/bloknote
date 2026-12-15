@@ -1966,10 +1966,8 @@ msgid_plural "# empty relations cannot be submitted"
 msgstr[0] "# empty relation cannot be submitted"
 msgstr[1] "# empty relations cannot be submitted"
 
-#. 0: unplaceable.join(", ")
-#: src/lib/components/shell/osm-changes.svelte
-msgid "{0}. Add routes or sectors to them, or move them inside an existing area — "
-msgstr "{0}. Add routes or sectors to them, or move them inside an existing area — "
+#~ msgid "{0}. Add routes or sectors to them, or move them inside an existing area — "
+#~ msgstr "{0}. Add routes or sectors to them, or move them inside an existing area — "
 
 #~ msgid "<0/> — Via ferrata routes (fixed-cable alpine routes), shown as a dedicated route style."
 #~ msgstr "<0/> — Via ferrata routes (fixed-cable alpine routes), shown as a dedicated route style."
@@ -5853,6 +5851,11 @@ msgstr "Unnamed sector"
 #: src/lib/components/shell/sidebar/app-sections-sidebar.svelte
 msgid "Go back to the home page"
 msgstr "Go back to the home page"
+
+#. 0: unplaceable.join(", ")
+#: src/lib/components/shell/osm-changes.svelte
+msgid "{0}. Add routes or sectors to them or to their parent sector, or move them inside an existing area — "
+msgstr "{0}. Add routes or sectors to them or to their parent sector, or move them inside an existing area — "
 
 #: src/routes/settings/account/accounts-tab.svelte
 msgid "Connected as <0/> · records are stored in your Atmosphere repository (PDS) · <1>browse your data on pds.ls</1>"

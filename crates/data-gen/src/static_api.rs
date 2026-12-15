@@ -199,6 +199,10 @@ pub(crate) fn recursive_iterate(
 
 /// Finds a lat/lon to use for reverse geocoding (getRepresentativeCoordinates).
 pub fn get_representative_coordinates(el: &Obj, elements: &Elements) -> Option<(f64, f64)> {
+    get_coordinates_rec(el, elements, &mut BTreeSet::new())
+}
+
+fn get_coordinates_rec(el: &Obj, elements: &Elements, visited: &mut BTreeSet<String>) -> Option<(f64, f64)> {
     if el_type(el) == "node" {
         return Some((el.get("lon")?.as_f64()?, el.get("lat")?.as_f64()?));
     }
@@ -210,19 +214,34 @@ pub fn get_representative_coordinates(el: &Obj, elements: &Elements) -> Option<(
             return Some((first.get("lon")?.as_f64()?, first.get("lat")?.as_f64()?));
         }
     }
+    let key = crate::types::el_key(el);
+    if !visited.insert(key) {
+        return None;
+    }
     if el_type(el) == "way" {
         let nodes = el.get("nodes").and_then(|n| n.as_array())?;
-        let first = nodes.first()?.as_i64()?;
-        let child = elements.get(&crate::types::key_of("node", first))?;
-        return get_representative_coordinates(child, elements);
+        for id in nodes.iter().filter_map(|n| n.as_i64()) {
+            if let Some(child) = elements.get(&crate::types::key_of("node", id)) {
+                if let Some(coordinates) = get_coordinates_rec(child, elements, visited) {
+                    return Some(coordinates);
+                }
+            }
+        }
+        return None;
     }
     if el_type(el) == "relation" {
         let members = el.get("members").and_then(|m| m.as_array())?;
-        let first = members.first()?;
-        let kind = first.get("type").and_then(|t| t.as_str())?;
-        let id = first.get("ref").and_then(|r| r.as_i64())?;
-        let child = elements.get(&crate::types::key_of(kind, id))?;
-        return get_representative_coordinates(child, elements);
+        // The first member may hold no position (an empty relation, issue #561): try every member
+        // in order, so a root is not lost because a memberless relation comes first
+        for member in members {
+            let kind = member.get("type").and_then(|t| t.as_str()).unwrap_or("");
+            let Some(id) = member.get("ref").and_then(|r| r.as_i64()) else { continue };
+            if let Some(child) = elements.get(&crate::types::key_of(kind, id)) {
+                if let Some(coordinates) = get_coordinates_rec(child, elements, visited) {
+                    return Some(coordinates);
+                }
+            }
+        }
     }
     None
 }

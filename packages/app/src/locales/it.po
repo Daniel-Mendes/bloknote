@@ -1968,10 +1968,8 @@ msgstr[0] ""
 msgstr[1] ""
 msgstr[2] ""
 
-#. 0: unplaceable.join(", ")
-#: src/lib/components/shell/osm-changes.svelte
-msgid "{0}. Add routes or sectors to them, or move them inside an existing area — "
-msgstr ""
+#~ msgid "{0}. Add routes or sectors to them, or move them inside an existing area — "
+#~ msgstr ""
 
 #~ msgid "<0/> — Via ferrata routes (fixed-cable alpine routes), shown as a dedicated route style."
 #~ msgstr ""
@@ -5859,6 +5857,11 @@ msgstr ""
 #: src/lib/components/shell/sidebar/app-sections-sidebar.svelte
 #: src/lib/components/shell/sidebar/app-sections-sidebar.svelte
 msgid "Go back to the home page"
+msgstr ""
+
+#. 0: unplaceable.join(", ")
+#: src/lib/components/shell/osm-changes.svelte
+msgid "{0}. Add routes or sectors to them or to their parent sector, or move them inside an existing area — "
 msgstr ""
 
 #: src/routes/settings/account/accounts-tab.svelte

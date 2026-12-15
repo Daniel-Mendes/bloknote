@@ -511,3 +511,45 @@ fn segments_of_a_route_relation_and_their_points_get_positional_slugs() {
     assert!(out.iter().skip(1).all(|e| e.last().unwrap().part));
 }
 
+/// Helper of the issue #561 test: turns a json! value into an Obj element.
+fn as_obj(value: serde_json::Value) -> Obj {
+    value.as_object().cloned().unwrap()
+}
+
+/// The first member of a relation may hold no position (an empty relation, issue #561): the
+/// representative coordinates fall back to the next members instead of losing the whole root.
+#[test]
+fn representative_coordinates_fall_back_to_later_members() {
+    let empty_relation = as_obj(json!({
+        "type": "relation", "id": 2, "members": [],
+        "tags": { "sport": "climbing", "climbing": "area", "name": "Empty" },
+    }));
+    let placed_route = as_obj(json!({ "type": "node", "id": 3, "lat": 48.4, "lon": 2.6, "tags": {} }));
+    let root = as_obj(json!({
+        "type": "relation", "id": 1,
+        "members": [
+            { "type": "relation", "ref": 2, "role": "" },
+            { "type": "node", "ref": 3, "role": "" },
+        ],
+        "tags": { "sport": "climbing", "climbing": "area", "name": "Root" },
+    }));
+    let els = elements(&[empty_relation, placed_route, root.clone()]);
+    assert_eq!(
+        crate::static_api::get_representative_coordinates(&root, &els),
+        Some((2.6, 48.4))
+    );
+
+    // Every member is empty: no coordinates, and relation cycles must not recurse forever
+    let cyclic_a = as_obj(json!({
+        "type": "relation", "id": 4,
+        "members": [{ "type": "relation", "ref": 5, "role": "" }],
+        "tags": { "sport": "climbing", "name": "A" },
+    }));
+    let cyclic_b = as_obj(json!({
+        "type": "relation", "id": 5,
+        "members": [{ "type": "relation", "ref": 4, "role": "" }],
+        "tags": { "sport": "climbing", "name": "B" },
+    }));
+    let els = elements(&[cyclic_a.clone(), cyclic_b]);
+    assert_eq!(crate::static_api::get_representative_coordinates(&cyclic_a, &els), None);
+}
