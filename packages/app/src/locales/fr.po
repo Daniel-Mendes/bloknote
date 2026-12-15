@@ -146,6 +146,9 @@ msgstr "Horaires d'ouverture : {0}"
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
+#: src/lib/components/location-map.svelte
+#: src/lib/components/location-map.svelte
+#: src/lib/components/location-map.svelte
 msgid "FeatureCollection"
 msgstr "FeatureCollection"
 
@@ -161,11 +164,13 @@ msgstr "FeatureCollection"
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
+#: src/lib/components/location-map.svelte
 msgid "Feature"
 msgstr "Feature"
 
 #: src/lib/components/geo-heatmap.svelte
 #: src/lib/components/geo-heatmap.svelte
+#: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
@@ -203,6 +208,8 @@ msgstr "Sans nom"
 msgid "Route"
 msgstr "Voie"
 
+#: src/lib/components/location-map.svelte
+#: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/map-legend.svelte
 #: src/lib/components/shell/osm-changes.svelte
@@ -442,6 +449,7 @@ msgstr "Clé"
 msgid "Add"
 msgstr "Ajouter"
 
+#: src/lib/components/cliff-parent-picker.svelte
 #: src/lib/components/editable/editable-tags.svelte
 #: src/lib/components/map-add-dialog.svelte
 #: src/lib/components/map-add-dialog.svelte
@@ -3238,6 +3246,8 @@ msgstr ""
 #~ msgstr ""
 
 #: src/lib/components/location-map.svelte
+#: src/lib/components/location-map.svelte
+#: src/lib/components/location-map.svelte
 #: src/lib/components/shell/osm-changes.svelte
 msgid "Cliff"
 msgstr ""
@@ -5456,9 +5466,8 @@ msgstr ""
 msgid "Points: {0} → {1}"
 msgstr ""
 
-#: src/lib/components/location-map.svelte
-msgid "Drag to move, right-click to remove"
-msgstr ""
+#~ msgid "Drag to move, right-click to remove"
+#~ msgstr ""
 
 #: src/lib/components/location-map.svelte
 msgid "Click or drag to add a point here"
@@ -5862,6 +5871,90 @@ msgstr ""
 #. 0: unplaceable.join(", ")
 #: src/lib/components/shell/osm-changes.svelte
 msgid "{0}. Add routes or sectors to them or to their parent sector, or move them inside an existing area — "
+msgstr ""
+
+#: src/lib/components/location-map.svelte
+msgid "Drag to move, click to select the node, right-click to remove"
+msgstr ""
+
+#: src/lib/components/location-map.svelte
+msgid "Zoom in until the cliffs of the region are shown"
+msgstr ""
+
+#: src/lib/components/location-map.svelte
+#: src/lib/components/location-map.svelte
+msgid "Exit cliff editing"
+msgstr ""
+
+#: src/lib/components/location-map.svelte
+msgid "<0/> Pick parent sector"
+msgstr ""
+
+#. 0: selectedCliffIsBoulder ? "cliff" \\: "boulder"
+#: src/lib/components/location-map.svelte
+msgid "Change to {0}"
+msgstr ""
+
+#: src/lib/components/location-map.svelte
+msgid "Separate the way in two at this node"
+msgstr ""
+
+#: src/lib/components/location-map.svelte
+msgid "Pick an inner node of an open line"
+msgstr ""
+
+#: src/lib/components/location-map.svelte
+msgid "<0/> Split at node"
+msgstr ""
+
+#: src/lib/components/location-map.svelte
+msgid "<0/> Delete node"
+msgstr ""
+
+#: src/lib/components/location-map.svelte
+msgid "Drag the points to reshape, click a point to select it, click outside to exit."
+msgstr ""
+
+#. 0: cliffKey
+#: src/lib/components/cliff-parent-picker.svelte
+msgid "{0} becomes a member of"
+msgstr ""
+
+#: src/lib/components/cliff-parent-picker.svelte
+msgid "The cliff way becomes a member of"
+msgstr ""
+
+#: src/lib/components/cliff-parent-picker.svelte
+msgid "Pick the parent sector"
+msgstr ""
+
+#. 0: cliffKey ? `${cliffKey} becomes a member of` \\: "The cliff way becomes a member of"
+#: src/lib/components/cliff-parent-picker.svelte
+msgid "{0} the picked sector or crag. Regions cannot hold it directly."
+msgstr ""
+
+#: src/lib/components/cliff-parent-picker.svelte
+#: src/lib/components/cliff-parent-picker.svelte
+msgid "Search sectors by name"
+msgstr ""
+
+#: src/lib/components/cliff-parent-picker.svelte
+msgid "No loaded sector matches."
+msgstr ""
+
+#. 0: label
+#: src/lib/components/cliff-parent-picker.svelte
+msgid "Collapse {0}"
+msgstr ""
+
+#. 0: label
+#: src/lib/components/cliff-parent-picker.svelte
+msgid "Expand {0}"
+msgstr ""
+
+#. 0: label
+#: src/lib/components/cliff-parent-picker.svelte
+msgid "Attach the cliff way to {0}"
 msgstr ""
 
 #: src/routes/settings/account/accounts-tab.svelte

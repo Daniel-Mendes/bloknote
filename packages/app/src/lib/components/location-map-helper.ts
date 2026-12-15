@@ -13,9 +13,10 @@ export const VECTOR_STYLE = "https://tiles.openfreemap.org/styles/liberty";
 
 /**
  * Cliffs (issue #55) are only downloaded and drawn when the user zooms deep into the region of
- * the selected crag: there are too many of them to show worldwide.
+ * the selected crag: there are too many of them to show worldwide. Two zoom levels of margin
+ * before they disappear keep the surroundings visible while editing (issue #536).
  */
-export const CLIFFS_MIN_ZOOM = 18;
+export const CLIFFS_MIN_ZOOM = 16;
 
 /** Whether a feature is drawn as a clustered point marker (routes, empty areas/sectors, gyms) */
 export function isClusteredElement(feature: MapElementFeature): boolean {
@@ -165,7 +166,15 @@ export const ELEMENT_TYPE_LAYERS: Record<string, string[]> = {
   route: ["routes", "route-labels", "clusters", "cluster-count"],
   area: ["areas"],
   gym: ["gyms"],
-  cliff: ["cliffs", "cliff-points", "cliff-ways", "cliff-way-labels", "cliff-labels", "cliff-areas"],
+  cliff: [
+    "cliffs",
+    "cliff-points",
+    "cliff-ways",
+    "cliff-way-labels",
+    "cliff-labels",
+    "cliff-areas",
+    "cliff-edit-nodes",
+  ],
   sector: ["sectors-fill", "sectors-label"],
 };
 
@@ -524,6 +533,28 @@ export const CLIMBING_LAYERS: LayerSpecification[] = [
       "text-halo-color": "#ffffff",
       "text-halo-width": 1.5,
       "text-opacity": DIMMED_OPACITY,
+    },
+  },
+  {
+    // Nodes of every visible cliff way, selectable and draggable while a cliff is being edited
+    // (issue #536). One feature per unique node, pushed with the cliff-points source data.
+    id: "cliff-edit-nodes",
+    type: "circle",
+    source: "cliff-edit-nodes",
+    minzoom: CLIFFS_MIN_ZOOM,
+    filter: ["==", ["geometry-type"], "Point"],
+    paint: {
+      "circle-radius": ["case", ["boolean", ["get", "selected"], false], 5.5, ["boolean", ["get", "pending"], false], 4, 3.5],
+      "circle-color": [
+        "case",
+        ["boolean", ["get", "selected"], false],
+        "#2563eb",
+        ["boolean", ["get", "pending"], false],
+        "#d97706",
+        "#78350f",
+      ],
+      "circle-stroke-color": "#ffffff",
+      "circle-stroke-width": 1.5,
     },
   },
   {

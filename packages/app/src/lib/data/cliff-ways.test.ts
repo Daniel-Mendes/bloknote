@@ -4,6 +4,7 @@ import { OsmUser } from "./network/osm.svelte.js";
 import {
   cliffWayCoordinates,
   cliffWayEntry,
+  changeCliffWayKind,
   cliffWayKey,
   cliffWayKind,
   createdCliffWays,
@@ -17,6 +18,7 @@ import {
   registerStaticCliffWay,
   resetCliffWaysForTests,
   revertCliffWayChange,
+  splitCliffWayAtNode,
   unregisterCreatedCliffWay,
 } from "./cliff-ways.svelte.js";
 import { UndoableCliffWayCreate } from "./undo/actions.js";
@@ -284,5 +286,90 @@ describe("edited cliff ways", () => {
     vi.mocked(getFeatures).mockRejectedValue(new Error("offline"));
     expect(await ensureCliffWayVersioned(key)).toBe(false);
     expect(cliffWayEntry(key)!.static).toBe(true);
+  });
+});
+
+describe("splitting and re-kindling cliff ways (issue #536)", () => {
+  const mockWayFetch = () =>
+    vi.mocked(getFeatures).mockImplementation((type, ids) =>
+      Promise.resolve(
+        type === "way"
+          ? [makeWay(50, [a, b, c])]
+          : ((ids as (string | number)[]).map((id) => [a, b, c].find((n) => n.id === id)!) as never),
+      ),
+    );
+
+  it("splits a cliff way at a node, duplicating it instead of sharing it", async () => {
+    mockWayFetch();
+    const osmUser = new OsmUser();
+    await fetchCliffWayGeometry(50);
+    const newKey = splitCliffWayAtNode(osmUser, "cliff/w50", 2);
+    expect(newKey).toMatch(/^cliff\/w-\d+$/);
+
+    // The original way keeps the nodes up to the split one, the new one starts there
+    expect(cliffWayEntry("cliff/w50")!.way.nodes).toEqual([1, 2]);
+    const created = createdCliffWays.get(newKey!)!;
+    expect(created.way.nodes[0]).not.toBe(2);
+    expect(created.way.nodes.slice(1)).toEqual([3]);
+    // The duplicate sits at the same position as the selected node
+    const duplicate = created.nodes.find((node) => node.id === created.way.nodes[0])!;
+    expect(duplicate.lat).toBe(b.lat);
+    expect(duplicate.lon).toBe(b.lon);
+
+    // The original way is modified, the new way and its duplicate node are creations
+    expect(osmUser.changes.has("cliff/w50")).toBe(true);
+    expect(osmUser.changes.has(newKey!)).toBe(true);
+    expect(osmUser.changes.has(`cliff/n${duplicate.id}`)).toBe(true);
+
+    // Reverting the split restores the original way and drops the new one entirely
+    revertCliffWayChange(osmUser, newKey!);
+    expect(createdCliffWays.has(newKey!)).toBe(false);
+    revertCliffWayChange(osmUser, "cliff/w50");
+    expect(cliffWayEntry("cliff/w50")!.way.nodes).toEqual([1, 2, 3]);
+    expect(osmUser.changes.size).toBe(0);
+  });
+
+  it("refuses to split at an endpoint or inside a closed ring", async () => {
+    mockWayFetch();
+    const osmUser = new OsmUser();
+    await fetchCliffWayGeometry(50);
+    expect(splitCliffWayAtNode(osmUser, "cliff/w50", 1)).toBeUndefined();
+    expect(splitCliffWayAtNode(osmUser, "cliff/w50", 3)).toBeUndefined();
+    expect(osmUser.changes.size).toBe(0);
+
+    const action = new UndoableCliffWayCreate(osmUser, "boulder", [
+      { lat: 48.4, lon: 2.6 },
+      { lat: 48.41, lon: 2.61 },
+      { lat: 48.42, lon: 2.62 },
+    ]);
+    action.do();
+    const ring = createdCliffWays.get(action.key)!;
+    expect(splitCliffWayAtNode(osmUser, action.key, ring.nodes[1]!.id)).toBeUndefined();
+  });
+
+  it("changes a cliff into a boulder, closing the ring and moving the pending changes", async () => {
+    mockWayFetch();
+    const osmUser = new OsmUser();
+    await fetchCliffWayGeometry(50);
+    insertCliffWayPoint(osmUser, "cliff/w50", 1, { lat: 48.405, lon: 2.605 });
+    const addedNode = cliffWayEntry("cliff/w50")!.nodes.find((node) => node.id < 0)!;
+
+    const newKey = changeCliffWayKind(osmUser, "cliff/w50", "boulder");
+    expect(newKey).toBe("rock/w50");
+    const entry = cliffWayEntry(newKey!)!;
+    expect(entry.way.tags).toEqual({ natural: "stone", sport: "climbing", climbing: "boulder" });
+    expect(entry.way.nodes[0]).toBe(entry.way.nodes.at(-1));
+    // The old key is gone, and the pending point creation followed the way
+    expect(cliffWayEntry("cliff/w50")).toBeUndefined();
+    expect(osmUser.changes.has(newKey!)).toBe(true);
+    expect(osmUser.changes.has(`cliff/n${addedNode.id}`)).toBe(false);
+    expect(osmUser.changes.has(`rock/n${addedNode.id}`)).toBe(true);
+
+    // And back: the ring reopens and the cliff attributes are restored
+    const restoredKey = changeCliffWayKind(osmUser, newKey!, "cliff");
+    expect(restoredKey).toBe("cliff/w50");
+    const restored = cliffWayEntry(restoredKey!)!;
+    expect(restored.way.tags).toEqual({ natural: "cliff" });
+    expect(restored.way.nodes[0]).not.toBe(restored.way.nodes.at(-1));
   });
 });

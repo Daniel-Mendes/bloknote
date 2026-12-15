@@ -51,11 +51,15 @@
   import { findRoutePartPairs, isRouteBottom, isRouteTop, routeCompanionsBySlug } from "#lib/data/parse/route-parts.js";
   import { moveCliffNode } from "#lib/data/cliffs.svelte.js";
   import {
+    changeCliffWayKind,
     cliffWayEntry,
     ensureCliffWayVersioned,
     insertCliffWayPoint,
     moveCliffWayNode,
+    splitCliffWayAtNode,
   } from "#lib/data/cliff-ways.svelte.js";
+  import { setSelectedCliff } from "#lib/components/selected-cliff.svelte.js";
+  import CliffParentPicker from "#lib/components/cliff-parent-picker.svelte";
   import { moveWayNode } from "#lib/data/route-ways.svelte.js";
   import type { OsmNode } from "osm-api";
   import AreaKindPicker from "./area-kind-picker.svelte";
@@ -362,8 +366,9 @@
     cancelAdding();
   }
 
-  // Cliffs of the region, shown on the map at high zoom while a crag is selected (issue #55)
-  const showCliffs = $derived(itemType === "area");
+  // Cliffs of the region under the camera are shown on the map at any place, as soon as the
+  // camera is deep enough for the region to be known (issue #536)
+  const showCliffs = $derived(true);
 
   /** The "Add" menu of the map: routes, crags, boulders and cliffs can be added from any place */
   const addFeatures = $derived.by(() => {
@@ -381,7 +386,40 @@
       },
     };
   });
-  const cliffsEditable = $derived(showCliffs && appState.osmUser.loggedIn === true);
+  const cliffsEditable = $derived(appState.osmUser.loggedIn === true);
+
+  /** Parent picker of the cliff way being edited (issue #536) */
+  let pickParentOpen = $state(false);
+  let pickParentKey = $state<string>();
+
+  function onCliffWayPickParent(key: string) {
+    pickParentKey = key;
+    pickParentOpen = true;
+  }
+
+  function onCliffWayPicked(slug: string) {
+    if (pickParentKey) appState.moveCliffWayToSector(pickParentKey, slug);
+  }
+
+  /** Toggles the selected cliff way between cliff and boulder (issue #536) */
+  async function onCliffWayChangeKind(key: string) {
+    if (!(await ensureCliffWayVersioned(key))) {
+      console.warn(`Could not fetch the current state of ${key} from the OSM API: the change was not recorded`);
+      return;
+    }
+    const target = key.startsWith("rock/") ? "cliff" : "boulder";
+    const newKey = changeCliffWayKind(appState.osmUser, key, target);
+    if (newKey) setSelectedCliff(newKey);
+  }
+
+  /** Splits the cliff way in two at the selected node (issue #536) */
+  async function onCliffWaySplit(key: string, nodeId: number) {
+    if (!(await ensureCliffWayVersioned(key))) {
+      console.warn(`Could not fetch the current state of ${key} from the OSM API: the split was not recorded`);
+      return;
+    }
+    splitCliffWayAtNode(appState.osmUser, key, nodeId);
+  }
 
   function onCliffMove(ref: string, position: { lat: number; lon: number }) {
     void moveCliffNode(appState.osmUser, ref, position);
@@ -643,6 +681,9 @@
           oncliffwaymove={cliffsEditable ? onCliffWayMove : undefined}
           oncliffwayaddpoint={cliffsEditable ? onCliffWayAddPoint : undefined}
           oncliffwaydeletepoint={cliffsEditable ? onCliffWayDeletePoint : undefined}
+          oncliffwaypickparent={cliffsEditable ? onCliffWayPickParent : undefined}
+          oncliffwaychangekind={cliffsEditable ? onCliffWayChangeKind : undefined}
+          oncliffwaysplit={cliffsEditable ? onCliffWaySplit : undefined}
           routeWays={routeWayIds}
           wayEditable={wayNodesEditable}
           onwaynodemove={wayNodesEditable ? onWayNodeMove : undefined}
@@ -651,6 +692,12 @@
       {#if editable && coordinates}
         <p class="text-xs text-muted-foreground">Drag the marker on the map to move the route.</p>
       {/if}
+      <CliffParentPicker
+        bind:open={pickParentOpen}
+        cliffKey={pickParentKey}
+        initialSlug={itemSlug}
+        onpicked={onCliffWayPicked}
+      />
       <MapAddDialog
         bind:open={addDialogOpen}
         kind={addDialogKind}

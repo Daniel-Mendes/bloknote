@@ -146,6 +146,9 @@ msgstr "Opening hours: {0}"
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
+#: src/lib/components/location-map.svelte
+#: src/lib/components/location-map.svelte
+#: src/lib/components/location-map.svelte
 msgid "FeatureCollection"
 msgstr "FeatureCollection"
 
@@ -161,11 +164,13 @@ msgstr "FeatureCollection"
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
+#: src/lib/components/location-map.svelte
 msgid "Feature"
 msgstr "Feature"
 
 #: src/lib/components/geo-heatmap.svelte
 #: src/lib/components/geo-heatmap.svelte
+#: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
@@ -203,6 +208,8 @@ msgstr "Unnamed"
 msgid "Route"
 msgstr "Route"
 
+#: src/lib/components/location-map.svelte
+#: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/map-legend.svelte
 #: src/lib/components/shell/osm-changes.svelte
@@ -442,6 +449,7 @@ msgstr "Key"
 msgid "Add"
 msgstr "Add"
 
+#: src/lib/components/cliff-parent-picker.svelte
 #: src/lib/components/editable/editable-tags.svelte
 #: src/lib/components/map-add-dialog.svelte
 #: src/lib/components/map-add-dialog.svelte
@@ -3235,6 +3243,8 @@ msgstr "Unrecognized format: expected a logbook CSV from MountainProject, TheCra
 #~ msgstr "{0} route"
 
 #: src/lib/components/location-map.svelte
+#: src/lib/components/location-map.svelte
+#: src/lib/components/location-map.svelte
 #: src/lib/components/shell/osm-changes.svelte
 msgid "Cliff"
 msgstr "Cliff"
@@ -5449,9 +5459,8 @@ msgstr "{0} points"
 msgid "Points: {0} → {1}"
 msgstr "Points: {0} → {1}"
 
-#: src/lib/components/location-map.svelte
-msgid "Drag to move, right-click to remove"
-msgstr "Drag to move, right-click to remove"
+#~ msgid "Drag to move, right-click to remove"
+#~ msgstr "Drag to move, right-click to remove"
 
 #: src/lib/components/location-map.svelte
 msgid "Click or drag to add a point here"
@@ -5856,6 +5865,90 @@ msgstr "Go back to the home page"
 #: src/lib/components/shell/osm-changes.svelte
 msgid "{0}. Add routes or sectors to them or to their parent sector, or move them inside an existing area — "
 msgstr "{0}. Add routes or sectors to them or to their parent sector, or move them inside an existing area — "
+
+#: src/lib/components/location-map.svelte
+msgid "Drag to move, click to select the node, right-click to remove"
+msgstr "Drag to move, click to select the node, right-click to remove"
+
+#: src/lib/components/location-map.svelte
+msgid "Zoom in until the cliffs of the region are shown"
+msgstr "Zoom in until the cliffs of the region are shown"
+
+#: src/lib/components/location-map.svelte
+#: src/lib/components/location-map.svelte
+msgid "Exit cliff editing"
+msgstr "Exit cliff editing"
+
+#: src/lib/components/location-map.svelte
+msgid "<0/> Pick parent sector"
+msgstr "<0/> Pick parent sector"
+
+#. 0: selectedCliffIsBoulder ? "cliff" \\: "boulder"
+#: src/lib/components/location-map.svelte
+msgid "Change to {0}"
+msgstr "Change to {0}"
+
+#: src/lib/components/location-map.svelte
+msgid "Separate the way in two at this node"
+msgstr "Separate the way in two at this node"
+
+#: src/lib/components/location-map.svelte
+msgid "Pick an inner node of an open line"
+msgstr "Pick an inner node of an open line"
+
+#: src/lib/components/location-map.svelte
+msgid "<0/> Split at node"
+msgstr "<0/> Split at node"
+
+#: src/lib/components/location-map.svelte
+msgid "<0/> Delete node"
+msgstr "<0/> Delete node"
+
+#: src/lib/components/location-map.svelte
+msgid "Drag the points to reshape, click a point to select it, click outside to exit."
+msgstr "Drag the points to reshape, click a point to select it, click outside to exit."
+
+#. 0: cliffKey
+#: src/lib/components/cliff-parent-picker.svelte
+msgid "{0} becomes a member of"
+msgstr "{0} becomes a member of"
+
+#: src/lib/components/cliff-parent-picker.svelte
+msgid "The cliff way becomes a member of"
+msgstr "The cliff way becomes a member of"
+
+#: src/lib/components/cliff-parent-picker.svelte
+msgid "Pick the parent sector"
+msgstr "Pick the parent sector"
+
+#. 0: cliffKey ? `${cliffKey} becomes a member of` \\: "The cliff way becomes a member of"
+#: src/lib/components/cliff-parent-picker.svelte
+msgid "{0} the picked sector or crag. Regions cannot hold it directly."
+msgstr "{0} the picked sector or crag. Regions cannot hold it directly."
+
+#: src/lib/components/cliff-parent-picker.svelte
+#: src/lib/components/cliff-parent-picker.svelte
+msgid "Search sectors by name"
+msgstr "Search sectors by name"
+
+#: src/lib/components/cliff-parent-picker.svelte
+msgid "No loaded sector matches."
+msgstr "No loaded sector matches."
+
+#. 0: label
+#: src/lib/components/cliff-parent-picker.svelte
+msgid "Collapse {0}"
+msgstr "Collapse {0}"
+
+#. 0: label
+#: src/lib/components/cliff-parent-picker.svelte
+msgid "Expand {0}"
+msgstr "Expand {0}"
+
+#. 0: label
+#: src/lib/components/cliff-parent-picker.svelte
+msgid "Attach the cliff way to {0}"
+msgstr "Attach the cliff way to {0}"
 
 #: src/routes/settings/account/accounts-tab.svelte
 msgid "Connected as <0/> · records are stored in your Atmosphere repository (PDS) · <1>browse your data on pds.ls</1>"

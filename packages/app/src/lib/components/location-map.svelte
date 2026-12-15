@@ -63,7 +63,12 @@
     type CliffWayGeometry,
   } from "#lib/data/cliff-ways.svelte.js";
   import { getFallbackCoordinates } from "#lib/data/route-location.js";
-  import { cliffSelection, setSelectedCliff } from "./selected-cliff.svelte.js";
+  import {
+    findCandidateRegionSlugs,
+    loadHierarchyIndex,
+    pickBestRegionSlug,
+  } from "#lib/data/region-locator.svelte.js";
+  import { cliffSelection, setSelectedCliff, setSelectedCliffNode } from "./selected-cliff.svelte.js";
   import MapLegend from "./map-legend.svelte";
   import ClusterChartPreview from "./cluster-chart-preview.svelte";
 
@@ -137,9 +142,7 @@
 
   let cliffLayerEnabled = $state(false);
   let cliffEditingEnabled = $state(false);
-  /** Slug of the item the cliff layer is currently bound to */
-  let cliffSlug = "";
-  /** Cliffs of the region of the current crag, downloaded at high zoom */
+  /** Cliffs of the region under the camera, downloaded once the camera is deep enough (issue #536) */
   let cliffs: CliffPoint[] = $state.raw([]);
   /** Ref of a cliff node being dragged, with its live position */
   let draggingCliff: { ref: string; lon: number; lat: number } | undefined = $state.raw();
@@ -152,10 +155,14 @@
     | ((key: string, index: number, position: { lat: number; lon: number }) => void)
     | undefined;
   let currentOnCliffWayDeletePoint: ((key: string, nodeId: number) => void) | undefined;
+  let currentOnCliffWayPickParent: ((key: string) => void) | undefined;
+  let currentOnCliffWayChangeKind: ((key: string) => void) | undefined;
+  let currentOnCliffWaySplit: ((key: string, nodeId: number) => void) | undefined;
 
-  /** Key of the selected cliff (`cliff/n123` point, `cliff/w123` line or `rock/w-4` boulder) */
-  /** Node id of a cliff way node being dragged, with its live position */
-  let draggingCliffWayNode: { nodeId: number; lon: number; lat: number } | undefined = $state.raw();
+  /** Node id of a cliff way node being dragged, with the way holding it and the live position */
+  let draggingCliffWayNode:
+    | { key: string; nodeId: number; lon: number; lat: number }
+    | undefined = $state.raw();
   /** DOM markers of the selected cliff: one draggable marker per point, plus point insertion buttons */
   let cliffEditMarkers: Marker[] = [];
   /** The two insertion markers of the open ends: kept a few pixels beyond the endpoint in screen
@@ -195,10 +202,16 @@
       // Cliff ways are drawn as lines with their real geometry (issues #246, #473): the full way
       // nodes are fetched from OSM when the static cliffs.json only carries a decimated path.
       // A dragged cliff overrides the geometry with a single point at the live position.
-      const edited = point.id.startsWith("w") ? editedCliffWays.get(`cliff/${point.id}`) : undefined;
-      if (edited) {
-        features.push(cliffWayFeature(`cliff/${point.id}`, point.name ?? "", false, edited));
-        continue;
+      if (point.id.startsWith("w")) {
+        // Every visible way gets a working copy right away, so its nodes are known and can be
+        // selected and dragged while a cliff is being edited (issue #536)
+        const key = `cliff/${point.id}`;
+        if (!cliffWayEntry(key)) registerStaticCliffWay(key, point);
+        const edited = cliffWayEntry(key);
+        if (edited) {
+          features.push(cliffWayFeature(key, point.name ?? "", false, edited));
+          continue;
+        }
       }
       const dragging = draggingCliff?.ref === point.id ? draggingCliff : undefined;
       if (!dragging && point.geometry && point.geometry.length > 1) {
@@ -227,28 +240,93 @@
     return { type: "FeatureCollection", features };
   }
 
+  /**
+   * One point feature per unique node of every visible cliff way (issue #536): the layer makes
+   * all the visible cliff nodes selectable and draggable while a cliff is being edited, not only
+   * the nodes of the selected way. Empty while no cliff is being edited.
+   */
+  function cliffEditNodeFeatures(): FeatureCollection {
+    const features: Feature[] = [];
+    if (!cliffEditingEnabled) return { type: "FeatureCollection", features };
+    const pushNodes = (key: string, entry: CliffWayGeometry) => {
+      const closed = entry.way.nodes.length > 2 && entry.way.nodes[0] === entry.way.nodes.at(-1);
+      const coordinates = cliffWayCoordinates(entry);
+      const unique = closed ? coordinates.slice(0, -1) : coordinates;
+      unique.forEach((position, index) => {
+        const nodeId = entry.way.nodes[index]!;
+        features.push({
+          type: "Feature" as const,
+          geometry: { type: "Point" as const, coordinates: position },
+          properties: {
+            key,
+            nodeId,
+            elementType: "cliff-edit-node",
+            selected: cliffSelection.key === key && cliffSelection.nodeId === nodeId,
+            pending: nodeId < 0 || movedCliffWayNodes.has(nodeId),
+          },
+        });
+      });
+    };
+    for (const point of cliffs) {
+      if (!point.id.startsWith("w")) continue;
+      const entry = cliffWayEntry(`cliff/${point.id}`);
+      if (entry) pushNodes(`cliff/${point.id}`, entry);
+    }
+    for (const [key, entry] of createdCliffWays) pushNodes(key, entry);
+    return { type: "FeatureCollection", features };
+  }
+
   function refreshCliffSource() {
-    const source = shared?.map.getSource<GeoJSONSource>("cliff-points");
-    source?.setData(cliffFeatures());
+    const map = shared?.map;
+    if (!map) return;
+    map.getSource<GeoJSONSource>("cliff-points")?.setData(cliffFeatures());
+    map.getSource<GeoJSONSource>("cliff-edit-nodes")?.setData(cliffEditNodeFeatures());
   }
 
   /** Region whose cliffs were loaded, to avoid reloading on every move */
   let loadedRegion = "";
 
+  /** Resolves the region slug under the map center, reusing the previous answer while the camera
+   * barely moved: the hierarchy walk runs on every moveend otherwise (issue #536) */
+  let regionResolution: { lon: number; lat: number; slug: string | undefined } | undefined;
+
+  async function regionUnderMapCenter(map: MapLibreMap): Promise<string | undefined> {
+    const center = map.getCenter();
+    const previous = regionResolution;
+    if (previous && Math.abs(previous.lon - center.lng) < 0.02 && Math.abs(previous.lat - center.lat) < 0.02) {
+      return previous.slug;
+    }
+    const index = await loadHierarchyIndex();
+    const candidates = index ? findCandidateRegionSlugs(index, center.lng, center.lat) : [];
+    const slug = index ? pickBestRegionSlug(candidates, index) : undefined;
+    regionResolution = { lon: center.lng, lat: center.lat, slug };
+    return slug;
+  }
+
   async function loadRegionCliffs(map: MapLibreMap) {
     if (!cliffLayerEnabled || map.getZoom() < CLIFFS_MIN_ZOOM) return;
-    if (loadedRegion === cliffSlug) return;
-    loadedRegion = cliffSlug;
-    const data = await getRegionCliffs(cliffSlug);
-    // The user may have navigated to another item while the download ran
-    if (loadedRegion !== cliffSlug) return;
+    // The cliffs of the region the camera is zoomed into are shown, whether or not a crag is
+    // selected (issue #536): the region is resolved from the region boundaries
+    const region = await regionUnderMapCenter(map);
+    if (!region) {
+      if (loadedRegion) {
+        loadedRegion = "";
+        cliffs = [];
+        refreshCliffSource();
+      }
+      return;
+    }
+    if (loadedRegion === region) return;
+    const data = await getRegionCliffs(region);
+    // The camera may have moved to another region while the download ran
+    if (loadedRegion !== region) return;
     cliffs = data?.cliffs ?? [];
     refreshCliffSource();
   }
 
   function updateCliffLayerVisibility() {
     if (!shared?.map || !shared.map.getLayer("cliff-points")) return;
-    for (const layer of ["cliff-points", "cliff-ways", "cliff-way-labels", "cliff-areas"]) {
+    for (const layer of ["cliff-points", "cliff-ways", "cliff-way-labels", "cliff-areas", "cliff-edit-nodes"]) {
       if (shared.map.getLayer(layer)) {
         shared.map.setLayoutProperty(layer, "visibility", cliffLayerEnabled ? "visible" : "none");
       }
@@ -375,7 +453,17 @@
 
     const addVertexMarker = (position: [number, number], nodeId: number) => {
       const element = cliffVertexElement(created);
-      element.title = "Drag to move, right-click to remove";
+      if (cliffSelection.nodeId === nodeId) element.classList.add("selected");
+      element.title = "Drag to move, click to select the node, right-click to remove";
+      // Clicking a node selects it: the toolbar then offers to split the way there or to delete
+      // the node (issue #536)
+      element.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setSelectedCliffNode(nodeId);
+        refreshCliffSelection(map);
+        refreshCliffSource();
+      });
       element.addEventListener("contextmenu", (e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -389,7 +477,7 @@
         .addTo(map);
       marker.on("drag", () => {
         const lngLat = marker.getLngLat();
-        draggingCliffWayNode = { nodeId, lon: lngLat.lng, lat: lngLat.lat };
+        draggingCliffWayNode = { key, nodeId, lon: lngLat.lng, lat: lngLat.lat };
         refreshCliffSource();
         refreshSelectedCliffSource(map);
       });
@@ -397,7 +485,7 @@
         const drag = draggingCliffWayNode;
         draggingCliffWayNode = undefined;
         const lngLat = marker.getLngLat();
-        if (drag?.nodeId === nodeId) {
+        if (drag?.key === key && drag.nodeId === nodeId) {
           currentOnCliffWayMove?.(key, nodeId, { lat: lngLat.lat, lon: lngLat.lng });
         }
         refreshCliffSource();
@@ -478,6 +566,45 @@
         draggingCliff = undefined;
         if (drag?.ref === ref) currentOnCliffMove?.(ref, { lat: drag.lat, lon: drag.lon });
         else refreshCliffSource();
+      },
+      { once: true },
+    );
+  }
+
+  /**
+   * Starts dragging a node of any visible cliff way (issue #536): all the visible cliff nodes are
+   * selectable and draggable while a cliff is being edited, not only the nodes of the selected
+   * one. The move is recorded through the same callback as the selected way's nodes, which
+   * fetches the current OSM versions of static copies first.
+   */
+  function onCliffWayNodeMouseDown(map: MapLibreMap, e: MapLayerMouseEvent) {
+    const properties = e.features?.[0]?.properties as { key?: string; nodeId?: number } | undefined;
+    const key = properties?.key;
+    const nodeId = properties?.nodeId;
+    if (!cliffEditingEnabled || !key || nodeId === undefined || e.originalEvent?.button !== 0) return;
+    e.preventDefault();
+    // Freeze the camera while the node is dragged, like the draggable markers do
+    map.dragPan.disable();
+    map.getCanvas().style.cursor = "grabbing";
+    const onMove = (ev: MapMouseEvent) => {
+      draggingCliffWayNode = { key, nodeId, lon: ev.lngLat.lng, lat: ev.lngLat.lat };
+      refreshCliffSource();
+      refreshSelectedCliffSource(map);
+    };
+    map.on("mousemove", onMove);
+    window.addEventListener(
+      "mouseup",
+      () => {
+        map.off("mousemove", onMove);
+        map.dragPan.enable();
+        map.getCanvas().style.cursor = "";
+        const drag = draggingCliffWayNode;
+        draggingCliffWayNode = undefined;
+        if (drag?.key === key && drag.nodeId === nodeId) {
+          currentOnCliffWayMove?.(key, nodeId, { lat: drag.lat, lon: drag.lon });
+        }
+        refreshCliffSource();
+        refreshSelectedCliffSource(map);
       },
       { once: true },
     );
@@ -876,6 +1003,13 @@
         data: { type: "FeatureCollection", features: [] },
       });
     }
+    if (!map.getSource("cliff-edit-nodes")) {
+      // Nodes of the visible cliff ways, selectable and draggable while editing (issue #536)
+      map.addSource("cliff-edit-nodes", {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: [] },
+      });
+    }
     if (!map.getSource("cliff-selected")) {
       // Highlighted line of the cliff way being edited (issue #473)
       map.addSource("cliff-selected", {
@@ -980,6 +1114,10 @@
       if (!this.container || !this.menu) return;
       this.container.hidden = !addFeaturesState;
       this.button?.setAttribute("aria-checked", String(addFeaturesState?.active != null));
+      // Cliffs and boulders can only be drawn where the cliffs are actually shown: their nodes
+      // and lines must be visible to draw consistent geometry (issue #536)
+      const cliffsShown =
+        cliffLayerEnabled && !!shared?.map && shared.map.getZoom() >= CLIFFS_MIN_ZOOM && cliffs.length > 0;
       this.menu.replaceChildren();
       for (const kind of addFeaturesState?.kinds ?? []) {
         const item = document.createElement("button");
@@ -987,6 +1125,10 @@
         item.setAttribute("role", "menuitem");
         item.textContent = ADD_KIND_LABELS[kind];
         if (addFeaturesState?.active === kind) item.classList.add("active");
+        if ((kind === "cliff" || kind === "boulder") && !cliffsShown) {
+          item.disabled = true;
+          item.title = "Zoom in until the cliffs of the region are shown";
+        }
         item.onclick = () => {
           this.menu?.classList.add("hidden");
           addFeaturesState?.start(kind);
@@ -1732,12 +1874,27 @@
         const cliffHit = cliffLayerEnabled
           ? map.queryRenderedFeatures(e.point, { layers: CLIFF_HIT_LAYERS })[0]
           : undefined;
+        // Clicking a cliff way node selects that node: the toolbar then offers to split the way
+        // there or to delete the node (issue #536). The generic cliff branch below would reset
+        // the node selection, so the node layer is handled on its own.
+        if (
+          cliffEditingEnabled &&
+          map.getLayer("cliff-edit-nodes") &&
+          map.queryRenderedFeatures(e.point, { layers: ["cliff-edit-nodes"] }).length > 0
+        ) {
+          return;
+        }
         if (cliffHit) {
           const ref = cliffHit.properties?.ref as string | undefined;
           if (cliffEditingEnabled && ref) {
             popup.remove();
-            setSelectedCliff(ref);
-            refreshCliffSelection(map);
+            // Clicking a cliff makes it the one being edited; clicking another cliff switches,
+            // and nothing navigates while editing (issue #536)
+            if (cliffSelection.key !== ref) {
+              setSelectedCliff(ref);
+              refreshCliffSelection(map);
+            }
+            return;
           } else {
             popup
               .setLngLat(e.lngLat)
@@ -1746,9 +1903,18 @@
           }
           return;
         }
+        // Clicking outside while editing: a selected node is unselected first, so the whole cliff
+        // is selected again; another click outside exits cliff editing (issue #536)
+        if (cliffSelection.nodeId !== undefined) {
+          setSelectedCliffNode(undefined);
+          refreshCliffSelection(map);
+          refreshCliffSource();
+          return;
+        }
         if (cliffSelection.key) {
           setSelectedCliff(undefined);
           refreshCliffSelection(map);
+          return;
         }
         // A plain click on the map dismisses the active selection
         if (activeSelectionSlugs.length > 0) clearSidebarSelection?.();
@@ -1768,6 +1934,28 @@
       });
       map.on("mouseleave", "cliff-points", () => {
         if (!draggingCliff) map.getCanvas().style.cursor = "";
+      });
+
+      // Dragging a node of any visible cliff way moves it, and clicking one selects it (issue #536)
+      map.on("mousedown", "cliff-edit-nodes", (e) => onCliffWayNodeMouseDown(map, e));
+      map.on("mouseenter", "cliff-edit-nodes", () => {
+        if (!draggingCliffWayNode) map.getCanvas().style.cursor = "pointer";
+      });
+      map.on("mouseleave", "cliff-edit-nodes", () => {
+        if (!draggingCliffWayNode) map.getCanvas().style.cursor = "";
+      });
+      map.on("click", "cliff-edit-nodes", (e) => {
+        if (!cliffEditingEnabled) return;
+        const properties = e.features?.[0]?.properties as { key?: string; nodeId?: number } | undefined;
+        if (!properties?.key || properties.nodeId === undefined) return;
+        // Selecting a node of another cliff makes that cliff the one being edited
+        if (cliffSelection.key !== properties.key) {
+          setSelectedCliff(properties.key);
+          refreshCliffSelection(map);
+        }
+        setSelectedCliffNode(properties.nodeId);
+        refreshCliffSelection(map);
+        refreshCliffSource();
       });
 
       // Dragging a node of the currently open route way moves it (issue #375)
@@ -1791,6 +1979,8 @@
         void loadRegionCliffs(map);
         // Elements are (re)loaded for the viewport the camera landed on (issue #518)
         void loadMapElements(map);
+        // The cliff/boulder entries of the Add menu follow the cliffs being shown (issue #536)
+        syncAddFeaturesControl();
       });
     });
 
@@ -1854,6 +2044,7 @@
   import { onMount, type Snippet } from "svelte";
   import type { GeographicFolderElement } from "@bloknote/common";
   import { getSidebarSelection } from "./shell/sidebar/selection.svelte";
+  import { Button } from "#components/ui/button/index.js";
 
   let {
     currentSlug = "",
@@ -1882,6 +2073,9 @@
     oncliffwaymove,
     oncliffwayaddpoint,
     oncliffwaydeletepoint,
+    oncliffwaypickparent,
+    oncliffwaychangekind,
+    oncliffwaysplit,
     routeWays = [],
     wayEditable = false,
     onwaynodemove,
@@ -1921,6 +2115,12 @@
     oncliffwayaddpoint?: (key: string, index: number, position: { lat: number; lon: number }) => void;
     /** Records the removal of a point from a cliff way (issue #473 feedback) */
     oncliffwaydeletepoint?: (key: string, nodeId: number) => void;
+    /** Opens the parent picker for a cliff way (issue #536) */
+    oncliffwaypickparent?: (key: string) => void;
+    /** Toggles a cliff way between cliff and boulder (issue #536) */
+    oncliffwaychangekind?: (key: string) => void;
+    /** Splits a cliff way in two at one of its nodes (issue #536) */
+    oncliffwaysplit?: (key: string, nodeId: number) => void;
     /** Ids of the route ways (children of the current item) drawn as lines on the map (issue #375) */
     routeWays?: number[];
     /** When set, the nodes of the currently open route way can be dragged (issue #375) */
@@ -1939,6 +2139,48 @@
   );
 
   const selection = getSidebarSelection();
+
+  /** True while a cliff is being edited on the map: the standard controls make room for the
+   * editing toolbar, and clicking outside exits (issue #536) */
+  const editingCliff = $derived(cliffEditingEnabled && cliffSelection.key !== undefined);
+  /** The selected cliff way, when the selection is a way (point cliffs only drag) */
+  const selectedCliffWay = $derived.by(() => {
+    const key = cliffSelection.key;
+    if (!key || !key.includes("/w")) return undefined;
+    return cliffWayEntry(key);
+  });
+  const selectedCliffIsBoulder = $derived(cliffSelection.key?.startsWith("rock/") ?? false);
+  /** Splitting needs an inner node of an open line: rings and endpoints cannot split (issue #536) */
+  const canSplitSelectedNode = $derived.by(() => {
+    const entry = selectedCliffWay;
+    const nodeId = cliffSelection.nodeId;
+    if (!entry || nodeId === undefined) return false;
+    const ids = entry.way.nodes;
+    const closed = ids.length > 2 && ids[0] === ids.at(-1);
+    const at = ids.indexOf(nodeId);
+    return !closed && at > 0 && at < ids.length - 1;
+  });
+
+  function exitCliffEditing() {
+    setSelectedCliff(undefined);
+    if (shared?.map) {
+      refreshCliffSelection(shared.map);
+      refreshCliffSource();
+    }
+  }
+
+  function deleteSelectedNode() {
+    const key = cliffSelection.key;
+    const nodeId = cliffSelection.nodeId;
+    if (!key || nodeId === undefined) return;
+    currentOnCliffWayDeletePoint?.(key, nodeId);
+    setSelectedCliffNode(undefined);
+    if (shared?.map) {
+      refreshCliffSelection(shared.map);
+      refreshCliffSource();
+      refreshSelectedCliffSource(shared.map);
+    }
+  }
 
   // The lasso and the sidebar share the same selection: both highlight on the map and the tree
   $effect(() => {
@@ -2307,8 +2549,8 @@
     }
   });
 
-  // Cliffs of the region of the selected crag (issue #55): loaded on demand at high zoom, and
-  // editable when the user is logged in.
+  // Cliffs of the region under the camera (issues #55, #536): loaded on demand once the camera is
+  // deep enough, and editable when the user is logged in.
   $effect(() => {
     cliffLayerEnabled = cliffsEnabled;
     cliffEditingEnabled = cliffsEditable;
@@ -2316,11 +2558,9 @@
     currentOnCliffWayMove = oncliffwaymove;
     currentOnCliffWayAddPoint = oncliffwayaddpoint;
     currentOnCliffWayDeletePoint = oncliffwaydeletepoint;
-    if (currentSlug !== cliffSlug) {
-      cliffSlug = currentSlug;
-      loadedRegion = "";
-      cliffs = [];
-    }
+    currentOnCliffWayPickParent = oncliffwaypickparent;
+    currentOnCliffWayChangeKind = oncliffwaychangekind;
+    currentOnCliffWaySplit = oncliffwaysplit;
     if (!cliffsEditable && cliffSelection.key) {
       setSelectedCliff(undefined);
       if (attached && shared?.map) refreshCliffSelection(shared.map);
@@ -2341,11 +2581,12 @@
     if (attached && shared?.map) refreshCliffSource();
   });
 
-  // Rebuild the editing markers of the selected cliff when it or its points change. Never during
-  // a live drag: rebuilding would destroy the marker being dragged.
+  // Rebuild the editing markers of the selected cliff when it, its nodes or the selected node
+  // change. Never during a live drag: rebuilding would destroy the marker being dragged.
   $effect(() => {
     if (draggingCliffWayNode) return;
     cliffSelection.key;
+    cliffSelection.nodeId;
     void createdCliffWays.size;
     void editedCliffWays.size;
     for (const entry of editedCliffWays.values()) void entry.way.nodes.length;
@@ -2355,7 +2596,69 @@
 </script>
 
 <div class={`relative ${className}`}>
-  <div bind:this={host} class="relative h-full w-full overflow-hidden rounded-md border border-border">
+  <div
+    bind:this={host}
+    class={`relative h-full w-full overflow-hidden rounded-md border border-border ${editingCliff ? "cliff-editing" : ""}`}
+  >
+    {#if editingCliff && cliffSelection.key}
+      <!-- Cliff editing toolbar (issue #536): replaces the map controls while a cliff is selected.
+           Clicking a cliff selects it for editing without navigating; the toolbar offers the cliff
+           options (parent sector, boulder) and, once a point is clicked, the node options. -->
+      <div
+        class="absolute top-2 left-1/2 z-20 flex max-w-[calc(100%-1rem)] -translate-x-1/2 flex-col items-center gap-1.5 rounded-md border bg-background/95 p-2 shadow-sm backdrop-blur-sm"
+      >
+        <div class="flex w-full items-center gap-2">
+          <span class="truncate text-sm font-medium">
+            {selectedCliffWay?.way.tags?.name ?? (selectedCliffIsBoulder ? "Boulder" : "Cliff")}
+          </span>
+          <span class="rounded bg-muted px-1.5 py-0.5 text-[11px] whitespace-nowrap text-muted-foreground">
+            {selectedCliffIsBoulder ? "Boulder" : "Cliff"}
+          </span>
+          <Button
+            size="icon-xs"
+            variant="ghost"
+            class="ms-auto"
+            aria-label="Exit cliff editing"
+            title="Exit cliff editing"
+            onclick={exitCliffEditing}
+          >
+            <span class="icon-[lucide--x] size-4"></span>
+          </Button>
+        </div>
+        {#if selectedCliffWay}
+          <div class="flex flex-wrap justify-center gap-1">
+            <Button size="xs" variant="outline" onclick={() => currentOnCliffWayPickParent?.(cliffSelection.key!)}>
+              <span class="icon-[lucide--git-branch] shrink-0 size-3.5"></span>
+              Pick parent sector
+            </Button>
+            <Button size="xs" variant="outline" onclick={() => currentOnCliffWayChangeKind?.(cliffSelection.key!)}>
+              Change to {selectedCliffIsBoulder ? "cliff" : "boulder"}
+            </Button>
+          </div>
+          {#if cliffSelection.nodeId !== undefined}
+            <div class="flex flex-wrap justify-center gap-1">
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={!canSplitSelectedNode}
+                title={canSplitSelectedNode ? "Separate the way in two at this node" : "Pick an inner node of an open line"}
+                onclick={() => currentOnCliffWaySplit?.(cliffSelection.key!, cliffSelection.nodeId!)}
+              >
+                <span class="icon-[lucide--split] shrink-0 size-3.5"></span>
+                Split at node
+              </Button>
+              <Button size="xs" variant="outline" onclick={deleteSelectedNode}>
+                <span class="icon-[lucide--trash-2] shrink-0 size-3.5"></span>
+                Delete node
+              </Button>
+            </div>
+          {/if}
+        {/if}
+        <p class="text-[11px] whitespace-nowrap text-muted-foreground">
+          Drag the points to reshape, click a point to select it, click outside to exit.
+        </p>
+      </div>
+    {/if}
     {#if clusterPreview}
       <!-- Hovered cluster preview (issues #396, #532): mouseable, clicking navigates to the
            corresponding element or the deepest parent of all the clustered elements -->
@@ -2456,6 +2759,18 @@
   }
   :global(.cliff-vertex-marker.created) {
     background: #16a34a;
+  }
+  /* The vertex whose node is selected: the toolbar offers to split or delete it (issue #536) */
+  :global(.cliff-vertex-marker.selected) {
+    box-shadow:
+      0 0 0 2px #2563eb,
+      0 0 0 4px rgb(37 99 235 / 0.3);
+  }
+  /* While a cliff is being edited, the standard controls make room for the editing toolbar
+     (issue #536): the zoom/locate/terrain cluster and the Add control are hidden */
+  :global(.cliff-editing .maplibregl-ctrl-group),
+  :global(.cliff-editing .map-add-ctrl) {
+    display: none;
   }
   /* Point insertion button between the vertices of the selected cliff way (issue #473) */
   :global(.cliff-insert-marker) {

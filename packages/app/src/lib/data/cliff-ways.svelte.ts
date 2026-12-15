@@ -77,7 +77,11 @@ export function cliffWayId(key: string): number | undefined {
 export function registerCreatedCliffWay(entry: CliffWayGeometry): string {
   const key = cliffWayKey(entry.way);
   createdCliffWays.set(key, entry);
-  for (const node of entry.nodes) createdWayByNodeId.set(node.id, key);
+  for (const node of entry.nodes) {
+    // Only the locally created nodes belong to this way's revert group: a way split from an
+    // existing one also references nodes that already exist in OSM (issue #536)
+    if (node.id < 0) createdWayByNodeId.set(node.id, key);
+  }
   return key;
 }
 
@@ -283,7 +287,11 @@ export function revertCliffWayChange(osmUser: OsmUser, key: string): void {
   const created = createdCliffWays.get(key);
   if (created) {
     unregisterCreatedCliffWay(created);
-    for (const node of created.nodes) osmUser.markAsDirty(node, cliffNodeKey(key, node.id), undefined);
+    // Only the locally created nodes have a pending creation to cancel: a way split from an
+    // existing one also references nodes that stay in OSM untouched (issue #536)
+    for (const node of created.nodes) {
+      if (node.id < 0) osmUser.markAsDirty(node, cliffNodeKey(key, node.id), undefined);
+    }
     osmUser.markAsDirty(created.way, key, undefined);
     return;
   }
@@ -318,6 +326,113 @@ export function revertCliffWayChange(osmUser: OsmUser, key: string): void {
     if (change?.initial) osmUser.markAsDirty(final, key, change.initial);
     else osmUser.markAsDirty(final, key, undefined);
   }
+}
+
+/**
+ * Splits a cliff way in two at the node `nodeId` (issue #536): the first way keeps the nodes up to
+ * it, the second one starts there. The selected node is duplicated (a new node is created at the
+ * same position) instead of being referenced by both ways, so moving one half does not move the
+ * other. The way must have been versioned first ({@link ensureCliffWayVersioned}). Closed rings
+ * (boulders) cannot be split. Returns the key of the new way.
+ */
+export function splitCliffWayAtNode(osmUser: OsmUser, key: string, nodeId: number): string | undefined {
+  const entry = createdCliffWays.get(key) ?? editedCliffWays.get(key);
+  if (!entry) return undefined;
+  const ids = entry.way.nodes;
+  const closed = ids.length > 2 && ids[0] === ids.at(-1);
+  const at = ids.indexOf(nodeId);
+  // An end node would produce an empty half; a ring would need re-closing both halves
+  if (closed || at === -1 || at === 0 || at === ids.length - 1) return undefined;
+  const source = entry.nodes.find((node) => node.id === nodeId);
+  if (!source) return undefined;
+
+  // The duplicate carries the same position: the two halves touch but do not share the node
+  const duplicate: OsmNode = { ...source, id: createTempOsmId(), version: 0, changeset: 0 };
+  const secondIds = [duplicate.id, ...ids.slice(at + 1)];
+  const newWay: OsmWay = {
+    ...entry.way,
+    id: createTempOsmId(),
+    version: 0,
+    changeset: 0,
+    timestamp: "-1",
+    nodes: secondIds,
+  };
+
+  // Locally added points moving to the new way take their pending creation with them
+  const movedCreatedNodes = entry.nodes.filter(
+    (node) => node.id < 0 && secondIds.includes(node.id) && node.id !== duplicate.id,
+  );
+  entry.way.nodes = ids.slice(0, at + 1);
+
+  const newEntry: CliffWayGeometry = {
+    way: newWay,
+    nodes: [duplicate, ...entry.nodes.filter((node) => secondIds.includes(node.id) && node.id !== duplicate.id)],
+  };
+  entry.nodes = entry.nodes.filter((node) => !secondIds.includes(node.id) || node.id === nodeId);
+
+  const newKey = registerCreatedCliffWay(newEntry);
+  for (const node of movedCreatedNodes) {
+    osmUser.renameChangeSlug(cliffNodeKey(key, node.id), cliffNodeKey(newKey, node.id));
+    if (createdWayByNodeId.get(node.id) === key) createdWayByNodeId.set(node.id, newKey);
+  }
+  osmUser.markAsDirty(undefined, cliffNodeKey(newKey, duplicate.id), duplicate);
+  const initialWay = createdCliffWays.has(key) ? undefined : initialCliffWays.get(key)?.way;
+  osmUser.markAsDirty(initialWay, key, entry.way);
+  osmUser.markAsDirty(undefined, newKey, newWay);
+  return newKey;
+}
+
+/**
+ * Changes the kind of a cliff way, cliff ↔ boulder (issue #536): a boulder is a closed ring
+ * carrying the attributes of the boulders created by the app (natural=stone, sport=climbing,
+ * climbing=boulder), a cliff is an open line tagged natural=cliff. The working copy moves to the
+ * key of its new kind, and the pending change keys of its locally created points follow. The way
+ * must have been versioned first ({@link ensureCliffWayVersioned}). Returns the new key.
+ */
+export function changeCliffWayKind(osmUser: OsmUser, key: string, kind: CliffWayKind): string | undefined {
+  const entry = createdCliffWays.get(key) ?? editedCliffWays.get(key);
+  if (!entry) return undefined;
+  const way = entry.way;
+  if (cliffWayKind(way) === kind) return key;
+  if (kind === "boulder") {
+    // Close the shape: the boulder draws as a ring
+    if (way.nodes.length > 2 && way.nodes[0] !== way.nodes.at(-1)) way.nodes = [...way.nodes, way.nodes[0]!];
+    way.tags = { ...(way.tags ?? {}), natural: "stone", sport: "climbing", climbing: "boulder" };
+  } else {
+    // Reopen the ring and restore the cliff attributes
+    if (way.nodes.length > 3 && way.nodes[0] === way.nodes.at(-1)) way.nodes = way.nodes.slice(0, -1);
+    const tags = { ...(way.tags ?? {}) };
+    delete tags.climbing;
+    delete tags.sport;
+    tags.natural = "cliff";
+    way.tags = tags;
+  }
+
+  const newKey = cliffWayKey(way);
+  if (newKey !== key) {
+    const initial = initialCliffWays.get(key);
+    if (initial) {
+      initialCliffWays.delete(key);
+      initialCliffWays.set(newKey, initial);
+    }
+    if (createdCliffWays.has(key)) {
+      createdCliffWays.delete(key);
+      createdCliffWays.set(newKey, entry);
+    } else {
+      editedCliffWays.delete(key);
+      editedCliffWays.set(newKey, entry);
+    }
+    // The pending change of the way itself (creation or modification) and the pending creations
+    // of its local points follow the way to its new key prefix
+    osmUser.renameChangeSlug(key, newKey);
+    for (const node of entry.nodes) {
+      if (node.id < 0) osmUser.renameChangeSlug(cliffNodeKey(key, node.id), cliffNodeKey(newKey, node.id));
+      if (createdWayByNodeId.get(node.id) === key) createdWayByNodeId.set(node.id, newKey);
+    }
+  }
+  const initialWay = createdCliffWays.has(newKey) ? undefined : initialCliffWays.get(newKey)?.way;
+  osmUser.markAsDirty(initialWay, newKey, way);
+  return newKey;
 }
 
 /** Clears the module caches and pending edits (tests only) */
