@@ -1616,10 +1616,8 @@ msgstr "Created"
 msgid "Revert changes to {0}"
 msgstr "Revert changes to {0}"
 
-#. 0: changedFeature.final.members.length
-#: src/lib/components/shell/osm-changes.svelte
-msgid "{0} members"
-msgstr "{0} members"
+#~ msgid "{0} members"
+#~ msgstr "{0} members"
 
 #. 0: nextLat?.toFixed(5) ?? ""; 1: nextLon?.toFixed(5) ?? ""
 #: src/lib/components/shell/osm-changes.svelte
@@ -5443,10 +5441,8 @@ msgstr "{0} line"
 msgid "{0} point"
 msgstr "{0} point"
 
-#. 0: changedFeature.final.nodes.length
-#: src/lib/components/shell/osm-changes.svelte
-msgid "{0} points"
-msgstr "{0} points"
+#~ msgid "{0} points"
+#~ msgstr "{0} points"
 
 #~ msgid "Click on the map to place the new {0}."
 #~ msgstr "Click on the map to place the new {0}."
@@ -5950,9 +5946,17 @@ msgstr "Expand {0}"
 msgid "Attach the cliff way to {0}"
 msgstr "Attach the cliff way to {0}"
 
-#: src/routes/settings/account/accounts-tab.svelte
-msgid "Connected as <0/> · records are stored in your Atmosphere repository (PDS) · <1>browse your data on pds.ls</1>"
-msgstr "Connected as <0/> · records are stored in your Atmosphere repository (PDS) · <1>browse your data on pds.ls</1>"
+#: src/lib/components/shell/osm-changes.svelte
+msgid "# member"
+msgid_plural "# members"
+msgstr[0] "# member"
+msgstr[1] "# members"
+
+#: src/lib/components/shell/osm-changes.svelte
+msgid "# point"
+msgid_plural "# points"
+msgstr[0] "# point"
+msgstr[1] "# points"
 
 #: src/routes/world/[...slug]/route-activity.svelte
 msgid "Ascent"
@@ -5988,3 +5992,7 @@ msgstr "Nobody bookmarked this route yet."
 #: src/routes/world/[...slug]/route-activity.svelte
 msgid "Bookmarks ({0})"
 msgstr "Bookmarks ({0})"
+
+#: src/routes/settings/account/accounts-tab.svelte
+msgid "Connected as <0/> · records are stored in your Atmosphere repository (PDS) · <1>browse your data on pds.ls</1>"
+msgstr "Connected as <0/> · records are stored in your Atmosphere repository (PDS) · <1>browse your data on pds.ls</1>"

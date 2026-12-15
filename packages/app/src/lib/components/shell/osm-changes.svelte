@@ -237,10 +237,10 @@
                   <div class="text-emerald-700 dark:text-emerald-300">+ {k} = {v}</div>
                 {/each}
                 {#if changedFeature.final.type === "relation"}
-                  <div class="text-muted-foreground">{changedFeature.final.members.length} members</div>
+                  <div class="text-muted-foreground">{plural(changedFeature.final.members.length, ["# member", "# members"])}</div>
                 {/if}
                 {#if changedFeature.final.type === "way"}
-                  <div class="text-muted-foreground">{changedFeature.final.nodes.length} points</div>
+                  <div class="text-muted-foreground">{plural(changedFeature.final.nodes.length, ["# point", "# points"])}</div>
                 {/if}
               </div>
             {:else if diff === "deleted" && changedFeature.initial}
