@@ -10,6 +10,14 @@ import type { DataTree } from "#lib/types.js";
 import type { OsmFeature } from "osm-api";
 
 /**
+ * The world root element, mirroring what the data pipeline writes to world/data.json. It is not
+ * part of download.json (the dataset only holds the nodes below the root), so the local database
+ * can never serve it: offline, the static API being unreachable would leave the tree without a
+ * root feature and crash the sidebar during hydration (issue #580).
+ */
+const WORLD_ROOT: DataJSON = { type: "geographic", name: "world", nameId: 0 };
+
+/**
  * Gets the data from the local SQLite database when it holds the whole dataset, and from the
  * static API otherwise (server side, low data mode, or before the first download is finished).
  *
@@ -147,7 +155,13 @@ class DataClient {
       const data = await localDb.getNode(slug);
       if (data) return data;
     }
-    return this.fetchJson<DataJSON>(slug, "data.json", customFetch);
+    let fetched: DataJSON | undefined;
+    try {
+      fetched = await this.fetchJson<DataJSON>(slug, "data.json", customFetch);
+    } catch {
+      // Offline: the world root fallback below still applies
+    }
+    return fetched ?? (slug === "" ? WORLD_ROOT : undefined);
   }
 
   async getChildren(slug: string, customFetch: typeof fetch = globalThis.fetch): Promise<DataJSONRecord | undefined> {
