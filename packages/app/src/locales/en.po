@@ -392,6 +392,7 @@ msgstr "This tag already exists"
 #: src/lib/components/shell/sidebar/within-place-input.svelte
 #: src/lib/components/topo/topo-overlay.svelte
 #: src/routes/grade-comparison/GradeComparisonChart.svelte
+#: src/routes/settings/downloads/+page.svelte
 #: src/routes/settings/logbook/logbook-bar-chart.svelte
 #: src/routes/settings/logbook/logbook-calendar.svelte
 #: src/routes/settings/logbook/logbook-send-scatter.svelte
@@ -579,9 +580,8 @@ msgstr "Add sector"
 msgid "Add route"
 msgstr "Add route"
 
-#: src/lib/components/shell/sidebar/app-sidebar-node.svelte
-msgid "Download images"
-msgstr "Download images"
+#~ msgid "Download images"
+#~ msgstr "Download images"
 
 #: src/lib/components/shell/sidebar/app-sidebar.svelte
 msgid "Search (preparing all data...)"
@@ -765,6 +765,7 @@ msgstr "XIa"
 msgid "{0} selected"
 msgstr "{0} selected"
 
+#: src/lib/components/shell/sidebar/app-sidebar.svelte
 #: src/lib/components/shell/sidebar/app-sidebar.svelte
 msgid "Clear selection"
 msgstr "Clear selection"
@@ -984,6 +985,7 @@ msgstr "Grading systems"
 
 #: src/lib/components/commons-topo.svelte
 #: src/lib/components/commons-topo.svelte
+#: src/routes/settings/downloads/+page.svelte
 msgid "Images"
 msgstr "Images"
 
@@ -1332,10 +1334,12 @@ msgid "Edit OSM tags"
 msgstr "Edit OSM tags"
 
 #: src/lib/components/shell/sidebar/app-sidebar.svelte
+#: src/lib/components/shell/sidebar/app-sidebar.svelte
 #: src/lib/components/shell/sidebar/sidebar-bulk-dialogs.svelte
 msgid "Change grading system"
 msgstr "Change grading system"
 
+#: src/lib/components/shell/sidebar/app-sidebar.svelte
 #: src/lib/components/shell/sidebar/app-sidebar.svelte
 #: src/lib/components/shell/sidebar/sidebar-bulk-dialogs.svelte
 msgid "Change climbing type"
@@ -1368,13 +1372,11 @@ msgstr "Bulk actions"
 msgid "Move to folder..."
 msgstr "Move to folder..."
 
-#: src/lib/components/shell/sidebar/app-sidebar.svelte
-msgid "Change grading system..."
-msgstr "Change grading system..."
+#~ msgid "Change grading system..."
+#~ msgstr "Change grading system..."
 
-#: src/lib/components/shell/sidebar/app-sidebar.svelte
-msgid "Change climbing type..."
-msgstr "Change climbing type..."
+#~ msgid "Change climbing type..."
+#~ msgstr "Change climbing type..."
 
 #: src/lib/components/shell/sidebar/app-sidebar.svelte
 msgid "Delete selected..."
@@ -2643,6 +2645,7 @@ msgid "Commented"
 msgstr "Commented"
 
 #: src/lib/components/shell/sidebar/search-dialog.svelte
+#: src/routes/settings/downloads/+page.svelte
 msgid "Search"
 msgstr "Search"
 
@@ -4415,9 +4418,8 @@ msgstr "Reset the app"
 msgid "Clearing the data forces a full redownload on the next load. Resetting the app additionally disables offline caching (the service worker) and drops the cached app files."
 msgstr "Clearing the data forces a full redownload on the next load. Resetting the app additionally disables offline caching (the service worker) and drops the cached app files."
 
-#: src/lib/components/shell/sidebar/sidebar-status.svelte
-msgid "<0/> You are offline: the app works from the stored data."
-msgstr "<0/> You are offline: the app works from the stored data."
+#~ msgid "<0/> You are offline: the app works from the stored data."
+#~ msgstr "<0/> You are offline: the app works from the stored data."
 
 #: src/lib/components/shell/sidebar/sidebar-status.svelte
 msgid "Local storage is unavailable: search only covers the pages you opened."
@@ -5495,8 +5497,8 @@ msgstr "<0/> Comment"
 msgid "{0} rating{1} from the community"
 msgstr "{0} rating{1} from the community"
 
-#. 0: summaryData.ticks.count; 1: summaryData.ticks.count === 1 ? "" \\: "s"
-#. 0: summaryData.ticks.count; 1: summaryData.ticks.count === 1 ? "" \\: "s"
+#. 0: currentSummary.ticks.count; 1: currentSummary.ticks.count === 1 ? "" \\: "s"
+#. 0: currentSummary.ticks.count; 1: currentSummary.ticks.count === 1 ? "" \\: "s"
 #: src/lib/components/route-rating.svelte
 #: src/lib/components/route-rating.svelte
 msgid "{0} logged ascent{1}"
@@ -5744,9 +5746,8 @@ msgstr "Add grade opinion"
 msgid "Remove opinion"
 msgstr "Remove opinion"
 
-#: src/routes/settings/logbook/logbook-chart-card.svelte
-msgid "Drag to resize the chart, double-click to reset"
-msgstr "Drag to resize the chart, double-click to reset"
+#~ msgid "Drag to resize the chart, double-click to reset"
+#~ msgstr "Drag to resize the chart, double-click to reset"
 
 #. 0: totalChildren - shownChildrenCount
 #: src/routes/world/[...slug]/children-table.svelte
@@ -5991,6 +5992,119 @@ msgstr "Drag the point on the map to move the route."
 msgid "Add area"
 msgstr "Add area"
 
+#: src/routes/settings/account/accounts-tab.svelte
+msgid "Connected as <0/> · records are stored in your Atmosphere repository (PDS) · <1>browse your data on pds.ls</1>"
+msgstr "Connected as <0/> · records are stored in your Atmosphere repository (PDS) · <1>browse your data on pds.ls</1>"
+
+#: src/routes/settings/logbook/logbook-chart-card.svelte
+msgid "Drag to resize the map, double-click to reset"
+msgstr "Drag to resize the map, double-click to reset"
+
+#: src/lib/components/shell/sidebar/app-sidebar.svelte
+msgid "Move to new sector..."
+msgstr "Move to new sector..."
+
+#: src/lib/components/shell/sidebar/app-sections-sidebar.svelte
+msgid "Downloads"
+msgstr "Downloads"
+
+#: src/lib/components/topo/topo-viewer.svelte
+#: src/lib/components/topo/topo-viewer.svelte
+msgid "Make images available offline"
+msgstr "Make images available offline"
+
+#: src/routes/settings/downloads/+page.svelte
+msgid "Bloknote app"
+msgstr "Bloknote app"
+
+#: src/routes/settings/downloads/+page.svelte
+msgid "Bloknote data"
+msgstr "Bloknote data"
+
+#: src/routes/settings/downloads/+page.svelte
+msgid "Free space"
+msgstr "Free space"
+
+#: src/routes/settings/downloads/+page.svelte
+#: src/routes/settings/downloads/+page.svelte
+msgid "Storage usage"
+msgstr "Storage usage"
+
+#: src/routes/settings/downloads/+page.svelte
+msgid "Storage usage is not available in this browser."
+msgstr "Storage usage is not available in this browser."
+
+#~ msgid "What Bloknote keeps on this device: the app itself with the cached map tiles, the downloaded climbing dataset, and the images made available offline."
+#~ msgstr "What Bloknote keeps on this device: the app itself with the cached map tiles, the downloaded climbing dataset, and the images made available offline."
+
+#: src/routes/settings/downloads/+page.svelte
+msgid "Search a place…"
+msgstr "Search a place…"
+
+#: src/routes/settings/downloads/+page.svelte
+msgid "Search a place"
+msgstr "Search a place"
+
+#: src/routes/settings/downloads/+page.svelte
+msgid "The climbing dataset is not downloaded yet: download it from the sidebar first to pick places here."
+msgstr "The climbing dataset is not downloaded yet: download it from the sidebar first to pick places here."
+
+#: src/routes/settings/downloads/+page.svelte
+msgid "No place matches."
+msgstr "No place matches."
+
+#. 0: availableCount; 1: images.length
+#: src/routes/settings/downloads/+page.svelte
+msgid "{0} of {1} images already available"
+msgstr "{0} of {1} images already available"
+
+#: src/routes/settings/downloads/+page.svelte
+msgid "This place has no Commons images to download."
+msgstr "This place has no Commons images to download."
+
+#: src/routes/settings/downloads/+page.svelte
+msgid "All images downloaded"
+msgstr "All images downloaded"
+
+#. 0: progress.done; 1: progress.total
+#: src/routes/settings/downloads/+page.svelte
+msgid "Downloading {0}/{1}…"
+msgstr "Downloading {0}/{1}…"
+
+#. 0: images.length - availableCount
+#: src/routes/settings/downloads/+page.svelte
+msgid "Download {0} images"
+msgstr "Download {0} images"
+
+#. 0: failures
+#: src/routes/settings/downloads/+page.svelte
+msgid "{0} failed"
+msgstr "{0} failed"
+
+#: src/routes/settings/downloads/+page.svelte
+msgid "Images available offline"
+msgstr "Images available offline"
+
+#: src/routes/settings/downloads/+page.svelte
+msgid "Pick a region or crag to cache the Wikimedia Commons images of all its climbs. Downloaded images are kept on the device and shown even without a connection."
+msgstr "Pick a region or crag to cache the Wikimedia Commons images of all its climbs. Downloaded images are kept on the device and shown even without a connection."
+
+#: src/routes/settings/downloads/+page.svelte
+msgid "What Bloknote keeps on this device: the app itself with the cached map tiles, the downloaded climbing dataset, and the images made available offline. The free space is the browser's own estimate of what it will still let this site store."
+msgstr "What Bloknote keeps on this device: the app itself with the cached map tiles, the downloaded climbing dataset, and the images made available offline. The free space is the browser's own estimate of what it will still let this site store."
+
+#: src/routes/settings/logbook/ticks-list.svelte
+msgid "Dev mode: update the local data instead (<0/>)."
+msgstr "Dev mode: update the local data instead (<0/>)."
+
+#: src/lib/components/shell/offline-indicator.svelte
+msgid "You are offline: the app works from the stored data."
+msgstr "You are offline: the app works from the stored data."
+
+#: src/lib/components/shell/offline-indicator.svelte
+msgid "<0/> Offline"
+msgstr "<0/> Offline"
+
 #: src/routes/world/[...slug]/area-activity.svelte
 msgid "Winter"
 msgstr "Winter"
@@ -6011,13 +6125,26 @@ msgstr "Autumn"
 msgid "The community activity is not available offline: it is queried from the shared ascent index."
 msgstr "The community activity is not available offline: it is queried from the shared ascent index."
 
+#: src/routes/world/[...slug]/area-activity.svelte
+msgid "send"
+msgid_plural "sends"
+msgstr[0] "send"
+msgstr[1] "sends"
+
+#: src/routes/world/[...slug]/area-activity.svelte
+msgid "attempt"
+msgid_plural "attempts"
+msgstr[0] "attempt"
+msgstr[1] "attempts"
+
 #. 0: plural(counts.sends, ["send", "sends"])
 #: src/routes/world/[...slug]/area-activity.svelte
 msgid "<0/> {0} logged <1/>"
 msgstr "<0/> {0} logged <1/>"
 
-#~ msgid "Across the {0} mapped {1} of this place."
-#~ msgstr "Across the {0} mapped {1} of this place."
+#: src/routes/world/[...slug]/area-activity.svelte
+msgid "Across the mapped routes of this place."
+msgstr "Across the mapped routes of this place."
 
 #: src/routes/world/[...slug]/area-activity.svelte
 msgid "Sends by season"
@@ -6036,6 +6163,7 @@ msgstr "No community sends logged on these routes yet."
 msgid "Ascent"
 msgstr "Ascent"
 
+#: src/routes/world/[...slug]/route-activity.svelte
 #: src/routes/world/[...slug]/route-activity.svelte
 #: src/routes/world/[...slug]/route-activity.svelte
 msgid "You"
@@ -6067,22 +6195,22 @@ msgstr "Nobody bookmarked this route yet."
 msgid "Bookmarks ({0})"
 msgstr "Bookmarks ({0})"
 
-#: src/routes/settings/account/accounts-tab.svelte
-msgid "Connected as <0/> · records are stored in your Atmosphere repository (PDS) · <1>browse your data on pds.ls</1>"
-msgstr "Connected as <0/> · records are stored in your Atmosphere repository (PDS) · <1>browse your data on pds.ls</1>"
+#: src/routes/world/[...slug]/route-activity.svelte
+msgid "Ratings"
+msgstr "Ratings"
 
-#: src/routes/world/[...slug]/area-activity.svelte
-msgid "send"
-msgid_plural "sends"
-msgstr[0] "send"
-msgstr[1] "sends"
+#: src/routes/world/[...slug]/route-activity.svelte
+msgid "Nobody rated this route yet."
+msgstr "Nobody rated this route yet."
 
-#: src/routes/world/[...slug]/area-activity.svelte
-msgid "attempt"
-msgid_plural "attempts"
-msgstr[0] "attempt"
-msgstr[1] "attempts"
+#. 0: rating.stars
+#. 0: rating.stars
+#: src/routes/world/[...slug]/route-activity.svelte
+#: src/routes/world/[...slug]/route-activity.svelte
+msgid "{0} of 5 stars"
+msgstr "{0} of 5 stars"
 
-#: src/routes/world/[...slug]/area-activity.svelte
-msgid "Across the mapped routes of this place."
-msgstr "Across the mapped routes of this place."
+#. 0: ratings.length
+#: src/routes/world/[...slug]/route-activity.svelte
+msgid "Ratings ({0})"
+msgstr "Ratings ({0})"
