@@ -11,7 +11,6 @@
     type StatStyleKey,
   } from "@bloknote/osm-climbing";
   import type { ScaleId } from "@bloknote/holy-grade";
-  import { getColorFromReference } from "#lib/data/network/grade.js";
   import { Button } from "#components/ui/button/index.js";
   import { hideChartTooltip, showChartTooltip } from "./chart-tooltip-shared.svelte.js";
   import plural from "../../../locales/plural.js";
@@ -93,16 +92,6 @@
   const maximum = $derived(
     Math.max(1, ...bins.map((bin) => countInGradeBin(stats, bin))),
   );
-  /** Sum of the graded climbs: the stacked difficulty bar splits it across the bins */
-  const gradedTotal = $derived(bins.reduce((sum, bin) => sum + countInGradeBin(stats, bin), 0));
-
-  /** Representative reference of a bin for the difficulty color: the first bin has no lower
-   * bound and the last no upper one, so the missing side clamps to the existing one */
-  function binReference(bin: GradeBin): number {
-    const low = Number.isFinite(bin.min) ? bin.min : bin.max;
-    const high = Number.isFinite(bin.max) ? bin.max : low;
-    return (low + high) / 2;
-  }
   const resolvedHeight = $derived(chartHeight ?? (compact ? 140 : 170));
   const padding = $derived(
     compact
@@ -209,43 +198,8 @@
       </Button>
     {/if}
   </div>
-  {#if compact}
-    <!-- The mini previews show a single stacked bar colored by difficulty (issue #591): the
-         vertical histogram needs axes and labels that do not fit a small popup, and the difficulty
-         colors make the easy→hard distribution readable at a glance -->
-    <div
-      class="relative flex h-4 w-full max-w-72 min-w-0 overflow-hidden rounded-xs"
-      bind:clientWidth={width}
-      role="presentation"
-      onpointerleave={hideChartTooltip}
-    >
-      {#if width > 0 && gradedTotal > 0}
-        {#each bins as bin (bin.id)}
-          {@const count = countInGradeBin(stats, bin)}
-          {#if count > 0}
-            <div
-              role="button"
-              tabindex="0"
-              aria-label="{bin.label}: {count}"
-              aria-pressed={selectedBin === bin.id && selectedStyle === undefined}
-              class="cursor-pointer outline-none transition-[filter] hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ring"
-              class:ring-2={selectedBin === bin.id && selectedStyle === undefined}
-              class:ring-inset={selectedBin === bin.id && selectedStyle === undefined}
-              class:ring-foreground={selectedBin === bin.id && selectedStyle === undefined}
-              style:width="{(count / gradedTotal) * 100}%"
-              style:background-color={getColorFromReference(binReference(bin), scale)}
-              onclick={() => choose(bin, undefined, count)}
-              onkeydown={(event) => choose(bin, undefined, count, event)}
-              onpointerenter={(event) => showBinTip(bin, count, event)}
-              onpointermove={(event) => showBinTip(bin, count, event)}
-            ></div>
-          {/if}
-        {/each}
-      {/if}
-    </div>
-  {:else}
   <div
-    class="relative w-full max-w-md min-w-0"
+    class={compact ? "relative w-full max-w-72 min-w-0" : "relative w-full max-w-md min-w-0"}
     bind:clientWidth={width}
     role="presentation"
     onpointerleave={hideChartTooltip}
@@ -367,5 +321,4 @@
       </Chart>
     {/if}
   </div>
-  {/if}
 </figure>
