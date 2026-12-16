@@ -1435,6 +1435,34 @@ class AtProtoClient {
     return !inList;
   }
 
+  /** Removes one item from the list, keeping the rest intact (issue #573) */
+  async removeListItem(list: LocalListEntry, ref: OsmElementRef): Promise<void> {
+    if (!this.session) throw new Error("Atmosphere is not configured");
+    list.items = list.items.filter((item) => !sameElementRef(item, ref));
+    if (list.uri) {
+      try {
+        await this.#putRemoteRecord(LIST_COLLECTION, list.uri, remoteListRecord(list));
+      } catch (error) {
+        if (!this.#oauthSession) throw error;
+      }
+    }
+    this.#persistLists();
+  }
+
+  /** Puts a removed item back into the list (issue #573) */
+  async restoreListItem(list: LocalListEntry, ref: OsmElementRef): Promise<void> {
+    if (!this.session) throw new Error("Atmosphere is not configured");
+    if (!list.items.some((item) => sameElementRef(item, ref))) list.items = [...list.items, ref];
+    if (list.uri) {
+      try {
+        await this.#putRemoteRecord(LIST_COLLECTION, list.uri, remoteListRecord(list));
+      } catch (error) {
+        if (!this.#oauthSession) throw error;
+      }
+    }
+    this.#persistLists();
+  }
+
   async addComment(feature: OsmFeature, text: string, reply?: { uri: string; cid: string }): Promise<LocalCommentEntry> {
     if (!this.session) throw new Error("Atmosphere is not configured");
     const trimmed = text.trim();
@@ -1520,6 +1548,25 @@ export class UndoableListDelete {
 
   undo(): void {
     void atproto.restoreList(this.list).catch(() => {});
+  }
+}
+
+/**
+ * Removing a bookmark from a list is undoable: the restore toast button and ctrl+z go through the
+ * undo stack (issue #573). The item is written back at its position at the end of the list.
+ */
+export class UndoableListItemRemove {
+  constructor(
+    private list: LocalListEntry,
+    private ref: OsmElementRef,
+  ) {}
+
+  do(): void {
+    void atproto.removeListItem(this.list, this.ref).catch(() => {});
+  }
+
+  undo(): void {
+    void atproto.restoreListItem(this.list, this.ref).catch(() => {});
   }
 }
 

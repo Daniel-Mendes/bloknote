@@ -4,6 +4,7 @@
   import type { LogbookTickDatum } from "./logbook-stats.js";
   import { ascentColor, calendarDays } from "./logbook-stats.js";
   import { Button } from "#components/ui/button/index.js";
+  import { hideChartTooltip, showChartTooltip } from "#components/charts/chart-tooltip-shared.svelte.js";
 
   let {
     data,
@@ -11,7 +12,6 @@
     selectedRange,
     onclick,
     onrange,
-    chartHeight,
   }: {
     data: LogbookTickDatum[];
     selected?: string;
@@ -20,18 +20,36 @@
     onclick: (day: string) => void;
     /** Committed when the drag spans more than one day (issue #406) */
     onrange: (start: string, end: string) => void;
-    /** Resizable height in px (issue #508); falls back to the natural size */
-    chartHeight?: number;
   } = $props();
-
-  const resolvedHeight = $derived(chartHeight ?? 118);
 
   /** How many whole years back the shown window ends (issue #406) */
   let yearOffset = $state(0);
+
   const days = $derived(calendarDays(data, new Date(), yearOffset));
   const max = $derived(Math.max(1, ...days.map((day) => day.count)));
   const weeks = $derived([...new Set(days.map((day) => day.week))]);
   let width = $state(0);
+
+  /** The days are real squares (issue #569): the cell size follows the width, and the chart
+   * height follows the cell size — one row per weekday over the shown weeks */
+  const resolvedHeight = $derived((width > 0 ? (width - 6) / weeks.length : 16) * 7 + 16);
+
+  /** Route names shown in the hover tooltip, capped to keep the tooltip readable (issue #569) */
+  const TOOLTIP_NAMES = 8;
+
+  function showDayTooltip(day: (typeof days)[number], event: PointerEvent) {
+    if (day.count === 0) return hideChartTooltip();
+    const names = day.names.slice(0, TOOLTIP_NAMES);
+    const more = day.names.length - names.length;
+    showChartTooltip(
+      event.clientX,
+      event.clientY,
+      `${day.key} · ${day.count} ${day.count === 1 ? "log" : "logs"}`,
+      names.length > 0
+        ? [...names, ...(more > 0 ? [`…and ${more} more`] : [])]
+        : ["No named routes"],
+    );
+  }
 
   const [rangeStart, rangeEnd] = $derived((selectedRange ?? "").split("/") as string[]);
 
@@ -154,16 +172,18 @@
             aria-label="Filter {day.key}: {day.count} logs"
             aria-pressed={active || inSelection}
             onpointerdown={(event) => pointerDown(day, event)}
-            onpointerenter={() => {
+            onpointerenter={(event) => {
               pointerEnter(day);
               hovered = day;
+              showDayTooltip(day, event);
             }}
+            onpointermove={(event) => showDayTooltip(day, event)}
+            onpointerleave={hideChartTooltip}
             onkeydown={(event) => {
               if (day.count > 0 && (event.key === "Enter" || event.key === " ")) onclick(day.key);
             }}
             class={day.count > 0 ? "cursor-pointer outline-none" : "outline-none"}
           >
-            <title>{day.key}: {day.count}</title>
             <Rect
               x={context.xScale(day.week)}
               y={context.yScale(day.weekday)}

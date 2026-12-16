@@ -1,6 +1,6 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
-  import { atproto, UndoableListDelete, type LocalListEntry } from "#lib/data/network/atproto.svelte.js";
+  import { atproto, UndoableListDelete, UndoableListItemRemove, type LocalListEntry } from "#lib/data/network/atproto.svelte.js";
   import { getAppState } from "#lib/data/app-state.js";
   import { computeUserStats, type ClimbingGradeRef, type OsmElementRef } from "@bloknote/common";
   import PendingSyncBadge from "#lib/components/pending-sync-badge.svelte";
@@ -72,6 +72,16 @@
     appState.undoStack.do(new UndoableListDelete(list));
     showToast("List deleted", {
       detail: `${list.name} can be restored.`,
+      timeout: 6000,
+      actions: [{ label: "Restore", onclick: () => appState.undoStack.undo() }],
+    });
+  }
+
+  /** Removes a climb from a list with an undo toast and ctrl+z support (issue #573) */
+  function removeListItemWithUndo(list: LocalListEntry, item: LocalListEntry["items"][number]) {
+    appState.undoStack.do(new UndoableListItemRemove(list, item));
+    showToast("Removed from the list", {
+      detail: `${resolvedRefs[`${item.type}-${item.id}`]?.name ?? `${item.type}/${item.id}`} can be restored.`,
       timeout: 6000,
       actions: [{ label: "Restore", onclick: () => appState.undoStack.undo() }],
     });
@@ -333,13 +343,6 @@
   function pick(next: LogbookFilter) {
     onfilter(next);
   }
-
-  /** Charts expanded to full width in the grid, by id (issue #485) */
-  let expandedCharts = $state<Record<string, boolean>>({});
-
-  function toggleChart(id: string) {
-    expandedCharts[id] = !expandedCharts[id];
-  }
 </script>
 
 {#if atproto.configured || atproto.ticks.length > 0 || atproto.stars.length > 0 || atproto.comments.length > 0 || atproto.ratings.length > 0}
@@ -412,13 +415,7 @@
     <div class="grid min-w-0 gap-3 lg:grid-cols-2">
       {#each difficultyGroups as group (group.style)}
         {@const scale = displayScale(disciplineForStyle(group.style))}
-        {@const chartId = `diff-${group.style}`}
-        <LogbookChartCard
-          title="{styleLabel(group.style)} difficulty"
-          expandable
-          expanded={!!expandedCharts[chartId]}
-          onexpand={() => toggleChart(chartId)}
-        >
+        <LogbookChartCard title="{styleLabel(group.style)} difficulty">
           {#snippet children(h)}
             <GradeHistogram
               stats={group.stats}
@@ -439,25 +436,14 @@
         </LogbookChartCard>
       {/each}
       {#each sendGroups as [style, points] (style)}
-        {@const chartId = `send-${style}`}
-        <LogbookChartCard
-          title="{styleLabel(style)} sends over time"
-          expandable
-          expanded={!!expandedCharts[chartId]}
-          onexpand={() => toggleChart(chartId)}
-        >
+        <LogbookChartCard title="{styleLabel(style)} sends over time">
           {#snippet children(h)}
             <LogbookSendScatter {points} chartHeight={h} onclick={(point) => pick({ kind: "day", value: point.date })} />
           {/snippet}
         </LogbookChartCard>
       {/each}
 
-      <LogbookChartCard
-        title="Sends by weekday"
-        expandable
-        expanded={!!expandedCharts.weekday}
-        onexpand={() => toggleChart("weekday")}
-      >
+      <LogbookChartCard title="Sends by weekday">
         {#snippet children(h)}
           <LogbookBarChart
             data={weekdays}
@@ -468,12 +454,7 @@
           />
         {/snippet}
       </LogbookChartCard>
-      <LogbookChartCard
-        title="Log types"
-        expandable
-        expanded={!!expandedCharts.ascent}
-        onexpand={() => toggleChart("ascent")}
-      >
+      <LogbookChartCard title="Log types">
         {#snippet children(h)}
           <LogbookBarChart
             data={ascents}
@@ -495,7 +476,6 @@
               selectedRange={filter?.kind === "range" ? filter.value : undefined}
               onclick={(day) => pick({ kind: "day", value: day })}
               onrange={(start, end) => pick({ kind: "range", value: `${start}/${end}` })}
-              chartHeight={h}
             />
           {/snippet}
         </LogbookChartCard>
@@ -515,30 +495,30 @@
       </div>
 
       {#if mappedTicks > 0}
-        <div class="lg:col-span-2">
-          <LogbookChartCard title="Climbing heatmap">
-            {#snippet children(h)}
-              {#await import("#lib/components/geo-heatmap.svelte")}
-                <div class="h-72 rounded-md bg-muted/40" style:height={h ? `${h}px` : undefined}></div>
-              {:then { default: GeoHeatmap }}
-                <GeoHeatmap
-                  points={heatPoints(filteredData)}
-                  routes={routeDots}
-                  area={filter?.kind === "area" ? filter.value : undefined}
-                  label="Map heatmap of climbing logs"
-                  height={h}
-                  onopen={(href) => void goto(href)}
-                  onselect={(bbox) => {
-                    // Shift+drag lasso (issue #406): select the logs inside the rectangle;
-                    // a shift+click clears the selection
-                    if (bbox) pick({ kind: "area", value: `${bbox.minLon},${bbox.minLat},${bbox.maxLon},${bbox.maxLat}` });
-                    else if (filter?.kind === "area") pick(filter);
-                  }}
-                />
-              {/await}
-            {/snippet}
-          </LogbookChartCard>
-        </div>
+        <!-- The map grows vertically only (issue #565): it stays in one grid column and is
+             resized with the bottom handle, like the other charts -->
+        <LogbookChartCard title="Climbing heatmap">
+          {#snippet children(h)}
+            {#await import("#lib/components/geo-heatmap.svelte")}
+              <div class="h-72 rounded-md bg-muted/40" style:height={h ? `${h}px` : undefined}></div>
+            {:then { default: GeoHeatmap }}
+              <GeoHeatmap
+                points={heatPoints(filteredData)}
+                routes={routeDots}
+                area={filter?.kind === "area" ? filter.value : undefined}
+                label="Map heatmap of climbing logs"
+                height={h}
+                onopen={(href) => void goto(href)}
+                onselect={(bbox) => {
+                  // Shift+drag lasso (issue #406): select the logs inside the rectangle;
+                  // a shift+click clears the selection
+                  if (bbox) pick({ kind: "area", value: `${bbox.minLon},${bbox.minLat},${bbox.maxLon},${bbox.maxLat}` });
+                  else if (filter?.kind === "area") pick(filter);
+                }}
+              />
+            {/await}
+          {/snippet}
+        </LogbookChartCard>
       {/if}
     </div>
 
@@ -610,13 +590,22 @@
               {#if list.items.length > 0}
                 <ul class="mt-1.5 flex flex-wrap gap-2 text-sm">
                   {#each list.items as item (item.type + "-" + item.id)}
-                    <li>
+                    <li class="inline-flex items-center gap-0.5 rounded border pe-1">
                       <a
                         href={refHref(item.type, item.id)}
-                        class="inline-flex rounded border px-2 py-0.5 text-xs hover:bg-muted"
+                        class="rounded px-2 py-0.5 text-xs hover:bg-muted"
                       >
                         {resolvedRefs[`${item.type}-${item.id}`]?.name ?? `${item.type}/${item.id}`}
                       </a>
+                      <button
+                        type="button"
+                        class="rounded p-0.5 text-muted-foreground hover:text-destructive"
+                        title="Remove from the list"
+                        aria-label="Remove {resolvedRefs[`${item.type}-${item.id}`]?.name ?? `${item.type}/${item.id}`} from the list"
+                        onclick={() => removeListItemWithUndo(list, item)}
+                      >
+                        <span class="icon-[lucide--x] size-3"></span>
+                      </button>
                     </li>
                   {/each}
                 </ul>

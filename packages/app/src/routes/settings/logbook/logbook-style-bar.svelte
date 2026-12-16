@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Chart, Layer, Rect } from "layerchart/svg";
+  import { Chart, Layer, Rect, Text } from "layerchart/svg";
   import { scaleBand, scaleLinear } from "d3-scale";
   import { ROUTE_STYLE_COLORS } from "@bloknote/osm-climbing";
   import { hideChartTooltip, showChartTooltip } from "#components/charts/chart-tooltip-shared.svelte.js";
@@ -35,6 +35,9 @@
       `${datum.count} logs · ${Math.round((datum.count / total) * 100)}%`,
     ]);
   }
+
+  /** Minimum segment width that fits the inline "Label · count" label (issue #570) */
+  const INLINE_LABEL_MIN_WIDTH = 76;
 </script>
 
 <!-- Container-level pointerleave (issue #547): the hovered segment can be destroyed while
@@ -56,6 +59,7 @@
       {#snippet children({ context })}
         <Layer role="img" aria-label="Climbing styles">
           {#each segments as segment (segment.key)}
+            {@const segmentWidth = (context.xScale(segment.end) ?? 0) - (context.xScale(segment.start) ?? 0)}
             <g
               role="button"
               tabindex="0"
@@ -73,11 +77,28 @@
               <Rect
                 x={context.xScale(segment.start)}
                 y={context.yScale("all")}
-                width={(context.xScale(segment.end) ?? 0) - (context.xScale(segment.start) ?? 0)}
+                width={segmentWidth}
                 height={context.yScale.bandwidth?.()}
                 fill={ROUTE_STYLE_COLORS[segment.key as keyof typeof ROUTE_STYLE_COLORS] ?? "var(--muted-foreground)"}
                 opacity={selected === segment.key ? 1 : 0.8}
               />
+              {#if segmentWidth >= INLINE_LABEL_MIN_WIDTH}
+                <!-- The legend below stays for the narrow segments; wide ones carry their info
+                     inline (issue #570) -->
+                <Text
+                  x={(context.xScale(segment.start) ?? 0) + segmentWidth / 2}
+                  y={context.yScale("all")}
+                  dy={context.yScale.bandwidth?.() ? context.yScale.bandwidth!() / 2 : 0}
+                  textAnchor="middle"
+                  dominantBaseline="middle"
+                  fontSize={11}
+                  fill="#ffffff"
+                  stroke="rgb(0 0 0 / 0.5)"
+                  strokeWidth={2.5}
+                >
+                  {segment.label} · {segment.count}
+                </Text>
+              {/if}
             </g>
           {/each}
         </Layer>
