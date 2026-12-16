@@ -17,10 +17,11 @@
   import { goto } from "$app/navigation";
   import { resolve } from "$app/paths";
   import { dataClient } from "#lib/data/network/data-client.js";
+  import { atproto } from "#lib/data/network/atproto.svelte.js";
   import { localDb } from "#lib/data/db/local-db.svelte.js";
   import type { MapElementFeature, TopLevelPoint } from "#lib/data/db/types.js";
   import type { Feature, FeatureCollection } from "geojson";
-  import { FEATURE_COLORS, computeSectorStats, type SectorStats } from "@bloknote/osm-climbing";
+  import { FEATURE_COLORS, computeSectorStats, getCoordinates, type SectorStats } from "@bloknote/osm-climbing";
   import type { OsmFeature, OsmNode } from "osm-api";
   import { featureToType } from "#lib/data/parse/data.js";
   import { getRouteWays, movedWayNodes, type RouteWayGeometry } from "#lib/data/route-ways.svelte.js";
@@ -41,6 +42,7 @@
     isClusteredElement,
     partitionMapElements,
     PIE_PIXEL_RATIO,
+    sentCheckImage,
     VECTOR_STYLE,
   } from "./location-map-helper.js";
   import {
@@ -192,7 +194,15 @@
         closed && coordinates.length >= 3
           ? { type: "Polygon" as const, coordinates: [coordinates] }
           : { type: "LineString" as const, coordinates },
-      properties: { ref: key, name, created, pending: true, elementType: "cliff" },
+      properties: {
+        ref: key,
+        name,
+        created,
+        pending: true,
+        elementType: "cliff",
+        // Not a member of a climbing area of the open place: drawn dashed (issue #572)
+        detached: !currentAttachedWayIds?.has(entry.way.id),
+      },
     };
   }
 
@@ -224,6 +234,7 @@
             created: false,
             pending: cliffIsPending(point.id),
             elementType: "cliff",
+            detached: point.id.startsWith("w") ? !currentAttachedWayIds?.has(Number(point.id.slice(1))) : undefined,
           },
         });
         continue;
@@ -286,6 +297,13 @@
   /** Region whose cliffs were loaded, to avoid reloading on every move */
   let loadedRegion = "";
 
+  /** True while the cliffs.json of the current region is being resolved or downloaded (issue #568) */
+  let cliffsLoading = $state(false);
+
+  /** Way ids that are members of a climbing area of the open place (issue #572): cliff ways
+   * outside of this set are drawn dashed. Mirrored from the prop, which is declared below. */
+  let currentAttachedWayIds: Set<number> | undefined;
+
   /** Resolves the region slug under the map center, reusing the previous answer while the camera
    * barely moved: the hierarchy walk runs on every moveend otherwise (issue #536) */
   let regionResolution: { lon: number; lat: number; slug: string | undefined } | undefined;
@@ -304,9 +322,13 @@
   }
 
   async function loadRegionCliffs(map: MapLibreMap) {
-    if (!cliffLayerEnabled || map.getZoom() < CLIFFS_MIN_ZOOM) return;
+    if (!cliffLayerEnabled || map.getZoom() < CLIFFS_MIN_ZOOM) {
+      cliffsLoading = false;
+      return;
+    }
     // The cliffs of the region the camera is zoomed into are shown, whether or not a crag is
     // selected (issue #536): the region is resolved from the region boundaries
+    cliffsLoading = true;
     const region = await regionUnderMapCenter(map);
     if (!region) {
       if (loadedRegion) {
@@ -314,19 +336,32 @@
         cliffs = [];
         refreshCliffSource();
       }
+      cliffsLoading = false;
       return;
     }
-    if (loadedRegion === region) return;
+    if (loadedRegion === region) {
+      cliffsLoading = false;
+      return;
+    }
+    loadedRegion = region;
     const data = await getRegionCliffs(region);
     // The camera may have moved to another region while the download ran
     if (loadedRegion !== region) return;
     cliffs = data?.cliffs ?? [];
+    cliffsLoading = false;
     refreshCliffSource();
   }
 
   function updateCliffLayerVisibility() {
     if (!shared?.map || !shared.map.getLayer("cliff-points")) return;
-    for (const layer of ["cliff-points", "cliff-ways", "cliff-way-labels", "cliff-areas", "cliff-edit-nodes"]) {
+    for (const layer of [
+      "cliff-points",
+      "cliff-ways",
+      "cliff-ways-detached",
+      "cliff-way-labels",
+      "cliff-areas",
+      "cliff-edit-nodes",
+    ]) {
       if (shared.map.getLayer(layer)) {
         shared.map.setLayoutProperty(layer, "visibility", cliffLayerEnabled ? "visible" : "none");
       }
@@ -1023,6 +1058,27 @@
       map.addSource("cliff-selected", {
         type: "geojson",
         data: { type: "FeatureCollection", features: [] },
+      });
+    }
+    if (!map.getSource("sent-checks")) {
+      // Checkmarks inside the circles of the routes that have been sent (issue #567): attempts
+      // show a dashed check. The icons are drawn on a canvas like the cluster pies (issue #396).
+      map.addSource("sent-checks", {
+        type: "geojson",
+        data: { type: "FeatureCollection", features: [] },
+      });
+      map.addImage("check", sentCheckImage(false));
+      map.addImage("check-dashed", sentCheckImage(true));
+      map.addLayer({
+        id: "sent-checks",
+        type: "symbol",
+        source: "sent-checks",
+        minzoom: 11,
+        layout: {
+          "icon-image": ["case", ["get", "attempt"], "check-dashed", "check"],
+          "icon-allow-overlap": true,
+          "icon-ignore-placement": true,
+        },
       });
     }
     if (!map.getSource("drawing")) {
@@ -2077,6 +2133,7 @@
     companionSlugs = {},
     cliffsEnabled = false,
     cliffsEditable = false,
+    attachedWayIds,
     oncliffmove,
     oncliffwaymove,
     oncliffwayaddpoint,
@@ -2116,6 +2173,9 @@
     cliffsEnabled?: boolean;
     /** Lets the cliff points be dragged, cliffs be selected for editing and new ones be drawn (issue #55) */
     cliffsEditable?: boolean;
+    /** Way ids that are members of a climbing area of the open place (issue #572): cliff ways
+     * outside of this set are drawn dashed on the map */
+    attachedWayIds?: Set<number>;
     oncliffmove?: (ref: string, position: { lat: number; lon: number }) => void;
     /** Records a move of a cliff way node (issue #473) */
     oncliffwaymove?: (key: string, nodeId: number, position: { lat: number; lon: number }) => void;
@@ -2431,6 +2491,41 @@
     }
   });
 
+  // Checkmarks inside the circles of the sent routes (issue #567): the tick subjects are resolved
+  // against the local database, attempts carry a dashed check. The layer lives on the shared map,
+  // so the logbook heatmap shows the sent routes too.
+  $effect(() => {
+    const map = shared?.map;
+    if (!localDb.ready || !map || !map.getSource("sent-checks")) return;
+    const refs = [...new Set(atproto.ticks.filter((t) => t.subject).map((t) => `${t.subject!.type}-${t.subject!.id}`))];
+    const attempts = new Set(
+      atproto.ticks.filter((t) => t.subject && t.outcome === "attempt").map((t) => `${t.subject!.type}-${t.subject!.id}`),
+    );
+    if (refs.length === 0) {
+      map.getSource<GeoJSONSource>("sent-checks")?.setData({ type: "FeatureCollection", features: [] });
+      return;
+    }
+    let cancelled = false;
+    void localDb.getByOsmRefs(refs).then((entries) => {
+      if (cancelled) return;
+      const features = Object.entries(entries).flatMap(([ref, entry]) => {
+        const coords = getCoordinates(entry.data as OsmFeature);
+        if (!coords) return [];
+        return [
+          {
+            type: "Feature" as const,
+            geometry: { type: "Point" as const, coordinates: [coords.lon, coords.lat] },
+            properties: { attempt: attempts.has(ref), ref },
+          },
+        ];
+      });
+      map.getSource<GeoJSONSource>("sent-checks")?.setData({ type: "FeatureCollection", features });
+    });
+    return () => {
+      cancelled = true;
+    };
+  });
+
   // React to target position / bounds / slug change
   $effect(() => {
     coordinates;
@@ -2552,6 +2647,7 @@
   $effect(() => {
     cliffLayerEnabled = cliffsEnabled;
     cliffEditingEnabled = cliffsEditable;
+    currentAttachedWayIds = attachedWayIds;
     currentOnCliffMove = oncliffmove;
     currentOnCliffWayMove = oncliffwaymove;
     currentOnCliffWayAddPoint = oncliffwayaddpoint;
@@ -2576,6 +2672,8 @@
     for (const entry of editedCliffWays.values()) void entry.way.nodes.length;
     for (const change of movedCliffs.values()) void change.final;
     for (const change of movedCliffWayNodes.values()) void change.final;
+    // The attached way ids change when the relations of the open place change (issue #572)
+    void attachedWayIds;
     if (attached && shared?.map) refreshCliffSource();
   });
 
@@ -2690,6 +2788,15 @@
         {:else}
           <span class="text-xs text-muted-foreground">Loading climbing data...</span>
         {/if}
+      </div>
+    {/if}
+    {#if cliffsLoading && !elementsLoading}
+      <!-- The cliffs load per region at high zoom, on top of the climbing data (issue #568) -->
+      <div
+        class="pointer-events-none absolute top-2 right-2 z-10 flex items-center gap-2 rounded-md bg-background/80 px-3 py-2 shadow-sm backdrop-blur-sm"
+      >
+        <span class="icon-[lucide--loader-circle] shrink-0 size-4 animate-spin text-muted-foreground"></span>
+        <span class="text-xs text-muted-foreground">Loading cliffs...</span>
       </div>
     {/if}
   </div>

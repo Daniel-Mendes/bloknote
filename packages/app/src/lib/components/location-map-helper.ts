@@ -12,6 +12,35 @@ import { getParentSlug } from "#lib/helpers/slug.js";
 export const VECTOR_STYLE = "https://tiles.openfreemap.org/styles/liberty";
 
 /**
+ * Checkmark icon drawn on a canvas for the symbol layer of the sent routes (issue #567), the same
+ * raw RGBA shape the cluster pies use. Attempts draw the check with a dashed line (issue #567).
+ */
+export function sentCheckImage(dashed: boolean): { width: number; height: number; data: Uint8Array } {
+  const size = 14;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d")!;
+  const check = () => {
+    ctx.beginPath();
+    ctx.moveTo(3, 8);
+    ctx.lineTo(6, 11);
+    ctx.lineTo(11, 4);
+    ctx.stroke();
+  };
+  // A white halo keeps the check readable on any dot color
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = "#ffffff";
+  check();
+  ctx.lineWidth = 2;
+  ctx.setLineDash(dashed ? [2.5, 2] : []);
+  ctx.strokeStyle = dashed ? "#64748b" : "#16a34a";
+  check();
+  return { width: size, height: size, data: new Uint8Array(ctx.getImageData(0, 0, size, size).data.buffer) };
+}
+
+
+/**
  * Cliffs (issue #55) are only downloaded and drawn when the user zooms deep into the region of
  * the selected crag: there are too many of them to show worldwide. Two zoom levels of margin
  * before they disappear keep the surroundings visible while editing (issue #536).
@@ -170,6 +199,7 @@ export const ELEMENT_TYPE_LAYERS: Record<string, string[]> = {
     "cliffs",
     "cliff-points",
     "cliff-ways",
+    "cliff-ways-detached",
     "cliff-way-labels",
     "cliff-labels",
     "cliff-areas",
@@ -494,10 +524,24 @@ export const CLIMBING_LAYERS: LayerSpecification[] = [
     type: "line",
     source: "cliff-points",
     minzoom: CLIFFS_MIN_ZOOM,
-    filter: ["all", ["==", ["get", "elementType"], "cliff"], ["==", ["geometry-type"], "LineString"]],
+    filter: ["all", ["==", ["get", "elementType"], "cliff"], ["==", ["geometry-type"], "LineString"], ["!=", ["get", "detached"], true]],
     paint: {
       "line-color": ["case", ["get", "created"], "#16a34a", "#78350f"],
       "line-width": 2.5,
+      "line-opacity": DIMMED_OPACITY,
+    },
+  },
+  {
+    // Cliff ways that are no member of a climbing area of the open place: dashed (issue #572)
+    id: "cliff-ways-detached",
+    type: "line",
+    source: "cliff-points",
+    minzoom: CLIFFS_MIN_ZOOM,
+    filter: ["all", ["==", ["get", "elementType"], "cliff"], ["==", ["geometry-type"], "LineString"], ["==", ["get", "detached"], true]],
+    paint: {
+      "line-color": "#78350f",
+      "line-width": 2.5,
+      "line-dasharray": [2, 2],
       "line-opacity": DIMMED_OPACITY,
     },
   },
