@@ -70,7 +70,7 @@
     void slug;
     untrack(() => {
       for (const [changedSlug, change] of changes) {
-        appDataTree.applyFeatureChange(changedSlug, change.final);
+        appDataTree.applyFeatureChange(changedSlug, change.final, change.initial);
       }
     });
   });

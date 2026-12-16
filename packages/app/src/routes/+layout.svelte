@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { browser } from "$app/env";
+  import { browser, dev } from "$app/env";
   import { navigating, page, updated } from "$app/state";
   import { resolve } from "$app/paths";
   import { localDb, DATA_STALE_AFTER_DAYS } from "#lib/data/db/local-db.svelte.js";
@@ -8,6 +8,16 @@
 
   const downloading = $derived(localDb.status === "downloading");
   const downloadPercent = $derived(localDb.total ? Math.min(100, (localDb.loaded / localDb.total) * 100) : undefined);
+
+  // The offline app shell, map tiles and Commons images live in the service worker (issue #580):
+  // register it once, it precaches the app and answers offline from then on. It is not built in
+  // dev, so development stays online-only.
+  $effect(() => {
+    if (!browser || dev || !("serviceWorker" in navigator)) return;
+    navigator.serviceWorker.register(`${resolve("/")}service-worker.js`).catch((error: unknown) => {
+      console.warn("Service worker registration failed:", error);
+    });
+  });
 
   // The loading bar only makes sense while a connection can actually make progress (issue #549):
   // while offline the download and the navigations sit still, and the bar would spin forever

@@ -18,6 +18,7 @@
     { label: "Settings", href: resolve("/settings"), exact: true },
     { label: "Account", href: resolve("/settings/account"), exact: false },
     { label: "Logbook", href: resolve("/settings/logbook"), exact: false },
+    { label: "Downloads", href: resolve("/settings/downloads"), exact: false },
   ];
 
   function isActive(href: string, exact: boolean): boolean {

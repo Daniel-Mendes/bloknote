@@ -115,13 +115,28 @@ export class AppDataTree {
     if (s) return this.getReactiveNode(s);
   }
 
-  /** Replays a persisted OSM change onto this page's tree, including pending deletions. */
-  applyFeatureChange(slug: string, feature: DataTree["feature"] | undefined) {
+  /**
+   * Replays a persisted OSM change onto this page's tree, including pending deletions. The change
+   * is only applied when the node at `slug` still holds the OSM element the change was made on
+   * (issue #585): slugs are name-based, and a dataset update or a rename can move elements
+   * around, so a blind replay would delete or overwrite an unrelated feature sitting at the slug.
+   */
+  applyFeatureChange(slug: string, feature: DataTree["feature"] | undefined, initial?: DataTree["feature"]) {
     const node = this.#parentMap.get(slug);
+    const expected = feature ?? initial;
+    if (
+      node &&
+      expected &&
+      node.feature.type !== "geographic" &&
+      (node.feature.type !== expected.type || node.feature.id !== expected.id)
+    ) {
+      return; // Stale slug: the edited element is elsewhere now, this node is unrelated
+    }
     if (feature) {
       if (node) node.feature = feature;
       return;
     }
+    if (!node) return;
     const parentSlug = getParentSlug(slug);
     if (parentSlug === undefined) return;
     const parent = this.#parentMap.get(parentSlug);

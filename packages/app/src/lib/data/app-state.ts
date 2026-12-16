@@ -99,12 +99,18 @@ export class AppState {
 
     // Re-apply the pending edits of the children after a page reload (issue #177): modified
     // children show their pending version, and locally created children are added back even
-    // though the dataset does not know them yet
+    // though the dataset does not know them yet. Each change is only applied when the dataset
+    // child is still the element the change was made on (issue #585): a slug can point at
+    // another feature after a dataset update, and replaying the edit there would delete or
+    // overwrite it.
     for (const [childSlug, change] of this.osmUser.changes) {
       if (getParentSlug(childSlug) !== targetSlug) continue;
+      const identity = change.final ?? change.initial;
+      const current = childrenData[childSlug];
+      if (current && identity && (current.type !== identity.type || current.id !== identity.id)) continue;
       if (change.final) {
         childrenData[childSlug] = change.final as DataJSON;
-      } else {
+      } else if (current) {
         delete childrenData[childSlug];
       }
     }

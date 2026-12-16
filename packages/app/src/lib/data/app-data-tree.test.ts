@@ -46,4 +46,18 @@ describe("AppDataTree pending OSM changes", () => {
     expect(tree.getReactiveNode("area")).toBeUndefined();
     expect(tree.getReactiveNode("area/route")).toBeUndefined();
   });
+
+  it("does not replay a change onto another element that now holds the slug (issue #585)", () => {
+    const edited = feature(2, "Edited elsewhere");
+    const tree = new AppDataTree({ feature: { type: "geographic", name: "World" } });
+    tree.integrateElementsIntoTree({ area: feature(1, "Area"), "area/route": feature(9, "Route") });
+
+    // The change was made on node 2, but the slug now points at node 9 (dataset update, rename…)
+    tree.applyFeatureChange("area/route", edited, feature(2, "Original"));
+    expect(tree.getReactiveNode("area/route")?.feature).toMatchObject({ id: 9, tags: { name: "Route" } });
+
+    // A persisted deletion must neither delete nor overwrite the unrelated element
+    tree.applyFeatureChange("area/route", undefined, feature(2, "Original"));
+    expect(tree.getReactiveNode("area/route")?.feature).toMatchObject({ id: 9 });
+  });
 });

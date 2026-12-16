@@ -551,8 +551,6 @@
                     {/if}
                     <DropdownMenu.Separator />
                   {/if}
-                  <DropdownMenu.Item>Download images</DropdownMenu.Item>
-                  <DropdownMenu.Separator />
                   <DropdownMenu.Item onclick={() => appState.deleteNodes([slug])}>
                     Delete {item.feature.type !== "geographic" && item.feature.tags?.climbing === "crag"
                       ? "crag"

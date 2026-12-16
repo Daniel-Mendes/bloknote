@@ -737,22 +737,42 @@
                 </Button>
               {/snippet}
             </DropdownMenu.Trigger>
+            <!-- Same options as the desktop multi-select context menu (issue #578) -->
             <DropdownMenu.Content align="end">
               <DropdownMenu.Item onclick={() => (bulkDialog = "move-folder")}>Move to folder...</DropdownMenu.Item>
+              <DropdownMenu.Item onclick={() => (bulkDialog = "new-sector")}>Move to new sector...</DropdownMenu.Item>
               <DropdownMenu.Item onclick={() => (bulkDialog = "suggest-sectors")}>Suggest sectors...</DropdownMenu.Item>
-              <DropdownMenu.Item onclick={() => (bulkDialog = "change-scale")}
-                >Change grading system...</DropdownMenu.Item
-              >
-              <DropdownMenu.Item onclick={() => (bulkDialog = "change-type")}>Change climbing type...</DropdownMenu.Item
-              >
+              <DropdownMenu.Separator />
+              <DropdownMenu.Sub>
+                <DropdownMenu.SubTrigger>Change grading system</DropdownMenu.SubTrigger>
+                <DropdownMenu.SubContent>
+                  {#each CONVERTIBLE_SCALES as scale (scale.id)}
+                    <DropdownMenu.Item onclick={() => appState.bulkChangeGradingScale(selection.slugs, scale.id)}>
+                      {scale.name} ({scale.id})
+                    </DropdownMenu.Item>
+                  {/each}
+                </DropdownMenu.SubContent>
+              </DropdownMenu.Sub>
+              <DropdownMenu.Sub>
+                <DropdownMenu.SubTrigger>Change climbing type</DropdownMenu.SubTrigger>
+                <DropdownMenu.SubContent>
+                  {#each styleOptions as [key, label] (key)}
+                    <DropdownMenu.Item onclick={() => appState.bulkSetClimbingType(selection.slugs, key)}>
+                      {label}
+                    </DropdownMenu.Item>
+                  {/each}
+                </DropdownMenu.SubContent>
+              </DropdownMenu.Sub>
+              <DropdownMenu.Separator />
+              <DropdownMenu.Item variant="destructive" onclick={() => (bulkDialog = "delete")}>
+                Delete selected...
+              </DropdownMenu.Item>
               {#if atproto.configured}
                 <DropdownMenu.Item onclick={() => (bulkDialog = "add-ticks")}>Add logs...</DropdownMenu.Item>
                 <DropdownMenu.Item onclick={() => (bulkDialog = "bookmark")}>Bookmark...</DropdownMenu.Item>
               {/if}
               <DropdownMenu.Separator />
-              <DropdownMenu.Item variant="destructive" onclick={() => (bulkDialog = "delete")}>
-                Delete selected...
-              </DropdownMenu.Item>
+              <DropdownMenu.Item onclick={() => selection.clear()}>Clear selection</DropdownMenu.Item>
             </DropdownMenu.Content>
           </DropdownMenu.Root>
         </div>

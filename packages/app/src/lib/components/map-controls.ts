@@ -41,7 +41,25 @@ export function addTerrainSource(map: MapLibreMap): void {
     if (map.getLayer("hillshade")) {
       map.setLayoutProperty("hillshade", "visibility", terrain ? "visible" : "none");
     }
+    // Without terrain the map is flat: rotation and pitch make no sense there, so the gestures
+    // are disabled and a disable resets the view to 2D north-up from the top (issue #577)
+    if (terrain) {
+      map.dragRotate.enable();
+      map.touchZoomRotate.enableRotation();
+      map.keyboard.enableRotation();
+    } else {
+      map.dragRotate.disable();
+      map.touchZoomRotate.disableRotation();
+      map.keyboard.disableRotation();
+      if (map.getBearing() !== 0 || map.getPitch() !== 0) {
+        map.easeTo({ bearing: 0, pitch: 0 });
+      }
+    }
     map.getContainer().classList.toggle("map-3d", terrain !== null);
     return result;
   };
+  // The map starts without terrain: apply the 2D restrictions right away (issue #577)
+  map.dragRotate.disable();
+  map.touchZoomRotate.disableRotation();
+  map.keyboard.disableRotation();
 }
