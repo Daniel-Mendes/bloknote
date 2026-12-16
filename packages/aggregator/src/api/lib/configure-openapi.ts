@@ -6,7 +6,7 @@ import packageJSON from "../../../package.json" with { type: "json" };
 
 export default function configureOpenAPI(app: AppOpenAPI) {
   app.doc("/doc", {
-    openapi: "3.0.0",
+    openapi: "3.1.0",
     info: {
       version: packageJSON.version,
       title: "Bloknote aggregator API",
@@ -23,6 +23,7 @@ export default function configureOpenAPI(app: AppOpenAPI) {
         targetKey: "js",
         clientKey: "fetch",
       },
+      defaultOpenAllTags: true,
     }),
   );
 }
