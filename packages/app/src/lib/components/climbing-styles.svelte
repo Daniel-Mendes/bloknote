@@ -2,11 +2,11 @@
   import type { Key, OsmFeature } from "osm-api";
   import { getAppState } from "#lib/data/app-state.js";
   import {
-    CLIMBING_STYLE_OPTIONS,
     getClimbingStyles,
     isMultipitchRoute,
     isViaFerrata,
   } from "@bloknote/osm-climbing";
+  import { climbingStylePatch, STYLE_OPTIONS } from "#lib/helpers/climbing-style.js";
   import * as Popover from "#components/ui/popover/index.js";
   import { Button } from "#components/ui/button/index.js";
   import { Input } from "#components/ui/input/index.js";
@@ -43,13 +43,6 @@
   });
   const canEdit = $derived(editable && !!featureSlug && !!appState.osmUser.loggedIn);
 
-  /** Primary climbing styles that can be set on a feature, as OSM tags */
-  const STYLE_OPTIONS = [
-    ...CLIMBING_STYLE_OPTIONS.slice(0, 2),
-    ["mixedrock", "Mixed rock"] as const,
-    ...CLIMBING_STYLE_OPTIONS.slice(2),
-  ];
-
   const selected = $derived(
     viaFerrata
       ? "viaferrata"
@@ -63,32 +56,7 @@
   /** Replaces the primary climbing style in a single undoable step */
   function setStyle(styleKey: string) {
     if (!featureSlug) return;
-    const patch: { set?: Partial<Record<Key, string>>; remove?: Key[] } = { set: {} };
-    const keep =
-      styleKey === "mixedrock"
-        ? new Set<Key>(["climbing:sport", "climbing:trad"])
-        : new Set<Key>([`climbing:${styleKey}`]);
-    const remove = STYLE_OPTIONS.flatMap(([key]) => {
-      if (key === "mixedrock" || key === "viaferrata") return [];
-      const tag = `climbing:${key}` as Key;
-      return !keep.has(tag) && feature.tags?.[tag] !== undefined ? [tag] : [];
-    });
-    if (styleKey === "viaferrata") {
-      patch.set!.climbing = "via_ferrata";
-    } else {
-      for (const key of keep) patch.set![key] = "yes";
-      if (feature.tags?.climbing === "via_ferrata") patch.set!.climbing = "route";
-      if (feature.tags?.highway === "via_ferrata") remove.push("highway");
-      if (feature.tags?.sport === "via_ferrata") remove.push("sport");
-      if (feature.tags?.route === "via_ferrata") remove.push("route");
-      if (feature.tags?.via_ferrata_scale !== undefined) remove.push("via_ferrata_scale");
-    }
-    // Boulders are never multi-pitch: drop the flag and the pitch count when switching to boulder
-    if (styleKey === "boulder") {
-      if (feature.tags?.["climbing:multipitch"] !== undefined) remove.push("climbing:multipitch");
-      if (feature.tags?.["climbing:pitches"] !== undefined) remove.push("climbing:pitches");
-    }
-    if (remove.length > 0) patch.remove = remove;
+    const patch = climbingStylePatch(feature.tags ?? {}, styleKey);
     if (onpatch) onpatch(patch);
     else appState.applyTagPatch(featureSlug, patch);
   }

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { getAppState } from "#lib/data/app-state.js";
   import { getRelatedGradeScales, scaleIdToTag, type WithSourceTag } from "@bloknote/osm-climbing";
+  import { climbingStylePatch, hasExplicitStyle, STYLE_OPTIONS } from "#lib/helpers/climbing-style.js";
   import { getDefaultGradingScales } from "#lib/data/parse/region-grading.js";
   import type { Grade } from "#lib/types.js";
   import HolyGrade from "#components/grade/holy-grade.svelte";
@@ -35,6 +36,9 @@
 
   let open = $state(false);
   let choosingScale = $state(false);
+  /** In-picker climbing style selection (issue #576): picking one updates the tags, and the grade
+   * list follows, since the related scales are derived from them */
+  let choosingStyle = $state(false);
   let draftScaleId = $state<ScaleId>();
 
   const tags = $derived(feature.tags || {});
@@ -88,7 +92,13 @@
   const siblingValue = $derived(siblingTagKey ? tags[siblingTagKey] : undefined);
 
   function selectGrade(value: string) {
-    applyPatch({ set: { [gradeTagKey]: value } });
+    const set: Partial<Record<Key, string>> = { [gradeTagKey]: value };
+    // Picking a route grade on a feature without an explicit style marks it as sport (issue #575):
+    // route scales are the sport/trad-neutral default, and unstyled routes would otherwise fall
+    // back to "sport" implicitly only in some views. Boulders, aid, ice, ... are implied by their
+    // own grade tags, so they never need the explicit tag here.
+    if (activeScale.gradeType === "route" && !hasExplicitStyle(tags)) set["climbing:sport"] = "yes";
+    applyPatch({ set });
   }
 
   // Filtered grade picking (issue #513): typing shows the grades of every related scale that
@@ -111,8 +121,10 @@
   function selectFilteredGrade(scaleId: ScaleId, name: string) {
     const key = scaleIdToTag(scaleId);
     if (!key) return;
+    const set: Partial<Record<Key, string>> = { [key]: name };
+    if (getScale(scaleId)?.gradeType === "route" && !hasExplicitStyle(tags)) set["climbing:sport"] = "yes";
     applyPatch({
-      set: { [key]: name },
+      set,
       remove: grade?.source && grade.source !== key ? [grade.source] : [],
     });
     filter = "";
@@ -121,6 +133,11 @@
   function applyPatch(patch: { set?: Partial<Record<Key, string>>; remove?: Key[] }) {
     if (onpatch) onpatch(patch);
     else appState.applyTagPatch(featureSlug, patch);
+  }
+
+  function pickStyle(styleKey: string) {
+    choosingStyle = false;
+    applyPatch(climbingStylePatch(tags, styleKey));
   }
 
   function changeGradingScale(targetScaleId: ScaleId) {
@@ -167,6 +184,7 @@
   onOpenChange={(isOpen) => {
     if (!isOpen) {
       choosingScale = false;
+      choosingStyle = false;
       filter = "";
       return;
     }
@@ -318,6 +336,31 @@
               </Button>
             {/each}
           </div>
+        {/if}
+
+        {#if choosingStyle}
+          <!-- Style selection in place (issue #576): the picked style updates the tags, and the
+               grade list closes the loop by showing the style's scales -->
+          <div
+            class="flex max-h-40 flex-col gap-0.5 overflow-y-auto rounded-md border p-1"
+            role="listbox"
+            aria-label="Climbing styles"
+          >
+            {#each STYLE_OPTIONS as [key, label] (key)}
+              <Button variant="ghost" size="xs" class="w-full justify-start" onclick={() => pickStyle(key)}>
+                {label}
+              </Button>
+            {/each}
+          </div>
+        {:else}
+          <Button
+            variant="ghost"
+            size="sm"
+            class="w-full justify-start px-2 text-left text-xs text-muted-foreground"
+            onclick={() => (choosingStyle = true)}
+          >
+            Looking for scales for other styles?
+          </Button>
         {/if}
 
         <Button
