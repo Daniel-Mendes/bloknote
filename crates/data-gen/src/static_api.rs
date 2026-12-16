@@ -741,6 +741,12 @@ fn write_static_api_metadata(world_directory: &Path, cache_file: &Path) {
 fn visit(directory: &Path, slug: &str, groups: &[(String, Vec<rss::ChangesetEntry>)], download: &mut serde_json::Map<String, Value>) -> Option<Value> {
     let data_path = directory.join("data.json");
     let data = std::fs::read(&data_path).ok().and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok());
+    // Every node records itself in the download dataset, the world root included (issue #580): the
+    // app's local database must be able to serve every slug offline, and the root (the empty slug)
+    // used to be missing since only parents inserted their children
+    if let Some(data) = &data {
+        download.insert(slug.to_string(), data.clone());
+    }
     let mut child_dirs: Vec<String> = Vec::new();
     if let Ok(readable) = std::fs::read_dir(directory) {
         for entry in readable.flatten() {
@@ -755,8 +761,7 @@ fn visit(directory: &Path, slug: &str, groups: &[(String, Vec<rss::ChangesetEntr
     for name in child_dirs {
         let child_slug = if slug.is_empty() { name.clone() } else { format!("{slug}/{name}") };
         if let Some(child_data) = visit(&directory.join(&name), &child_slug, groups, download) {
-            children.insert(child_slug.clone(), child_data.clone());
-            download.insert(child_slug, child_data);
+            children.insert(child_slug, child_data);
         }
     }
 
@@ -798,4 +803,27 @@ fn visit(directory: &Path, slug: &str, groups: &[(String, Vec<rss::ChangesetEntr
 
     write_json(&directory.join("children.json"), &Value::Object(children));
     data
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn visit_records_every_node_in_the_download_dataset_including_the_root() {
+        let dir = std::env::temp_dir().join("bloknote-visit-test");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("region/crag")).unwrap();
+        std::fs::write(dir.join("data.json"), r#"{"type":"geographic","name":"world"}"#).unwrap();
+        std::fs::write(dir.join("region/data.json"), r#"{"type":"geographic","name":"region"}"#).unwrap();
+        std::fs::write(dir.join("region/crag/data.json"), r#"{"type":"way","id":1}"#).unwrap();
+
+        let mut download = serde_json::Map::new();
+        visit(&dir, "", &[], &mut download);
+
+        for slug in ["", "region", "region/crag"] {
+            assert!(download.contains_key(slug), "{slug} is missing from the download dataset");
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }

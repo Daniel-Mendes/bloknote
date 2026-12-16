@@ -424,7 +424,12 @@ async function computeSubtreeStats(
       return { stats: subtreeStatsCache.get(rootSlug)!, children: {} };
     }
     const children: Record<string, SectorStats> = {};
-    for (const [slug, data] of db.selectArrays("SELECT slug, data FROM elements WHERE parent_slug = ?", [rootSlug])) {
+    for (const [slug, data] of db.selectArrays(
+      // The world root (the empty slug) is its own parent in the dataset: it holds no stats and is
+      // not a child of itself
+      "SELECT slug, data FROM elements WHERE parent_slug = ? AND slug != ?",
+      [rootSlug, rootSlug],
+    )) {
       const cached = subtreeStatsCache.get(slug as string);
       if (cached) {
         children[slug as string] = cached;
@@ -896,7 +901,11 @@ async function handle(req: DbRequest): Promise<DbResponse> {
       if (parent && featureToType(JSON.parse(parent)) === "route") {
         return { id: req.id, type: "children", data: {} };
       }
-      const rows = db.selectArrays("SELECT slug, data FROM elements WHERE parent_slug = ?", [req.slug]);
+      const rows = db.selectArrays(
+        // The world root (the empty slug) is its own parent in the dataset: it is not a child of itself
+        "SELECT slug, data FROM elements WHERE parent_slug = ? AND slug != ?",
+        [req.slug, req.slug],
+      );
       const data = Object.fromEntries(rows.map(([slug, json]) => [slug as string, JSON.parse(json as string)]));
       return { id: req.id, type: "children", data };
     }
