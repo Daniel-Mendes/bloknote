@@ -105,3 +105,32 @@ export function fetchOsmBookmarks(type: BasicOsmType, id: number): Promise<Aggre
   }
   return promise;
 }
+
+const ticksBatchCache = new Map<string, Promise<AggregatorTick[] | undefined>>();
+
+/**
+ * Fetches the community ascents of several OSM subjects with a single request (issue #574): the
+ * activity tab of an area aggregates the ticks of its member routes. Same semantics as
+ * {@linkcode fetchOsmSummary}: resolves undefined when the aggregator is unreachable.
+ */
+export function fetchOsmTicksBatch(subjects: { type: BasicOsmType; id: number }[]): Promise<AggregatorTick[] | undefined> {
+  if (subjects.length === 0) return Promise.resolve([]);
+  const key = [...new Set(subjects.map((s) => `${s.type}:${s.id}`))].sort().join(",");
+  let promise = ticksBatchCache.get(key);
+  if (!promise) {
+    promise = fetch(`${AGGREGATOR_URL}/osm/ticks-batch`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        subjects: [...new Set(subjects.map((s) => `${s.type}:${s.id}`))].map((s) => {
+          const [type, id] = s.split(":");
+          return { type, id: Number(id) };
+        }),
+      }),
+    })
+      .then((res) => (res.ok ? (res.json() as Promise<AggregatorTick[]>) : undefined))
+      .catch(() => undefined);
+    ticksBatchCache.set(key, promise);
+  }
+  return promise;
+}

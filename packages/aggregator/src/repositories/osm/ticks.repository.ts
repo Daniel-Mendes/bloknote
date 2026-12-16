@@ -6,6 +6,7 @@ import {
   createOsmStatements,
   getCreatedAt,
 } from "./helpers/create-osm-statements";
+import { db } from "../../database/client";
 import { selectTicksSchema } from "../../database/schema";
 
 export type StoredTick = SpaceRecordEntry<TickRecord>;
@@ -68,6 +69,27 @@ export function remove(uri: AtUriString) {
 export function list(osm_type: BasicOsmType, osm_id: number) {
   const rows = listStatement.all(osm_type, osm_id) as TickRow[];
 
+  return rows.map(({ ascent_info, location_hint, ...tick }) => ({
+    ...tick,
+    ascent_info: ascent_info ? JSON.parse(ascent_info) : null,
+    location_hint: location_hint ? JSON.parse(location_hint) : null,
+  }));
+}
+
+/** At most 500 subjects per batch: one crag holds a few hundred routes at the very most */
+const MAX_BATCH_SUBJECTS = 500;
+
+/** Ticks of several OSM subjects at once (issue #574): the activity tab of an area aggregates
+ * the ticks of its member routes with a single request instead of one per route. */
+export function listBySubjects(subjects: { osm_type: BasicOsmType; osm_id: number }[]): Tick[] {
+  if (subjects.length === 0) return [];
+  const usable = subjects.slice(0, MAX_BATCH_SUBJECTS);
+  const where = usable.map(() => "(osm_type = ? AND osm_id = ?)").join(" OR ");
+  const values = usable.flatMap(({ osm_type, osm_id }) => [osm_type, osm_id]);
+  const selectedColumns = ["uri", "cid", "author", "created_at", ...additionalColumns].join(", ");
+  const rows = db
+    .prepare(`SELECT ${selectedColumns} FROM ticks WHERE ${where}`)
+    .all(...values) as TickRow[];
   return rows.map(({ ascent_info, location_hint, ...tick }) => ({
     ...tick,
     ascent_info: ascent_info ? JSON.parse(ascent_info) : null,

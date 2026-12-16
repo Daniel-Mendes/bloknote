@@ -6,6 +6,7 @@ import {
   OsmCommentsRoute,
   OsmRatingsRoute,
   OsmSummaryRoute,
+  OsmTicksBatchRoute,
   OsmTicksRoute,
 } from "./osm.routes";
 
@@ -46,6 +47,16 @@ export const ticks: AppRouteHandler<OsmTicksRoute> = async (c) => {
   const { osm_type, osm_id } = c.req.valid("param");
 
   const ticks = ticksRepository.list(osm_type, osm_id);
+
+  return c.json(ticks, HttpStatusCodes.OK);
+};
+
+export const ticksBatch: AppRouteHandler<OsmTicksBatchRoute> = async (c) => {
+  const { subjects } = c.req.valid("json");
+
+  const ticks = ticksRepository.listBySubjects(
+    subjects.map(({ type, id }) => ({ osm_type: type, osm_id: id })),
+  );
 
   return c.json(ticks, HttpStatusCodes.OK);
 };

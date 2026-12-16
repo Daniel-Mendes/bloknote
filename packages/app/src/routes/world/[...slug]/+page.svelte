@@ -250,6 +250,35 @@
     return Object.fromEntries(routeCompanionsBySlug(findRoutePartPairs(children)));
   });
 
+  /** Way ids that are members of the open place or of one of its children (issue #572): the cliff
+   * ways outside of these are not attached to a climbing area, and the map draws them dashed */
+  const attachedWayIds = $derived.by(() => {
+    const ids = new Set<number>();
+    const collect = (feature: (typeof item)["feature"] | undefined) => {
+      if (feature?.type === "relation") {
+        for (const member of feature.members) if (member.type === "way") ids.add(member.ref);
+      }
+    };
+    collect(item.feature);
+    for (const child of Object.values(childrenFeatures)) collect(child as (typeof item)["feature"]);
+    return ids;
+  });
+
+  /** The route subjects of the place and of its sectors, whose ascents the activity tab of an
+   * area aggregates (issue #574) */
+  const activityRefs = $derived.by(() => {
+    const refs = new Map<string, { type: "node" | "way" | "relation"; id: number }>();
+    const collect = (feature: (typeof item)["feature"] | undefined) => {
+      if (!feature || feature.type === "geographic" || featureToType(feature) !== "route") return;
+      refs.set(`${feature.type}-${feature.id}`, { type: feature.type, id: feature.id });
+    };
+    for (const child of Object.values(item.children ?? {})) {
+      collect(child.feature);
+      for (const grandchild of Object.values(child.children ?? {})) collect(grandchild.feature);
+    }
+    return [...refs.values()];
+  });
+
   const routeCompanion = $derived.by(() => {
     if (!isNodeRoutePart) return undefined;
     const companionSlug = companionSlugs[itemSlug];
@@ -547,8 +576,8 @@
         <!-- @wc-context: Tab label: interactive map showing the location of the climbing item -->
         Map
       </Tabs.Trigger>
-      {#if itemType === "route"}
-        <!-- Activity of a route: ascents, bookmarks and comments (issue #524), third in the list (issue #550) -->
+      {#if itemType === "route" || itemType === "area"}
+        <!-- Activity of a route or an area: ascents, bookmarks and comments (issues #524, #574) -->
         <Tabs.Trigger value="activity">
           <span class="icon-[lucide--flag] shrink-0 size-4"></span>
           <!-- @wc-context: Tab label: community activity on a route (ascents, bookmarks, comments) -->
@@ -619,6 +648,13 @@
       {:then { default: RouteActivity }}
         <RouteActivity feature={item.feature as OsmFeature} />
       {/await}
+    {:else if effectiveTab === "activity" && itemType === "area"}
+      {#await import("./area-activity.svelte")}
+        <Loader class="h-32" />
+      {:then { default: AreaActivity }}
+        <!-- The routes of the place and of its sectors, whose ascents the tab aggregates (issue #574) -->
+        <AreaActivity refs={activityRefs} />
+      {/await}
     {/if}
   </Tabs.Content>
 
@@ -677,6 +713,7 @@
           {companionSlugs}
           cliffsEnabled={showCliffs}
           {cliffsEditable}
+          {attachedWayIds}
           oncliffmove={cliffsEditable ? onCliffMove : undefined}
           oncliffwaymove={cliffsEditable ? onCliffWayMove : undefined}
           oncliffwayaddpoint={cliffsEditable ? onCliffWayAddPoint : undefined}
@@ -690,7 +727,7 @@
         />
       {/await}
       {#if editable && coordinates}
-        <p class="text-xs text-muted-foreground">Drag the marker on the map to move the route.</p>
+        <p class="text-xs text-muted-foreground">Drag the point on the map to move the route.</p>
       {/if}
       <CliffParentPicker
         bind:open={pickParentOpen}

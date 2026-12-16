@@ -71,6 +71,37 @@ export const ticks = createRoute({
   },
 });
 
+export const ticksBatch = createRoute({
+  method: "post",
+  path: "/osm/ticks-batch",
+  request: {
+    body: jsonContent(
+      z.object({
+        subjects: z
+          .array(
+            z.object({
+              type: z.enum(["node", "way", "relation"]),
+              id: z.coerce.number().int().positive(),
+            }),
+          )
+          .max(500),
+      }),
+      "The OSM subjects to list the ticks of",
+    ),
+  },
+  tags,
+  responses: {
+    [HttpStatusCodes.OK]: jsonContent(
+      z.array(selectTicksSchema),
+      "List of the ticks of every specified OSM resource",
+    ),
+    [HttpStatusCodes.UNPROCESSABLE_ENTITY]: jsonContent(
+      createErrorSchema(OsmParamsSchema),
+      "Invalid OSM resource parameters",
+    ),
+  },
+});
+
 export const bookmarks = createRoute({
   method: "get",
   path: "/osm/{osm_type}/{osm_id}/bookmarks",
@@ -112,5 +143,6 @@ export const ratings = createRoute({
 export type OsmSummaryRoute = typeof summary;
 export type OsmCommentsRoute = typeof comments;
 export type OsmTicksRoute = typeof ticks;
+export type OsmTicksBatchRoute = typeof ticksBatch;
 export type OsmRatingsRoute = typeof ratings;
 export type OsmBookmarksRoute = typeof bookmarks;

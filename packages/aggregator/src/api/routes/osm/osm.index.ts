@@ -7,6 +7,7 @@ const router = createRouter()
   .openapi(routes.summary, handlers.summary)
   .openapi(routes.comments, handlers.comments)
   .openapi(routes.ticks, handlers.ticks)
+  .openapi(routes.ticksBatch, handlers.ticksBatch)
   .openapi(routes.bookmarks, handlers.bookmarks)
   .openapi(routes.ratings, handlers.ratings);
 
