@@ -1,13 +1,13 @@
 <script lang="ts">
   /**
    * The shell sidebar for the non-map pages (issues #497, #499, #500): the settings sections, or
-   * the docs sections when browsing the docs. The footer holds the Docs and About links; the back
-   * arrow lives in the top bar (issue #501).
+   * the docs sections when browsing the docs. A back entry leads to the map (issue #590); the
+   * footer holds the Docs and About links.
    */
   import { page } from "$app/state";
   import { resolve } from "$app/paths";
   import * as Sidebar from "#components/ui/sidebar/index.js";
-  import { DOC_SECTIONS } from "#lib/data/docs-sections.js";
+  import { DOC_SECTIONS, type DocSectionId } from "#lib/data/docs-sections.js";
   import BloknoteLogo from "#components/bloknote-logo.svelte";
   import AboutDialog from "#components/about-dialog.svelte";
 
@@ -15,11 +15,19 @@
   const inDocs = $derived(pathname.startsWith(resolve("/docs")));
 
   const sections = [
-    { label: "Settings", href: resolve("/settings"), exact: true },
-    { label: "Account", href: resolve("/settings/account"), exact: false },
-    { label: "Logbook", href: resolve("/settings/logbook"), exact: false },
-    { label: "Downloads", href: resolve("/settings/downloads"), exact: false },
+    { label: "Settings", href: resolve("/settings"), exact: true, icon: "icon-[lucide--settings]" },
+    { label: "Account", href: resolve("/settings/account"), exact: false, icon: "icon-[lucide--circle-user]" },
+    { label: "Logbook", href: resolve("/settings/logbook"), exact: false, icon: "icon-[lucide--notebook-pen]" },
+    { label: "Downloads", href: resolve("/settings/downloads"), exact: false, icon: "icon-[lucide--download]" },
   ];
+
+  const docIcons: Record<DocSectionId, string> = {
+    "how-it-works": "icon-[lucide--info]",
+    "offline-data": "icon-[lucide--database]",
+    osm: "icon-[lucide--map]",
+    wikimedia: "icon-[lucide--image]",
+    lexicons: "icon-[lucide--at-sign]",
+  };
 
   function isActive(href: string, exact: boolean): boolean {
     return exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
@@ -41,17 +49,25 @@
     </div>
   </Sidebar.Header>
   <Sidebar.Content>
-    {#if inDocs}
-      <!-- In the docs, the sidebar lists the docs pages: non-technical and technical, separated
-           (issue #499). No settings item shows up here. -->
-      <Sidebar.Group>
-        <Sidebar.GroupContent>
-          <!-- Less compact than the map sidebar: the settings/docs pages have plenty of space
-               below the sections (issue #504) -->
-          <Sidebar.Menu class="gap-1">
+    <Sidebar.Group>
+      <Sidebar.GroupContent>
+        <!-- Less compact than the map sidebar: the settings/docs pages have plenty of space
+             below the sections (issue #504) -->
+        <Sidebar.Menu class="gap-1">
+          <Sidebar.MenuItem>
+            <Sidebar.MenuButton size="lg" href={resolve("world")}>
+              <span class="icon-[lucide--arrow-left] shrink-0 size-4"></span>
+              Back to the map
+            </Sidebar.MenuButton>
+          </Sidebar.MenuItem>
+          <Sidebar.Separator />
+          {#if inDocs}
+            <!-- In the docs, the sidebar lists the docs pages: non-technical and technical,
+                 separated (issue #499). No settings item shows up here. -->
             {#each userSections as section (section.id)}
               <Sidebar.MenuItem>
                 <Sidebar.MenuButton size="lg" href={resolve("/docs/[section]", { section: section.id })} isActive={isActive(resolve("/docs/[section]", { section: section.id }), false)}>
+                  <span class="{docIcons[section.id]} shrink-0 size-4"></span>
                   {section.title}
                 </Sidebar.MenuButton>
               </Sidebar.MenuItem>
@@ -60,28 +76,24 @@
             {#each technicalSections as section (section.id)}
               <Sidebar.MenuItem>
                 <Sidebar.MenuButton size="lg" href={resolve("/docs/[section]", { section: section.id })} isActive={isActive(resolve("/docs/[section]", { section: section.id }), false)}>
+                  <span class="{docIcons[section.id]} shrink-0 size-4"></span>
                   {section.title}
                 </Sidebar.MenuButton>
               </Sidebar.MenuItem>
             {/each}
-          </Sidebar.Menu>
-        </Sidebar.GroupContent>
-      </Sidebar.Group>
-    {:else}
-      <Sidebar.Group>
-        <Sidebar.GroupContent>
-          <Sidebar.Menu class="gap-1">
+          {:else}
             {#each sections as section (section.href)}
               <Sidebar.MenuItem>
                 <Sidebar.MenuButton size="lg" href={section.href} isActive={isActive(section.href, section.exact)}>
+                  <span class="{section.icon} shrink-0 size-4"></span>
                   {section.label}
                 </Sidebar.MenuButton>
               </Sidebar.MenuItem>
             {/each}
-          </Sidebar.Menu>
-        </Sidebar.GroupContent>
-      </Sidebar.Group>
-    {/if}
+          {/if}
+        </Sidebar.Menu>
+      </Sidebar.GroupContent>
+    </Sidebar.Group>
   </Sidebar.Content>
   <Sidebar.Footer class="border-t">
     <Sidebar.Menu>

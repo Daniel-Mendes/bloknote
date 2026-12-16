@@ -5994,116 +5994,129 @@ msgstr ""
 
 #: src/routes/settings/account/accounts-tab.svelte
 msgid "Connected as <0/> · records are stored in your Atmosphere repository (PDS) · <1>browse your data on pds.ls</1>"
-msgstr "Angemeldet als <0/> · die Einträge liegen in deinem Atmosphere-Repository (PDS) · <1>deine Daten auf pds.ls ansehen</1>"
+msgstr ""
 
 #: src/routes/settings/logbook/logbook-chart-card.svelte
 msgid "Drag to resize the map, double-click to reset"
-msgstr "Zum Anpassen der Kartengröße ziehen, Doppelklick setzt zurück"
+msgstr ""
 
 #: src/lib/components/shell/sidebar/app-sidebar.svelte
 msgid "Move to new sector..."
-msgstr "In neuen Sektor verschieben…"
+msgstr ""
 
 #: src/lib/components/shell/sidebar/app-sections-sidebar.svelte
 msgid "Downloads"
-msgstr "Downloads"
+msgstr ""
 
 #: src/lib/components/topo/topo-viewer.svelte
 #: src/lib/components/topo/topo-viewer.svelte
 msgid "Make images available offline"
-msgstr "Bilder offline verfügbar machen"
+msgstr ""
 
 #: src/routes/settings/downloads/+page.svelte
 msgid "Bloknote app"
-msgstr "Bloknote-App"
+msgstr ""
 
 #: src/routes/settings/downloads/+page.svelte
 msgid "Bloknote data"
-msgstr "Bloknote-Daten"
+msgstr ""
 
 #: src/routes/settings/downloads/+page.svelte
 msgid "Free space"
-msgstr "Freier Speicher"
+msgstr ""
 
 #: src/routes/settings/downloads/+page.svelte
 #: src/routes/settings/downloads/+page.svelte
 msgid "Storage usage"
-msgstr "Speicherbelegung"
+msgstr ""
 
 #: src/routes/settings/downloads/+page.svelte
 msgid "Storage usage is not available in this browser."
-msgstr "Die Speicherbelegung ist in diesem Browser nicht verfügbar."
+msgstr ""
 
 #~ msgid "What Bloknote keeps on this device: the app itself with the cached map tiles, the downloaded climbing dataset, and the images made available offline."
 #~ msgstr ""
 
 #: src/routes/settings/downloads/+page.svelte
 msgid "Search a place…"
-msgstr "Ort suchen…"
+msgstr ""
 
 #: src/routes/settings/downloads/+page.svelte
 msgid "Search a place"
-msgstr "Ort suchen"
+msgstr ""
 
 #: src/routes/settings/downloads/+page.svelte
 msgid "The climbing dataset is not downloaded yet: download it from the sidebar first to pick places here."
-msgstr "Der Kletterdatensatz ist noch nicht heruntergeladen: lade ihn zuerst über die Seitenleiste herunter, um hier Orte auszuwählen."
+msgstr ""
 
 #: src/routes/settings/downloads/+page.svelte
 msgid "No place matches."
-msgstr "Kein Ort passt."
+msgstr ""
 
 #. 0: availableCount; 1: images.length
 #: src/routes/settings/downloads/+page.svelte
 msgid "{0} of {1} images already available"
-msgstr "{0} von {1} Bildern bereits verfügbar"
+msgstr ""
 
 #: src/routes/settings/downloads/+page.svelte
 msgid "This place has no Commons images to download."
-msgstr "Dieser Ort hat keine Commons-Bilder zum Herunterladen."
+msgstr ""
 
 #: src/routes/settings/downloads/+page.svelte
 msgid "All images downloaded"
-msgstr "Alle Bilder heruntergeladen"
+msgstr ""
 
 #. 0: progress.done; 1: progress.total
 #: src/routes/settings/downloads/+page.svelte
 msgid "Downloading {0}/{1}…"
-msgstr "Lade {0}/{1} herunter…"
+msgstr ""
 
 #. 0: images.length - availableCount
 #: src/routes/settings/downloads/+page.svelte
 msgid "Download {0} images"
-msgstr "{0} Bilder herunterladen"
+msgstr ""
 
 #. 0: failures
 #: src/routes/settings/downloads/+page.svelte
 msgid "{0} failed"
-msgstr "{0} fehlgeschlagen"
+msgstr ""
 
 #: src/routes/settings/downloads/+page.svelte
 msgid "Images available offline"
-msgstr "Offline verfügbare Bilder"
+msgstr ""
 
 #: src/routes/settings/downloads/+page.svelte
 msgid "Pick a region or crag to cache the Wikimedia Commons images of all its climbs. Downloaded images are kept on the device and shown even without a connection."
-msgstr "Wähle eine Region oder einen Crag, um die Wikimedia-Commons-Bilder aller seiner Wege zwischenzuspeichern. Heruntergeladene Bilder bleiben auf dem Gerät und werden auch ohne Verbindung angezeigt."
+msgstr ""
 
 #: src/routes/settings/downloads/+page.svelte
 msgid "What Bloknote keeps on this device: the app itself with the cached map tiles, the downloaded climbing dataset, and the images made available offline. The free space is the browser's own estimate of what it will still let this site store."
-msgstr "Was Bloknote auf diesem Gerät speichert: die App selbst mit den zwischengespeicherten Kacheln, der heruntergeladene Kletterdatensatz und die offline verfügbaren Bilder. Der freie Speicher ist die Schätzung des Browsers, wie viel er dieser Website noch zugesteht."
+msgstr ""
 
 #: src/routes/settings/logbook/ticks-list.svelte
 msgid "Dev mode: update the local data instead (<0/>)."
-msgstr "Dev-Modus: aktualisiere stattdessen die lokalen Daten (<0/>)."
+msgstr ""
 
 #: src/lib/components/shell/offline-indicator.svelte
 msgid "You are offline: the app works from the stored data."
-msgstr "Du bist offline: die App arbeitet mit den gespeicherten Daten."
+msgstr ""
 
 #: src/lib/components/shell/offline-indicator.svelte
 msgid "<0/> Offline"
-msgstr "<0/> Offline"
+msgstr ""
+
+#: src/lib/components/shell/sidebar/app-sections-sidebar.svelte
+msgid "<0/> Back to the map"
+msgstr "<0/> Zurück zur Karte"
+
+#. 0: docIcons[section.id]
+#. 0: docIcons[section.id]
+#. 0: section.icon
+#: src/lib/components/shell/sidebar/app-sections-sidebar.svelte
+#: src/lib/components/shell/sidebar/app-sections-sidebar.svelte
+#: src/lib/components/shell/sidebar/app-sections-sidebar.svelte
+msgid "{0} shrink-0 size-4"
+msgstr ""
 
 #: src/routes/world/[...slug]/area-activity.svelte
 msgid "Winter"
@@ -6144,7 +6157,7 @@ msgstr ""
 
 #: src/routes/world/[...slug]/area-activity.svelte
 msgid "Across the mapped routes of this place."
-msgstr "Über die kartierten Wege dieses Ortes."
+msgstr ""
 
 #: src/routes/world/[...slug]/area-activity.svelte
 msgid "Sends by season"
@@ -6201,16 +6214,16 @@ msgstr ""
 
 #: src/routes/world/[...slug]/route-activity.svelte
 msgid "Nobody rated this route yet."
-msgstr "Noch hat niemand diese Route bewertet."
+msgstr ""
 
 #. 0: rating.stars
 #. 0: rating.stars
 #: src/routes/world/[...slug]/route-activity.svelte
 #: src/routes/world/[...slug]/route-activity.svelte
 msgid "{0} of 5 stars"
-msgstr "{0} von 5 Sternen"
+msgstr ""
 
 #. 0: ratings.length
 #: src/routes/world/[...slug]/route-activity.svelte
 msgid "Ratings ({0})"
-msgstr "Bewertungen ({0})"
+msgstr ""

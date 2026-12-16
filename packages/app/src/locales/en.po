@@ -6105,6 +6105,19 @@ msgstr "You are offline: the app works from the stored data."
 msgid "<0/> Offline"
 msgstr "<0/> Offline"
 
+#: src/lib/components/shell/sidebar/app-sections-sidebar.svelte
+msgid "<0/> Back to the map"
+msgstr "<0/> Back to the map"
+
+#. 0: docIcons[section.id]
+#. 0: docIcons[section.id]
+#. 0: section.icon
+#: src/lib/components/shell/sidebar/app-sections-sidebar.svelte
+#: src/lib/components/shell/sidebar/app-sections-sidebar.svelte
+#: src/lib/components/shell/sidebar/app-sections-sidebar.svelte
+msgid "{0} shrink-0 size-4"
+msgstr "{0} shrink-0 size-4"
+
 #: src/routes/world/[...slug]/area-activity.svelte
 msgid "Winter"
 msgstr "Winter"
