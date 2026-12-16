@@ -20,9 +20,48 @@
 
   const knownHandles = previousHandles();
 
+  const TYPEAHEAD_URL =
+    "https://typeahead.cove.town/xrpc/town.cove.actor.searchActorsTypeahead";
+
   /**
-   * Autocomplete suggestions for the ATProto handle input (issue #232): the handles already used
-   * on this device starting with the typed name, plus the usual `.bsky.social` completion.
+   * Remote handle suggestions from the public typeahead index (issue #562), queried as the user
+   * types. Empty while offline or when the service is unreachable: the local suggestions remain.
+   */
+  let typeaheadHandles = $state<string[]>([]);
+
+  // Debounced typeahead query, aborted and restarted on every keystroke. The abort also
+  // cancels in-flight requests so a slow stale response never overwrites a fresh one.
+  $effect(() => {
+    const typed = atHandle.trim().replace(/^@/, "").toLowerCase();
+    if (typed.length < 3) {
+      typeaheadHandles = [];
+      return;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`${TYPEAHEAD_URL}?q=${encodeURIComponent(typed)}&limit=5`, {
+          signal: controller.signal,
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as { actors?: { handle?: string }[] };
+        typeaheadHandles = (data.actors ?? [])
+          .map((actor) => actor.handle ?? "")
+          .filter((handle) => handle && handle.toLowerCase() !== typed);
+      } catch {
+        // Offline, aborted or service down: keep the suggestions already shown
+      }
+    }, 250);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  });
+
+  /**
+   * Autocomplete suggestions for the ATProto handle input (issues #232 and #562): the handles
+   * already used on this device and the usual `.bsky.social` completion, completed with the
+   * handles found by the typeahead service for the typed prefix.
    */
   const atHandleSuggestions = $derived.by(() => {
     const typed = atHandle.trim().replace(/^@/, "").toLowerCase();
@@ -36,7 +75,10 @@
       !suggestions.some((h) => h.toLowerCase() === bsky)
     )
       suggestions.push(bsky);
-    return suggestions.slice(0, 5);
+    for (const handle of typeaheadHandles)
+      if (!suggestions.some((h) => h.toLowerCase() === handle.toLowerCase()))
+        suggestions.push(handle);
+    return suggestions.slice(0, 8);
   });
 
   async function connectAtProto(event: SubmitEvent) {
