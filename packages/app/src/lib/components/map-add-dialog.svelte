@@ -117,10 +117,12 @@
     if (!parent) return;
 
     const trimmedName = name.trim() || undefined;
+    // Crags are areas holding only routes (issue #571): a new place is always created as a plain
+    // area, and the climbing tag follows the children automatically (AppState.syncAreaKind).
     const newSlug =
       kind === "route"
         ? appState.createRoute(parent, selectedParentSlug, coordinates, trimmedName)
-        : appState.createArea(parent, selectedParentSlug, trimmedName, "crag");
+        : appState.createArea(parent, selectedParentSlug, trimmedName);
 
     if (kind === "crag") {
       setFallbackCoordinates(newSlug, coordinates);

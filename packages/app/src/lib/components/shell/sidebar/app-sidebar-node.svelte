@@ -542,7 +542,9 @@
                       <DropdownMenu.Item onclick={() => addArea()}>Add sector</DropdownMenu.Item>
                     {/if}
                     {#if isLeafRegion}
-                      <DropdownMenu.Item onclick={() => addArea("crag")}>Add crag</DropdownMenu.Item>
+                      <!-- No crag choice (issue #571): areas holding only routes become crags
+                           automatically, so every new place starts as a plain area -->
+                      <DropdownMenu.Item onclick={() => addArea()}>Add area</DropdownMenu.Item>
                     {/if}
                     {#if itemType === "area"}
                       <DropdownMenu.Item onclick={addRoute}>Add route</DropdownMenu.Item>

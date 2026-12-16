@@ -165,7 +165,11 @@ describe("AppState.createSectorWithItems", () => {
     state.deleteNodes([s2]);
     expect(tree.getReactiveNode(s2)).toBeUndefined();
     expect(state.osmUser.changes.get(s2)?.final).toBeUndefined();
+    // An area holding only routes is a crag (issue #571): deleting the second route promoted it
+    expect((cragNode.feature as OsmRelation).tags?.climbing).toBe("crag");
 
+    state.undoStack.undo();
+    expect((cragNode.feature as OsmRelation).tags?.climbing).toBe("area");
     state.undoStack.undo();
     expect(tree.getReactiveNode(s2)).toBeDefined();
   });

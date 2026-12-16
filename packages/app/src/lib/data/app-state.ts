@@ -210,11 +210,33 @@ export class AppState {
   }
 
   /**
+   * Areas containing only routes are crags, and areas holding another area are plain areas
+   * (issue #571): the climbing tag follows the children automatically, so users never pick
+   * between crag and area at creation time. Applied as a plain tag change, so it joins the
+   * surrounding undo group when there is one.
+   */
+  syncAreaKind(slug: string) {
+    const node = this.tree.getReactiveNode(slug);
+    const feature = node?.feature;
+    if (!feature || feature.type === "geographic") return;
+    const tags = feature.tags ?? {};
+    if (tags.climbing !== "area" && tags.climbing !== "crag") return;
+    const children = Object.values(node?.children ?? {})
+      .map((child) => child.feature)
+      .filter((child) => child.type !== "geographic");
+    const target = children.length > 0 && children.every((child) => featureToType(child) === "route") ? "crag" : "area";
+    if (tags.climbing === target) return;
+    this.undoStack.do(new UndoableTagChange(this.osmUser, feature, slug, "climbing", target));
+  }
+
+  /**
    * Applies {@link UndoableRouteCreate} to create a new route in the parent feature.
    */
   createRoute(parent: DataTree, parentSlug: string, coordinates?: Coordinates, name?: string) {
     const action = new UndoableRouteCreate(this.osmUser, this.tree, parent, parentSlug, coordinates, name);
     this.undoStack.do(action);
+    // An area holding only routes is a crag (issue #571)
+    this.syncAreaKind(parentSlug);
     return action.slug;
   }
 
@@ -222,6 +244,8 @@ export class AppState {
   createArea(parent: DataTree, parentSlug: string, name?: string, climbing: "area" | "crag" = "area") {
     const action = new UndoableAreaCreate(this.osmUser, this.tree, parent, parentSlug, name, climbing);
     this.undoStack.do(action);
+    // An area holding another area is a plain area, never a crag (issue #571)
+    this.syncAreaKind(parentSlug);
     return action.slug;
   }
 
@@ -362,6 +386,9 @@ export class AppState {
       newParentSlug,
     );
     this.undoStack.do(promote ? new UndoableGroup([promote, reparent]) : reparent);
+    // Moving a route into (or out of) an area can flip its kind (issue #571)
+    this.syncAreaKind(oldParentSlug);
+    this.syncAreaKind(newParentSlug);
     return reparent.newSlug;
   }
 
@@ -430,17 +457,21 @@ export class AppState {
     if (topSlugs.length === 0) return;
 
     this.undoStack.beginGroup();
+    const parentSlugs = new Set<string>();
     for (const slug of topSlugs) {
       const parentSlug = getParentSlug(slug);
       if (parentSlug === undefined) continue;
       const node = this.tree.getReactiveNode(slug);
       const parent = this.tree.getReactiveNode(parentSlug);
       if (!node || !parent || node.feature.type === "geographic") continue;
+      parentSlugs.add(parentSlug);
       this.undoStack.do(
         new UndoableNodeDelete(this.osmUser, this.tree, node as DataTree<OsmFeature>, slug, parent, parentSlug),
       );
     }
     this.undoStack.endGroup();
+    // Deleting the last route of a crag turns it back into an area (issue #571)
+    for (const parentSlug of parentSlugs) this.syncAreaKind(parentSlug);
   }
 
   /** Converts grades of all selected graded routes to `targetScaleId` in one undoable step. */
