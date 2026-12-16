@@ -60,8 +60,8 @@
 
   /**
    * Autocomplete suggestions for the ATProto handle input (issues #232 and #562): the handles
-   * already used on this device and the usual `.bsky.social` completion, completed with the
-   * handles found by the typeahead service for the typed prefix.
+   * already used on this device, completed with the handles found by the typeahead service for
+   * the typed prefix.
    */
   const atHandleSuggestions = $derived.by(() => {
     const typed = atHandle.trim().replace(/^@/, "").toLowerCase();
@@ -69,12 +69,6 @@
     const suggestions = knownHandles.filter(
       (h) => h.toLowerCase().startsWith(typed) && h.toLowerCase() !== typed,
     );
-    const bsky = `${typed}.bsky.social`;
-    if (
-      !typed.includes(".") &&
-      !suggestions.some((h) => h.toLowerCase() === bsky)
-    )
-      suggestions.push(bsky);
     for (const handle of typeaheadHandles)
       if (!suggestions.some((h) => h.toLowerCase() === handle.toLowerCase()))
         suggestions.push(handle);
