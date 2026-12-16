@@ -18,7 +18,7 @@ export interface TagFilter {
 export interface SearchFilters {
   text: string;
   /** A place matches any of the types. Empty means any type. */
-  types: ("route" | "area" | "gym")[];
+  types: ("route" | "area" | "gym" | "geographic")[];
   /** Grade reference numbers, see getGradeReference */
   gradeMin?: number | undefined;
   gradeMax?: number | undefined;

@@ -5,6 +5,7 @@ import { resolve } from "$app/paths";
 import type { GradeBin, StatGradeType, StatStyleKey } from "@bloknote/osm-climbing";
 import { searchState } from "#lib/components/shell/sidebar/search-state.svelte.js";
 import { localDb } from "./db/local-db.svelte.js";
+import type { SearchFilters } from "./db/types.js";
 
 export interface SectorChartSelection {
   slug: string;
@@ -25,7 +26,7 @@ interface PreviousGradeFilters {
   styles: string[];
   within: string | undefined;
   ungraded: boolean | undefined;
-  types: ("route" | "area" | "gym")[];
+  types: SearchFilters["types"];
 }
 
 class SectorChartFilter {

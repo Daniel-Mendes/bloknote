@@ -76,7 +76,8 @@
     searched = false;
     const slugs: string[] = [];
     const search = localDb.filter(
-      { text: query.trim(), types: [], styles: [], tags: [] } satisfies SearchFilters,
+      // Regions and crags only: routes carry no images of their own, their subtree is just parts
+      { text: query.trim(), types: ["geographic", "area"], styles: [], tags: [] } satisfies SearchFilters,
       (batch) => slugs.push(...batch),
     );
     await search.next();
@@ -115,7 +116,8 @@
   <h2 class="font-medium">Storage usage</h2>
   <p class="mt-1 text-sm text-muted-foreground">
     What Bloknote keeps on this device: the app itself with the cached map tiles, the downloaded
-    climbing dataset, and the images made available offline.
+    climbing dataset, and the images made available offline. The free space is the browser's own
+    estimate of what it will still let this site store.
   </p>
   {#if usage}
     <div class="mt-4 flex flex-col gap-3">

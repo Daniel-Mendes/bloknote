@@ -119,8 +119,11 @@ export async function downloadImages(
       const image = queue.shift();
       if (!image) return;
       try {
-        const response = await fetch(image.url, { mode: "cors" });
-        if (!response.ok) failed++;
+        // no-cors: Special:FilePath redirects cross-origin without CORS headers, so a cors request
+        // would fail every time. The opaque response cannot be inspected, but the service worker
+        // stores it in the Commons cache, which is the whole point of the download (issue #586).
+        const response = await fetch(image.url, { mode: "no-cors" });
+        if (response.type !== "opaque" && !response.ok) failed++;
       } catch {
         failed++;
       }

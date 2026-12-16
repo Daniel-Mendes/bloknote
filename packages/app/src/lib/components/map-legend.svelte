@@ -88,7 +88,9 @@
       return;
     }
     const t = type as FilterableType;
-    const selected = searchState.filters.types;
+    // The search filters can also hold "geographic" (the downloads picker): the legend only ever
+    // toggles the searchable types, so the narrower view is safe here
+    const selected = searchState.filters.types as FilterableType[];
     if (visible) {
       if (!selected.includes(t)) {
         const next: FilterableType[] = [...selected, t];
