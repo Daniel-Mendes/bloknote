@@ -53,6 +53,7 @@ msgstr "Eine neue Version von Bloknote ist verfügbar"
 
 #: src/lib/components/climbing-styles.svelte
 #: src/lib/components/climbing-styles.svelte
+#: src/lib/components/editable/editable-grade-value.svelte
 #: src/routes/settings/logbook/logbook-style-bar.svelte
 msgid "Climbing styles"
 msgstr "Kletterstile"
@@ -149,6 +150,9 @@ msgstr "Öffnungszeiten: {0}"
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
+#: src/lib/components/location-map.svelte
+#: src/lib/components/location-map.svelte
+#: src/lib/components/location-map.svelte
 msgid "FeatureCollection"
 msgstr "FeatureCollection"
 
@@ -165,11 +169,13 @@ msgstr "FeatureCollection"
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
+#: src/lib/components/location-map.svelte
 msgid "Feature"
 msgstr "Feature"
 
 #: src/lib/components/geo-heatmap.svelte
 #: src/lib/components/geo-heatmap.svelte
+#: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
 #: src/lib/components/location-map.svelte
@@ -885,9 +891,8 @@ msgstr "Kartenlegende"
 msgid "Ungraded"
 msgstr "Ohne Grad"
 
-#: src/routes/world/[...slug]/+page.svelte
-msgid "Drag the marker on the map to move the route."
-msgstr "Ziehe den Marker auf der Karte, um die Route zu verschieben."
+#~ msgid "Drag the marker on the map to move the route."
+#~ msgstr "Ziehe den Marker auf der Karte, um die Route zu verschieben."
 
 #: src/lib/components/map-legend.svelte
 msgid "Both"
@@ -1854,9 +1859,8 @@ msgstr "Kürzlich bearbeitet"
 msgid "Loading edit history…"
 msgstr "Bearbeitungsverlauf wird geladen…"
 
-#: src/lib/components/shell/sidebar/app-sidebar-node.svelte
-msgid "Add crag"
-msgstr "Crag hinzufügen"
+#~ msgid "Add crag"
+#~ msgstr "Crag hinzufügen"
 
 #: src/routes/world/[...slug]/+page.svelte
 #: src/routes/world/[...slug]/+page.svelte
@@ -3911,7 +3915,6 @@ msgid "Open diagnostics for {0}"
 msgstr ""
 
 #: src/lib/components/climbing-styles.svelte
-#: src/lib/components/climbing-styles.svelte
 msgid "Mixed rock"
 msgstr ""
 
@@ -5565,17 +5568,11 @@ msgstr ""
 #~ msgid "<0/> On your to-do list"
 #~ msgstr ""
 
-#: src/routes/settings/logbook/logbook-chart-card.svelte
-#: src/routes/settings/logbook/logbook-chart-card.svelte
-#: src/routes/settings/logbook/logbook-chart-card.svelte
-msgid "Collapse the chart"
-msgstr ""
+#~ msgid "Collapse the chart"
+#~ msgstr ""
 
-#: src/routes/settings/logbook/logbook-chart-card.svelte
-#: src/routes/settings/logbook/logbook-chart-card.svelte
-#: src/routes/settings/logbook/logbook-chart-card.svelte
-msgid "Expand the chart to full width"
-msgstr ""
+#~ msgid "Expand the chart to full width"
+#~ msgstr ""
 
 #: src/routes/settings/logbook/logbook-send-scatter.svelte
 msgid "Double-click to reset the zoom"
@@ -5638,10 +5635,13 @@ msgid "List deleted"
 msgstr ""
 
 #. 0: list.name
+#. 0: resolvedRefs[`${item.type}-${item.id}`]?.name ?? `${item.type}/${item.id}`
+#: src/routes/settings/logbook/user-stats-panel.svelte
 #: src/routes/settings/logbook/user-stats-panel.svelte
 msgid "{0} can be restored."
 msgstr ""
 
+#: src/routes/settings/logbook/user-stats-panel.svelte
 #: src/routes/settings/logbook/user-stats-panel.svelte
 msgid "Restore"
 msgstr ""
@@ -5949,14 +5949,88 @@ msgstr ""
 #: src/lib/components/shell/osm-changes.svelte
 msgid "# member"
 msgid_plural "# members"
-msgstr[0] "# Mitglied"
-msgstr[1] "# Mitglieder"
+msgstr[0] ""
+msgstr[1] ""
 
 #: src/lib/components/shell/osm-changes.svelte
 msgid "# point"
 msgid_plural "# points"
-msgstr[0] "# Punkt"
-msgstr[1] "# Punkte"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/routes/settings/logbook/logbook-calendar.svelte
+msgid "No named routes"
+msgstr "Keine benannten Routen"
+
+#: src/lib/components/editable/editable-grade-value.svelte
+msgid "Looking for scales for other styles?"
+msgstr "Suchst du Skalen für andere Stile?"
+
+#: src/lib/components/location-map.svelte
+msgid "Loading cliffs..."
+msgstr "Felsen werden geladen …"
+
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "Removed from the list"
+msgstr "Aus der Liste entfernt"
+
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "Remove from the list"
+msgstr "Aus der Liste entfernen"
+
+#. 0: resolvedRefs[`${item.type}-${item.id}`]?.name ?? `${item.type}/${item.id}`
+#: src/routes/settings/logbook/user-stats-panel.svelte
+msgid "Remove {0} from the list"
+msgstr "{0} aus der Liste entfernen"
+
+#: src/routes/world/[...slug]/+page.svelte
+msgid "Drag the point on the map to move the route."
+msgstr "Ziehe den Punkt auf der Karte, um die Route zu verschieben."
+
+#: src/lib/components/shell/sidebar/app-sidebar-node.svelte
+msgid "Add area"
+msgstr "Gebiet hinzufügen"
+
+#: src/routes/world/[...slug]/area-activity.svelte
+msgid "Winter"
+msgstr "Winter"
+
+#: src/routes/world/[...slug]/area-activity.svelte
+msgid "Spring"
+msgstr "Frühling"
+
+#: src/routes/world/[...slug]/area-activity.svelte
+msgid "Summer"
+msgstr "Sommer"
+
+#: src/routes/world/[...slug]/area-activity.svelte
+msgid "Autumn"
+msgstr "Herbst"
+
+#: src/routes/world/[...slug]/area-activity.svelte
+msgid "The community activity is not available offline: it is queried from the shared ascent index."
+msgstr "Die Community-Aktivität ist offline nicht verfügbar: sie wird aus dem gemeinsamen Begehungsindex abgefragt."
+
+#. 0: plural(counts.sends, ["send", "sends"])
+#: src/routes/world/[...slug]/area-activity.svelte
+msgid "<0/> {0} logged <1/>"
+msgstr "<0/> {0} erfasst <1/>"
+
+#~ msgid "Across the {0} mapped {1} of this place."
+#~ msgstr ""
+
+#: src/routes/world/[...slug]/area-activity.svelte
+msgid "Sends by season"
+msgstr "Begehungen nach Jahreszeit"
+
+#. 0: season.label; 1: season.count
+#: src/routes/world/[...slug]/area-activity.svelte
+msgid "{0}: {1} sends"
+msgstr "{0}: {1} Begehungen"
+
+#: src/routes/world/[...slug]/area-activity.svelte
+msgid "No community sends logged on these routes yet."
+msgstr "Auf diesen Routen wurden noch keine Community-Begehungen erfasst."
 
 #: src/routes/world/[...slug]/route-activity.svelte
 msgid "Ascent"
@@ -5996,3 +6070,19 @@ msgstr ""
 #: src/routes/settings/account/accounts-tab.svelte
 msgid "Connected as <0/> · records are stored in your Atmosphere repository (PDS) · <1>browse your data on pds.ls</1>"
 msgstr ""
+
+#: src/routes/world/[...slug]/area-activity.svelte
+msgid "send"
+msgid_plural "sends"
+msgstr[0] "Begehung"
+msgstr[1] "Begehungen"
+
+#: src/routes/world/[...slug]/area-activity.svelte
+msgid "attempt"
+msgid_plural "attempts"
+msgstr[0] "Versuch"
+msgstr[1] "Versuche"
+
+#: src/routes/world/[...slug]/area-activity.svelte
+msgid "Across the mapped routes of this place."
+msgstr "Über die kartierten Routen dieses Ortes."
