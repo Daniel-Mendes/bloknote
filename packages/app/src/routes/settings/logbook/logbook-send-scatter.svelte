@@ -145,7 +145,7 @@
 
   function showTip(point: (typeof data)[number], event: PointerEvent) {
     if (panning) return;
-    showChartTooltip(event.clientX, event.clientY, point.name ?? "Unnamed climb", [
+    showChartTooltip(event, point.name ?? "Unnamed climb", [
       `${STAT_STYLE_LABELS[point.style as keyof typeof STAT_STYLE_LABELS] ?? point.style} · ${point.grade} · ${point.ascent}`,
       point.date.toISOString().slice(0, 10),
     ]);

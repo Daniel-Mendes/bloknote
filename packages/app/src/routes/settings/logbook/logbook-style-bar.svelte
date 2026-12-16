@@ -31,7 +31,7 @@
 
   // Hover tooltip (issue #485): follows the pointer via the shared app tooltip (issue #517)
   function showTip(datum: CountDatum, event: PointerEvent) {
-    showChartTooltip(event.clientX, event.clientY, datum.label, [
+    showChartTooltip(event, datum.label, [
       `${datum.count} logs · ${Math.round((datum.count / total) * 100)}%`,
     ]);
   }

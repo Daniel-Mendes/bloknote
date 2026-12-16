@@ -3,7 +3,7 @@
   import { errorMessage } from "#lib/helpers/errors.js";
   import { fetchOsmSummary, type AggregatorSummary } from "#lib/data/network/aggregator.js";
   import { loginPrompt } from "#lib/data/login-prompt.svelte.js";
-  import { normalizedRatingToStars, starsToNormalizedRating } from "@bloknote/common";
+  import { normalizedRatingToStars, starsToNormalizedRating, type OsmElementRef } from "@bloknote/common";
   import type { OsmFeature } from "osm-api";
 
   let {
@@ -17,8 +17,10 @@
   let error = $state<string>();
   /** The star the pointer is on: a gray preview of the vote is drawn up to it (issue #498) */
   let hover = $state<number>();
-  /** Community stats updated in place when the user votes, without re-querying the aggregator */
-  let override = $state<{ count: number; average: number | null }>();
+  /** Community stats updated in place when the user votes, without re-querying the aggregator.
+   *  Tagged with the rated element: navigating between climbs reuses this component, so an
+   *  untagged vote would leak into the next climb's stats (issue #584) */
+  let override = $state<{ ref: OsmElementRef; count: number; average: number | null }>();
 
   const ref = $derived({ type: feature.type, id: feature.id });
   const rating = $derived(atproto.ratings.find((r) => sameElementRef(r.subject, ref)));
@@ -26,14 +28,16 @@
 
   /** Community stats fetched from the aggregator (issue #479): undefined while loading or offline */
   const summary = $derived(community ? fetchOsmSummary(feature.type, feature.id) : undefined);
-  let summaryData = $state<AggregatorSummary>();
+  /** Also tagged with the element, for the same reuse reason as `override` (issue #584) */
+  let summaryData = $state<{ ref: OsmElementRef; data: AggregatorSummary }>();
   $effect(() => {
     summaryData = undefined;
     if (!summary) return;
+    const currentRef = ref;
     let cancelled = false;
     summary
       .then((s) => {
-        if (!cancelled) summaryData = s;
+        if (!cancelled && s) summaryData = { ref: currentRef, data: s };
       })
       .catch(() => {});
     return () => {
@@ -41,7 +45,10 @@
     };
   });
 
-  const stats = $derived(override ?? summaryData?.ratings);
+  const currentSummary = $derived(summaryData && sameElementRef(summaryData.ref, ref) ? summaryData.data : undefined);
+  const stats = $derived(
+    override && sameElementRef(override.ref, ref) ? override : currentSummary?.ratings,
+  );
   /** The community average in stars, fractional so a bar can show 3.24 stars (issue #498) */
   const averageStars = $derived(
     stats && stats.count > 0 && stats.average != null ? (stats.average / 120) * 5 : undefined,
@@ -65,17 +72,19 @@
     const next = value === null ? null : starsToNormalizedRating(value, 5);
     if (count === 0 || average == null) {
       // No community ratings yet: a vote creates the only one
-      override = value === null ? { count: 0, average: null } : { count: 1, average: next };
+      override =
+        value === null ? { ref, count: 0, average: null } : { ref, count: 1, average: next };
     } else if (previous === null && next !== null) {
-      override = { count: count + 1, average: (average * count + next) / (count + 1) };
+      override = { ref, count: count + 1, average: (average * count + next) / (count + 1) };
     } else if (value === null) {
       const remaining = count - 1;
       override = {
+        ref,
         count: remaining,
         average: remaining === 0 ? null : (average * count - previous!) / remaining,
       };
     } else {
-      override = { count, average: (average * count - previous! + next!) / count };
+      override = { ref, count, average: (average * count - previous! + next!) / count };
     }
   }
 
@@ -198,7 +207,7 @@
       <span>from {stats.count} vote{stats.count === 1 ? "" : "s"}</span>
     </span>
   {/if}
-  {#if summaryData && summaryData.ticks.count > 0}
+  {#if currentSummary && currentSummary.ticks.count > 0}
     <!-- How many people logged an ascent (issue #479): clicking it opens the activity tab (issue #525) -->
     {#snippet ascentCount(count: number)}
       <span aria-hidden="true" class="icon-[lucide--flag] shrink-0 size-3.5"></span>
@@ -208,17 +217,17 @@
       <button
         type="button"
         class="flex cursor-pointer items-center gap-0.5 text-xs text-muted-foreground hover:text-foreground"
-        title="{summaryData.ticks.count} logged ascent{summaryData.ticks.count === 1 ? "" : "s"}"
+        title="{currentSummary.ticks.count} logged ascent{currentSummary.ticks.count === 1 ? "" : "s"}"
         onclick={onshowactivity}
       >
-        {@render ascentCount(summaryData.ticks.count)}
+        {@render ascentCount(currentSummary.ticks.count)}
       </button>
     {:else}
       <span
         class="flex items-center gap-0.5 text-xs text-muted-foreground"
-        title="{summaryData.ticks.count} logged ascent{summaryData.ticks.count === 1 ? "" : "s"}"
+        title="{currentSummary.ticks.count} logged ascent{currentSummary.ticks.count === 1 ? "" : "s"}"
       >
-        {@render ascentCount(summaryData.ticks.count)}
+        {@render ascentCount(currentSummary.ticks.count)}
       </span>
     {/if}
   {/if}

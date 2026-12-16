@@ -2,17 +2,20 @@
   import RouteLogbook from "#lib/components/route-logbook.svelte";
   import PendingSyncBadge from "#lib/components/pending-sync-badge.svelte";
   import { atproto, sameElementRef } from "#lib/data/network/atproto.svelte.js";
+  import { normalizedRatingToStars } from "@bloknote/common";
   import {
     fetchOsmBookmarks,
+    fetchOsmRatings,
     fetchOsmTicks,
     type AggregatorBookmark,
+    type AggregatorRating,
     type AggregatorTick,
   } from "#lib/data/network/aggregator.js";
   import { authorName } from "#lib/data/network/author-names.svelte.js";
   import type { OsmFeature } from "osm-api";
 
   // The activity tab of a route (issue #524): the people who logged an ascent, the bookmarks,
-  // and the comments (which also stay in the overview tab)
+  // the star ratings (issue #583) and the comments (which also stay in the overview tab)
   let { feature }: { feature: OsmFeature } = $props();
 
   const ref = $derived({ type: feature.type, id: feature.id });
@@ -21,12 +24,16 @@
   const remoteTicks = $derived(fetchOsmTicks(feature.type, feature.id));
   const localStars = $derived(atproto.stars.filter((s) => sameElementRef(s.subject, ref)));
   const remoteStars = $derived(fetchOsmBookmarks(feature.type, feature.id));
+  const localRatings = $derived(atproto.ratings.filter((r) => sameElementRef(r.subject, ref)));
+  const remoteRatings = $derived(fetchOsmRatings(feature.type, feature.id));
 
   let remoteTickData = $state<AggregatorTick[]>([]);
   let remoteBookmarkData = $state<AggregatorBookmark[]>([]);
+  let remoteRatingData = $state<AggregatorRating[]>([]);
   $effect(() => {
     remoteTicks?.then((t) => (remoteTickData = t ?? []));
     remoteStars?.then((s) => (remoteBookmarkData = s ?? []));
+    remoteRatings?.then((r) => (remoteRatingData = r ?? []));
   });
 
   interface AscentRow {
@@ -85,6 +92,38 @@
       .map((s): BookmarkRow => ({ key: s.uri, author: authorName(s.author), pending: false, date: s.created_at }));
     return [...own, ...remote].sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
   });
+
+  interface RatingRow {
+    key: string;
+    author: string;
+    pending: boolean;
+    stars: number;
+    date: string | undefined;
+  }
+
+  // Same shape as the bookmarks: own local ratings first, then the community ones not already
+  // stored. The aggregator only returns the latest rating per author (issue #583)
+  const ratings = $derived.by<RatingRow[]>(() => {
+    const own: RatingRow[] = localRatings.map((r) => ({
+      key: r.uri ?? `local-${r.createdAt ?? ""}`,
+      author: atproto.displayName || atproto.session?.handle || "You",
+      pending: !r.uri,
+      stars: normalizedRatingToStars(r.rating),
+      date: r.createdAt,
+    }));
+    const remote = remoteRatingData
+      .filter((r) => !localRatings.some((local) => local.uri === r.uri))
+      .map(
+        (r): RatingRow => ({
+          key: r.uri,
+          author: authorName(r.author),
+          pending: false,
+          stars: normalizedRatingToStars(r.rating),
+          date: r.created_at,
+        }),
+      );
+    return [...own, ...remote].sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
+  });
 </script>
 
 <section class="flex flex-col gap-3 rounded-md border p-3.5" aria-label="Ascents">
@@ -122,6 +161,34 @@
             <span class="text-xs text-muted-foreground">{new Date(bookmark.date).toLocaleDateString()}</span>
           {/if}
           {#if bookmark.pending}
+            <PendingSyncBadge />
+          {/if}
+        </li>
+      {/each}
+    </ul>
+  {/if}
+</section>
+
+<section class="flex flex-col gap-3 rounded-md border p-3.5" aria-label="Ratings">
+  <h2 class="text-sm font-semibold">Ratings ({ratings.length})</h2>
+  {#if ratings.length === 0}
+    <p class="text-sm text-muted-foreground">Nobody rated this route yet.</p>
+  {:else}
+    <ul class="space-y-2 text-sm">
+      {#each ratings as rating (rating.key)}
+        <li class="flex flex-wrap items-center gap-2 rounded bg-muted/40 p-2">
+          <span class="font-medium text-foreground">{rating.author}</span>
+          <span
+            class="text-xs text-amber-500"
+            aria-label="{rating.stars} of 5 stars"
+            title="{rating.stars} of 5 stars"
+          >
+            {"★".repeat(rating.stars)}{"☆".repeat(5 - rating.stars)}
+          </span>
+          {#if rating.date}
+            <span class="text-xs text-muted-foreground">{new Date(rating.date).toLocaleDateString()}</span>
+          {/if}
+          {#if rating.pending}
             <PendingSyncBadge />
           {/if}
         </li>

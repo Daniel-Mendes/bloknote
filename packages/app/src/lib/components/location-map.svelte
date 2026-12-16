@@ -1142,6 +1142,11 @@
     private button: HTMLButtonElement | undefined;
     private menu: HTMLDivElement | undefined;
 
+    /** Clicks outside the control dismiss the menu, like any other popup (issue #582) */
+    private dismiss = (event: PointerEvent) => {
+      if (this.container && !this.container.contains(event.target as Node)) this.menu?.classList.add("hidden");
+    };
+
     onAdd() {
       const container = document.createElement("div");
       container.className = "maplibregl-ctrl map-add-ctrl";
@@ -1165,10 +1170,12 @@
       this.container = container;
       this.button = button;
       this.menu = menu;
+      document.addEventListener("pointerdown", this.dismiss, true);
       return container;
     }
 
     onRemove() {
+      document.removeEventListener("pointerdown", this.dismiss, true);
       this.container?.remove();
       this.container = this.button = this.menu = undefined;
     }

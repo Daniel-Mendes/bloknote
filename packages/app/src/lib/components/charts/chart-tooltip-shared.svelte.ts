@@ -13,11 +13,16 @@ export const chartTooltipState = $state({
   hint: "",
 });
 
-/** Shows the shared tooltip at the pointer position, kept inside the viewport */
-export function showChartTooltip(x: number, y: number, title: string, lines: string[], hint?: string) {
+/**
+ * Shows the shared tooltip at the pointer position, kept inside the viewport. Touch pointers are
+ * ignored (issue #581): scrolling or dragging over a chart on mobile fires pointermove and would
+ * pop tooltips everywhere. Touch taps trigger the chart's click handlers (filter, open) instead.
+ */
+export function showChartTooltip(event: PointerEvent, title: string, lines: string[], hint?: string) {
+  if (event.pointerType === "touch") return;
   chartTooltipState.open = true;
-  chartTooltipState.x = Math.min(Math.max(x, 70), window.innerWidth - 70);
-  chartTooltipState.y = y - 10;
+  chartTooltipState.x = Math.min(Math.max(event.clientX, 70), window.innerWidth - 70);
+  chartTooltipState.y = event.clientY - 10;
   chartTooltipState.title = title;
   chartTooltipState.lines = lines;
   chartTooltipState.hint = hint ?? "";

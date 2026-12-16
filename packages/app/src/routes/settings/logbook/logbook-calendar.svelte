@@ -42,8 +42,7 @@
     const names = day.names.slice(0, TOOLTIP_NAMES);
     const more = day.names.length - names.length;
     showChartTooltip(
-      event.clientX,
-      event.clientY,
+      event,
       `${day.key} · ${day.count} ${day.count === 1 ? "log" : "logs"}`,
       names.length > 0
         ? [...names, ...(more > 0 ? [`…and ${more} more`] : [])]

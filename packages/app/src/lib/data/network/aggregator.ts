@@ -44,11 +44,22 @@ export interface AggregatorBookmark {
   created_at: string;
 }
 
+/** A star rating of an OSM element, as served by the aggregator (author is a DID) */
+export interface AggregatorRating {
+  uri: string;
+  cid: string;
+  author: string;
+  /** Normalized rating from 0 to 120 (the `org.bloknote.osm.rating` MAX_RATING) */
+  rating: number;
+  created_at: string;
+}
+
 /** Result caches keyed by `type:id`: the route page, rating widget and logbook share them */
 const summaryCache = new Map<string, Promise<AggregatorSummary | undefined>>();
 const commentsCache = new Map<string, Promise<AggregatorComment[] | undefined>>();
 const ticksCache = new Map<string, Promise<AggregatorTick[] | undefined>>();
 const bookmarksCache = new Map<string, Promise<AggregatorBookmark[] | undefined>>();
+const ratingsCache = new Map<string, Promise<AggregatorRating[] | undefined>>();
 
 /**
  * Fetches the shared stats of an OSM element from the aggregator (average rating, votes,
@@ -102,6 +113,19 @@ export function fetchOsmBookmarks(type: BasicOsmType, id: number): Promise<Aggre
       .then((res) => (res.ok ? (res.json() as Promise<AggregatorBookmark[]>) : undefined))
       .catch(() => undefined);
     bookmarksCache.set(key, promise);
+  }
+  return promise;
+}
+
+/** Fetches the community star ratings of an OSM element, same semantics as {@linkcode fetchOsmSummary} */
+export function fetchOsmRatings(type: BasicOsmType, id: number): Promise<AggregatorRating[] | undefined> {
+  const key = `${type}:${id}`;
+  let promise = ratingsCache.get(key);
+  if (!promise) {
+    promise = fetch(`${AGGREGATOR_URL}/osm/${type}/${id}/ratings`)
+      .then((res) => (res.ok ? (res.json() as Promise<AggregatorRating[]>) : undefined))
+      .catch(() => undefined);
+    ratingsCache.set(key, promise);
   }
   return promise;
 }
