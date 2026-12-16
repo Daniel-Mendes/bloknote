@@ -6,11 +6,17 @@ export const ratingSchema = z.number().min(0).max(120).openapi({
     "Rating from 0 (no stars) to 120 (full rating). 120 is divisible by 3, 4, 5, 6, 8, and 10, so it adapts to those star systems without rounding.",
 });
 
+const atRecordUriRegex =
+  /^at:\/\/(?:did:[a-z0-9]+:[a-z0-9._:%-]+|(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?)\/(?:[a-zA-Z](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+\.[a-zA-Z](?:[a-zA-Z0-9]{0,62})?)\/(?!\.{1,2}$)[a-zA-Z0-9._~:-]{1,512}$/;
+
+export const atUriSchema = z.stringFormat("at-uri", atRecordUriRegex).openapi({
+  format: "at-uri",
+  example:
+    "at://did:plc:aghfb2367fbwf67gfsf/org.bloknote.osm.bookmark/3n3rpklujbn2a",
+});
+
 const selectAtprotoIdentitySchema = z.object({
-  uri: z.string().openapi({
-    example:
-      "at://did:plc:aghfb2367fbwf67gfsf/org.bloknote.osm.bookmark/3n3rpklujbn2a",
-  }),
+  uri: atUriSchema,
   cid: z.string().openapi({
     example: "bafyreicbulm5tvaqevsmuaiujd4re2omgsus4q6uyelrxmwky2lgnpexja",
   }),
@@ -28,13 +34,24 @@ const selectAtprotoRecordSchema = selectAtprotoIdentitySchema.extend(
   selectAtprotoTimestampsSchema.shape,
 );
 
-export const selectCommentsSchema = z.object({
-  ...selectAtprotoIdentitySchema.shape,
-  text: z.string().max(10000).openapi({
-    example: "Comment body",
-  }),
-  ...selectAtprotoTimestampsSchema.shape,
-});
+export const selectCommentSchema = z
+  .object({
+    ...selectAtprotoIdentitySchema.shape,
+    text: z.string().max(10000).openapi({
+      example: "Comment body",
+    }),
+    ...selectAtprotoTimestampsSchema.shape,
+  })
+  .omit({ indexed_at: true })
+  .openapi("Comment");
+
+export const selectActivitySchema = z
+  .object({
+    ...selectAtprotoIdentitySchema.shape,
+    ...selectAtprotoTimestampsSchema.shape,
+  })
+  .omit({ indexed_at: true })
+  .openapi("Activity");
 
 const ascentOutcomeSchema = z.enum(["send", "attempt"]);
 
@@ -44,42 +61,50 @@ const attemptStyleSchema = z.enum(["to top", "bailed"]);
 
 const ascentInfoSchema = z.enum(["toprope", "solo", "dab"]);
 
-export const selectTicksSchema = z.object({
-  ...selectAtprotoIdentitySchema.shape,
+export const selectTickSchema = z
+  .object({
+    ...selectAtprotoIdentitySchema.shape,
 
-  subject: z
-    .object({
-      type: z.enum(["node", "way", "relation"]),
-      id: z.number().int().positive(),
-    })
-    .nullable(),
+    subject: z
+      .object({
+        type: z.enum(["node", "way", "relation"]),
+        id: z.number().int().positive(),
+      })
+      .nullable(),
 
-  outcome: ascentOutcomeSchema.nullable(),
-  send_style: sendStyleSchema.nullable(),
-  attempt_style: attemptStyleSchema.nullable(),
+    outcome: ascentOutcomeSchema.nullable(),
+    send_style: sendStyleSchema.nullable(),
+    attempt_style: attemptStyleSchema.nullable(),
 
-  hangs: z.number().int().min(1).nullable(),
+    hangs: z.number().int().min(1).nullable(),
 
-  ascent_info: z.array(ascentInfoSchema).nullable(),
+    ascent_info: z.array(ascentInfoSchema).nullable(),
 
-  comment: z.string().max(3000).nullable(),
-  name: z.string().max(300).nullable(),
-  grade: z.string().max(40).nullable(),
+    comment: z.string().max(3000).nullable(),
+    name: z.string().max(300).nullable(),
+    grade: z.string().max(40).nullable(),
 
-  location_hint: z.array(z.string().max(300)).max(50).nullable(),
+    location_hint: z.array(z.string().max(300)).max(50).nullable(),
 
-  climbed_at: z.iso.datetime().nullable(),
+    climbed_at: z.iso.datetime().nullable(),
 
-  ...selectAtprotoTimestampsSchema.shape,
-});
+    ...selectAtprotoTimestampsSchema.shape,
+  })
+  .omit({ indexed_at: true })
+  .openapi("Tick");
 
-export const selectBookmarksSchema = selectAtprotoRecordSchema;
+export const selectBookmarkSchema = selectAtprotoRecordSchema
+  .omit({ indexed_at: true })
+  .openapi("Bookmark");
 
-export const selectRatingsSchema = z.object({
-  ...selectAtprotoIdentitySchema.shape,
-  rating: ratingSchema,
-  ...selectAtprotoTimestampsSchema.shape,
-});
+export const selectRatingSchema = z
+  .object({
+    ...selectAtprotoIdentitySchema.shape,
+    rating: ratingSchema,
+    ...selectAtprotoTimestampsSchema.shape,
+  })
+  .omit({ indexed_at: true })
+  .openapi("Rating");
 
 export const selectSummarySchema = z.object({
   ratings: z.object({

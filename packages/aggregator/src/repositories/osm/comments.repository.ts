@@ -10,10 +10,10 @@ import {
   createOsmStatements,
   getCreatedAt,
 } from "./helpers/create-osm-statements";
-import { selectCommentsSchema } from "../../database/schema";
+import { selectCommentSchema } from "../../database/schema";
 
 export type StoredComment = SpaceRecordEntry<CommentRecord>;
-export type Comment = z.infer<typeof selectCommentsSchema>;
+export type CommentRow = z.infer<typeof selectCommentSchema>;
 
 const additionalColumns = ["text"] as const;
 
@@ -42,5 +42,5 @@ export function remove(uri: AtUriString) {
 }
 
 export function list(osm_type: BasicOsmType, osm_id: number) {
-  return listStatement.all(osm_type, osm_id) as Comment[];
+  return listStatement.all(osm_type, osm_id) as CommentRow[];
 }

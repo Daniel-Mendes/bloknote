@@ -8,10 +8,10 @@ import {
   createOsmStatements,
   getCreatedAt,
 } from "./helpers/create-osm-statements.ts";
-import { selectRatingsSchema } from "../../database/schema.ts";
+import { selectRatingSchema } from "../../database/schema.ts";
 
 export type StoredRating = SpaceRecordEntry<RatingRecord>;
-export type Rating = z.infer<typeof selectRatingsSchema>;
+export type RatingRow = z.infer<typeof selectRatingSchema>;
 
 const additionalColumns = ["rating"] as const;
 
@@ -54,5 +54,5 @@ export function remove(uri: AtUriString): void {
 }
 
 export function list(osm_type: BasicOsmType, osm_id: number) {
-  return getEffectiveRatingsStatement.all(osm_type, osm_id) as Rating[];
+  return getEffectiveRatingsStatement.all(osm_type, osm_id) as RatingRow[];
 }

@@ -10,10 +10,10 @@ import {
   createOsmStatements,
   getCreatedAt,
 } from "./helpers/create-osm-statements";
-import { selectBookmarksSchema } from "../../database/schema";
+import { selectBookmarkSchema } from "../../database/schema";
 
 export type StoredBookmark = SpaceRecordEntry<BookmarkRecord>;
-export type Bookmark = z.infer<typeof selectBookmarksSchema>;
+export type BookmarkRow = z.infer<typeof selectBookmarkSchema>;
 
 const {
   upsert: upsertStatement,
@@ -39,5 +39,5 @@ export function remove(uri: AtUriString) {
 }
 
 export function list(osm_type: BasicOsmType, osm_id: number) {
-  return listStatement.all(osm_type, osm_id) as Bookmark[];
+  return listStatement.all(osm_type, osm_id) as BookmarkRow[];
 }

@@ -6,12 +6,12 @@ import {
   createOsmStatements,
   getCreatedAt,
 } from "./helpers/create-osm-statements";
-import { selectTicksSchema } from "../../database/schema";
+import { selectTickSchema } from "../../database/schema";
 
-export type StoredTick = SpaceRecordEntry<TickRecord>;
-export type Tick = z.infer<typeof selectTicksSchema>;
+type StoredTick = SpaceRecordEntry<TickRecord>;
+type Tick = z.infer<typeof selectTickSchema>;
 
-type TickRow = Omit<Tick, "ascent_info" | "location_hint"> & {
+export type TickRow = Omit<Tick, "ascent_info" | "location_hint"> & {
   ascent_info: string | null;
   location_hint: string | null;
 };
