@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { dev } from "$app/env";
   import { resolve } from "$app/paths";
   import { Button } from "#components/ui/button/index.js";
   import { Input } from "#components/ui/input/index.js";
@@ -16,6 +17,7 @@
   import type { Grade } from "#lib/types.js";
   import { ascentFromStyle, type TickStyle } from "@bloknote/common";
   import { getFeature, getFeatureHistory, type Key, type OsmFeature, type Tags } from "osm-api";
+  import { online } from "svelte/reactivity/window";
   import TickOsmDialog from "#lib/components/tick-osm-dialog.svelte";
   import TickRouteEdit from "./tick-route-edit.svelte";
   import { matchesLogbookFilter, type LogbookFilter, type LogbookSortMode } from "./logbook-filter.js";
@@ -195,7 +197,9 @@
                 length: getLength(tags),
               };
             } else {
-              const fromOsm = await resolveFromOsm(ref);
+              // Offline there is no live OSM fallback: the absence is settled against the dataset
+              // alone, without OSM requests that would all fail (issue #588)
+              const fromOsm = online.current ? await resolveFromOsm(ref) : { exists: false };
               // The route still exists on OSM while a ready database does not hold it: the local
               // dataset can only be out of date, so the layout checks the published version and
               // offers the update
@@ -680,6 +684,17 @@
   /** Outcome of the "Update data" action of the unlinked bucket, shown next to it */
   let dataNote = $state<string>();
 
+  /** The published dataset version once checked: updating only makes sense when it differs from the local one (issue #587) */
+  let publishedVersion = $state<string>();
+  $effect(() => {
+    if (!localDb.upstreamChanged) return;
+    void fetchLatestDataUpdate().then((update) => {
+      if (update) publishedVersion = update.version;
+    });
+  });
+  /** A newer dataset is actually published: otherwise updating would redownload the same data */
+  const canUpdateData = $derived(!dev && publishedVersion !== undefined && publishedVersion !== localDb.dataVersion);
+
   /**
    * Re-downloads the dataset from the unlinked bucket: the refreshed data places the ticks that
    * were missing from the local snapshot and re-runs the matching of subject-less ones.
@@ -956,19 +971,25 @@
               <p class="pt-1">{node.description}</p>
             {/if}
             {#if node.unlinked}
-              <div class="flex flex-wrap items-center gap-2">
-                <Button size="xs" variant="outline" disabled={updatingData} onclick={updateLocalData}>
-                  <span
-                    class="icon-[lucide--refresh-cw] shrink-0 size-3.5"
-                    class:animate-spin={updatingData}
-                    aria-hidden="true"
-                  ></span>
-                  {updatingData ? "Updating…" : "Update data"}
-                </Button>
-                {#if dataNote}
-                  <span>{dataNote}</span>
-                {/if}
-              </div>
+              {#if dev}
+                <span>
+                  Dev mode: update the local data instead (<code>bun run build:climbing-data</code>).
+                </span>
+              {:else if canUpdateData}
+                <div class="flex flex-wrap items-center gap-2">
+                  <Button size="xs" variant="outline" disabled={updatingData} onclick={updateLocalData}>
+                    <span
+                      class="icon-[lucide--refresh-cw] shrink-0 size-3.5"
+                      class:animate-spin={updatingData}
+                      aria-hidden="true"
+                    ></span>
+                    {updatingData ? "Updating…" : "Update data"}
+                  </Button>
+                  {#if dataNote}
+                    <span>{dataNote}</span>
+                  {/if}
+                </div>
+              {/if}
             {/if}
           </div>
         {/if}
