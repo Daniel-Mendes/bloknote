@@ -21,6 +21,7 @@
   import Head from "#components/shell/head.svelte";
   import BloknoteLogo from "#components/bloknote-logo.svelte";
   import UndoControls from "#components/shell/undo-controls.svelte";
+  import OfflineIndicator from "#components/shell/offline-indicator.svelte";
   import { searchState } from "#components/shell/sidebar/search-state.svelte.js";
   import { pageTitle } from "#lib/page-title.js";
   import { DOC_SECTIONS } from "#lib/data/docs-sections.js";
@@ -137,6 +138,7 @@
         </div>
       {/if}
       <UndoControls />
+      <OfflineIndicator />
       {#if !world && hasPreviousPage}
         <Button
           variant="ghost"
