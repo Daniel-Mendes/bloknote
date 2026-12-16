@@ -495,30 +495,32 @@
       </div>
 
       {#if mappedTicks > 0}
-        <!-- The map grows vertically only (issue #565): it stays in one grid column and is
-             resized with the bottom handle, like the other charts -->
-        <LogbookChartCard title="Climbing heatmap">
-          {#snippet children(h)}
-            {#await import("#lib/components/geo-heatmap.svelte")}
-              <div class="h-72 rounded-md bg-muted/40" style:height={h ? `${h}px` : undefined}></div>
-            {:then { default: GeoHeatmap }}
-              <GeoHeatmap
-                points={heatPoints(filteredData)}
-                routes={routeDots}
-                area={filter?.kind === "area" ? filter.value : undefined}
-                label="Map heatmap of climbing logs"
-                height={h}
-                onopen={(href) => void goto(href)}
-                onselect={(bbox) => {
-                  // Shift+drag lasso (issue #406): select the logs inside the rectangle;
-                  // a shift+click clears the selection
-                  if (bbox) pick({ kind: "area", value: `${bbox.minLon},${bbox.minLat},${bbox.maxLon},${bbox.maxLat}` });
-                  else if (filter?.kind === "area") pick(filter);
-                }}
-              />
-            {/await}
-          {/snippet}
-        </LogbookChartCard>
+        <div class="lg:col-span-2">
+          <!-- Only the map grows vertically (issue #565): it spans 2 columns and is resized
+               with the bottom handle, while the charts keep their natural height -->
+          <LogbookChartCard title="Climbing heatmap" resizable>
+            {#snippet children(h)}
+              {#await import("#lib/components/geo-heatmap.svelte")}
+                <div class="h-72 rounded-md bg-muted/40" style:height={h ? `${h}px` : undefined}></div>
+              {:then { default: GeoHeatmap }}
+                <GeoHeatmap
+                  points={heatPoints(filteredData)}
+                  routes={routeDots}
+                  area={filter?.kind === "area" ? filter.value : undefined}
+                  label="Map heatmap of climbing logs"
+                  height={h}
+                  onopen={(href) => void goto(href)}
+                  onselect={(bbox) => {
+                    // Shift+drag lasso (issue #406): select the logs inside the rectangle;
+                    // a shift+click clears the selection
+                    if (bbox) pick({ kind: "area", value: `${bbox.minLon},${bbox.minLat},${bbox.maxLon},${bbox.maxLat}` });
+                    else if (filter?.kind === "area") pick(filter);
+                  }}
+                />
+              {/await}
+            {/snippet}
+          </LogbookChartCard>
+        </div>
       {/if}
     </div>
 

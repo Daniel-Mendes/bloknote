@@ -5,10 +5,13 @@
   let {
     title,
     action,
+    /** Only the map is resizable vertically (issue #565): the charts keep their natural height */
+    resizable = false,
     children,
   }: {
     title: string;
     action?: Snippet;
+    resizable?: boolean;
     /** Receives the dragged height in px, or undefined at the natural size (issue #508) */
     children: Snippet<[number | undefined]>;
   } = $props();
@@ -60,11 +63,13 @@
   <div bind:this={body} style:height={height ? `${height}px` : undefined}>
     {@render children(height)}
   </div>
-  <!-- Resizable down and up (issue #508) -->
-  <div class="flex justify-center pt-1" use:resizeHandle>
-    <div
-      class="h-1.5 w-10 cursor-ns-resize rounded-full bg-muted-foreground/25 transition-colors hover:bg-muted-foreground/50"
-      title="Drag to resize the chart, double-click to reset"
-    ></div>
-  </div>
+  <!-- Resizable down and up, map only (issue #565) -->
+  {#if resizable}
+    <div class="flex justify-center pt-1" use:resizeHandle>
+      <div
+        class="h-1.5 w-10 cursor-ns-resize rounded-full bg-muted-foreground/25 transition-colors hover:bg-muted-foreground/50"
+        title="Drag to resize the map, double-click to reset"
+      ></div>
+    </div>
+  {/if}
 </section>
