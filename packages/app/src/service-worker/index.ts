@@ -7,6 +7,7 @@ import { resolve } from "$app/paths";
 // cached copy across updates. Fresh pages still arrive through the network-first strategy below.
 const APP_CACHE = "app-v1";
 const MAP_TILES_CACHE = "map-tiles-v1";
+const API_CACHE = "api-v1";
 
 // Wikimedia Commons topo images: cached apart from the app and the data, so they survive app and
 // dataset updates. Unreferenced images are pruned with a simple FIFO cap: the least recently
@@ -16,7 +17,7 @@ const COMMONS_IMAGES_LIMIT = 500;
 const COMMONS_PRUNE_EVERY = 25;
 let commonsImagePuts = 0;
 
-const KEPT_CACHES = new Set([APP_CACHE, MAP_TILES_CACHE, COMMONS_IMAGES_CACHE]);
+const KEPT_CACHES = new Set([APP_CACHE, MAP_TILES_CACHE, API_CACHE, COMMONS_IMAGES_CACHE]);
 const IMMUTABLE_PATH = `${resolve("/").replace(/\/$/, "")}/_app/immutable/`;
 const CLIENT_METADATA_PATH = `${resolve("/").replace(/\/$/, "")}/client-metadata.json`;
 
@@ -98,8 +99,17 @@ self.addEventListener("fetch", (event) => {
   // Cross-origin requests (other than the ones handled above) go straight to the network.
   if (url.origin !== self.location.origin) return;
 
-  // Climbing data is handled by the local SQLite database: the only cache for the data.
-  if (url.pathname.includes("/api/")) return;
+  // The static API files of visited pages are cached apart from the app shell (issue #580): they
+  // are the last-resort data source offline, when the SQLite dataset is unavailable (low-data
+  // mode, first visit, or a database lost to a version mismatch). The bulk dataset downloads and
+  // the version document stay live: they drive the dataset download and its update checks.
+  if (url.pathname.includes("/api/")) {
+    const file = url.pathname.split("/").at(-1) ?? "";
+    if (file === "download.json" || file === "download.ndjson" || file === "data-version.json") return;
+    if (url.pathname.includes("/api/edit-map")) return; // the edit-map tool is online-only (issue #176)
+    event.respondWith(handleApiFile(event.request, url.pathname));
+    return;
+  }
 
   // SvelteKit's update check must always hit the network, a cached copy makes it report stale versions.
   if (url.pathname.endsWith("/_app/version.json")) return;
@@ -174,6 +184,20 @@ async function handleAppFile(request: Request, pathname: string): Promise<Respon
       if (fallback) return fallback;
     }
     return new Response(undefined, { status: 504, statusText: "app file fetch failed" });
+  }
+}
+
+// Static API data: fresh from the network when online, the last fetched copy answered offline
+// (issue #580). Only the per-page files visited online are stored, so the cache stays bounded.
+async function handleApiFile(request: Request, pathname: string): Promise<Response> {
+  const cache = await caches.open(API_CACHE);
+  try {
+    const res = await safeFetch(request);
+    if (res.ok) cache.put(pathname, res.clone());
+    return res;
+  } catch {
+    const cached = await cache.match(pathname);
+    return cached ?? new Response(undefined, { status: 504, statusText: "api file fetch failed" });
   }
 }
 

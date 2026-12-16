@@ -145,7 +145,7 @@ export interface NearbyCandidate {
 }
 
 export type DbResponse =
-  | { id: number; type: "status"; ready: boolean; persistent: boolean; opfsUsable: boolean }
+  | { id: number; type: "status"; ready: boolean; hasData: boolean; persistent: boolean; opfsUsable: boolean }
   | { id: number; type: "node"; data: DataJSON | undefined }
   | { id: number; type: "children"; data: Record<string, DataJSON> }
   | { id: number; type: "subtreeElements"; data: Record<string, DataJSON>; truncated: boolean }

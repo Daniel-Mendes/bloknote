@@ -140,8 +140,13 @@ class LocalDb {
       .then((res) => {
         this.persistent = res.persistent;
         this.opfsAvailable = res.opfsUsable;
-        this.status = res.ready ? "ready" : "empty";
-        if (!res.ready) localStorage.removeItem(MARKER_KEY);
+        // Offline, a populated database is always better than nothing (issue #580): serve the
+        // possibly stale dataset, the data-age banner asks for a refresh once back online.
+        // Only a database without any data invalidates the marker: removing it on a mere version
+        // mismatch used to cascade into every other tab destroying its shared database through
+        // the storage listener, losing the whole dataset until the next online visit.
+        this.status = res.ready || (res.hasData && !navigator.onLine) ? "ready" : "empty";
+        if (!res.ready && !res.hasData) localStorage.removeItem(MARKER_KEY);
       })
       .catch((err) => {
         console.error("Local database unavailable:", err);

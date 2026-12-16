@@ -859,19 +859,24 @@ function buildRouteDots(db: Database, bbox?: ViewportBbox): MapElementFeatureCol
 async function handle(req: DbRequest): Promise<DbResponse> {
   const { db, persistent, opfsUsable } = await openDb();
   switch (req.type) {
-    case "status":
+    case "status": {
       applyMemoryPragmas(db, req.lowData);
+      const hasData = getMeta(db, "version") !== undefined;
       return {
         id: req.id,
         type: "status",
+        // The strict version check protects the update flow; `hasData` lets the main thread serve
+        // a populated (possibly stale) database when there is no better option (issue #580)
         ready: getMeta(db, "version") === `${req.version}:${SCHEMA}`,
+        hasData,
         persistent,
         opfsUsable,
       };
+    }
     case "build":
       applyMemoryPragmas(db, req.lowData);
       await buildDatabase(req.url, req.version, req.bytes, req.fallbackUrl, req.id);
-      return { id: req.id, type: "status", ready: true, persistent, opfsUsable };
+      return { id: req.id, type: "status", ready: true, hasData: true, persistent, opfsUsable };
     case "destroy":
       await destroyDb();
       subtreeStatsCache.clear();
